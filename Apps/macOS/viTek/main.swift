@@ -26,6 +26,7 @@ MainActor.assumeIsolated {
     ClipboardMonitor.shared.start()
     AppModeMonitor.shared.start()
     DynamicIslandPanel.updateHoverMonitoring()
+    InputMethodHealth.shared.start()
     Task { @MainActor in await VitekFocusFilter.refreshCurrent() }
 }
 withExtendedLifetime((server, healthConnection, writingDelegate)) {

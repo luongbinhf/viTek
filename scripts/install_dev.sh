@@ -48,9 +48,9 @@ xcrun swiftc -swift-version 6 \
 activation=skip
 if [[ -z "${INSTALL_DIR:-}" ]]; then
   lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-  for product in "$root"/build/*/Build/Products/*/"$app_name"; do
+  while IFS= read -r product; do
     [[ -d "$product" ]] && "$lsregister" -u "$product" 2>/dev/null || true
-  done
+  done < <(find "$root/build" -name "$app_name" -type d 2>/dev/null)
   activation=activate
 fi
 "$staging/install-input-method" "$staging/$app_name" "$install_dir/$app_name" "$activation"

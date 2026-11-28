@@ -4,6 +4,16 @@ Mọi bản phát hành của **viTek** sử dụng quy tắc phiên bản **`YY
 
 ---
 
+## `20261128.1.001` *(iOS `20261128.1.1`)*
+
+### Khắc phục Triệt để Lỗi Mất Bộ Gõ, Dọn Trùng LaunchServices & Giảm CPU Nền Về 0%
+- **Chấm dứt rò rỉ trạng thái `VI / EN` giữa các ứng dụng (`SettingsStore` & `AppModeMonitor`):** Chuyển đổi giữa Terminal/IDE và trình duyệt không còn ghi đè cờ `vietnameseEnabled` toàn cục; cho phép nhấn đúp `⌥⌥` bật tạm Tiếng Việt ngay trong các ứng dụng mặc định Tiếng Anh.
+- **Tự phục hồi đăng ký bộ gõ & dọn bản trùng LaunchServices (`InputMethodHealth`, `Installation`, `Info.plist`):** Bổ sung `TISInputSourceID` tường minh, tự động huỷ đăng ký các bản build/DMG trùng trong LaunchServices để macOS `HIToolbox` luôn giữ `viTek` trong `AppleEnabledInputSources`, tự kiểm tra sau khi máy thức dậy (`didWakeNotification`) và thêm mục **“Làm mới kết nối bộ gõ”** ngay trên menu thanh trạng thái.
+- **Nhận diện chính xác WebKit / XPC / Spotlight (`VitekInputController`):** Khi vùng nhập liệu trả về `bundleIdentifier` rỗng hoặc dạng `com.apple.WebKit.*`, viTek tự truy vấn lại đúng ứng dụng đang hoạt động phía trước.
+- **Giảm tải CPU nền từ ~6% xuống 0% (`DynamicIslandPanel`):** Thay thế bộ theo dõi `.mouseMoved` toàn cục bằng một dải `NSTrackingArea` siêu nhẹ đặt đúng dưới mép Notch vật lý.
+
+---
+
 ## `20261127.1.001` *(iOS `20261127.1.1`)*
 
 ### Notch & OLED Dynamic Island trên macOS + Nhớ Chế độ Theo Từng Ứng dụng

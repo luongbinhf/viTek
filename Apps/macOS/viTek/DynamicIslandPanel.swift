@@ -25,8 +25,8 @@ enum DynamicIslandPanel {
     private static var panel: NSPanel?
     private static var host: NSHostingView<DynamicIslandToastView>?
     private static var dismissTask: Task<Void, Never>?
-    private static var hoverMonitor: Any?
-    private static var hoverDwellTask: Task<Void, Never>?
+    private static var hoverStripPanel: NSPanel?
+    private static var screenObserver: NSObjectProtocol?
 
     private static let leftWingWidth: CGFloat = 92
     private static let rightWingWidth: CGFloat = 148
@@ -74,52 +74,72 @@ enum DynamicIslandPanel {
             && SettingsStore.shared.clipboardHistoryEnabled
             && SettingsStore.shared.overlayPlacement == .notchIsland
 
-        if shouldMonitor, hoverMonitor == nil {
-            hoverMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { _ in
-                MainActor.assumeIsolated {
-                    handleGlobalMouseMoved()
+        if shouldMonitor {
+            if screenObserver == nil {
+                screenObserver = NotificationCenter.default.addObserver(
+                    forName: NSApplication.didChangeScreenParametersNotification,
+                    object: nil,
+                    queue: .main
+                ) { _ in
+                    MainActor.assumeIsolated {
+                        repositionHoverStrip()
+                    }
                 }
             }
-        } else if !shouldMonitor, let monitor = hoverMonitor {
-            NSEvent.removeMonitor(monitor)
-            hoverMonitor = nil
-            hoverDwellTask?.cancel()
-            hoverDwellTask = nil
-        }
-    }
-
-    private static func handleGlobalMouseMoved() {
-        guard !ClipboardPanel.isVisible else {
-            hoverDwellTask?.cancel()
-            hoverDwellTask = nil
-            return
-        }
-        let mouse = NSEvent.mouseLocation
-        guard isInsideNotchTriggerZone(mouse) else {
-            hoverDwellTask?.cancel()
-            hoverDwellTask = nil
-            return
-        }
-        guard hoverDwellTask == nil else { return }
-        hoverDwellTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(320))
-            guard !Task.isCancelled else { return }
-            hoverDwellTask = nil
-            if isInsideNotchTriggerZone(NSEvent.mouseLocation), !ClipboardPanel.isVisible {
-                VitekInputController.openIslandClipboardFromHover()
+            repositionHoverStrip()
+        } else {
+            if let screenObserver {
+                NotificationCenter.default.removeObserver(screenObserver)
+                self.screenObserver = nil
             }
+            (hoverStripPanel?.contentView as? NotchHoverStripView)?.cancelDwell()
+            hoverStripPanel?.orderOut(nil)
         }
     }
 
-    private static func isInsideNotchTriggerZone(_ point: NSPoint) -> Bool {
-        guard let cutout = ScreenCutoutGeometry.physicalCutoutRect(at: point) else { return false }
-        let trigger = NSRect(
-            x: cutout.minX - 10,
-            y: cutout.minY - 6,
-            width: cutout.width + 20,
-            height: cutout.height + 6
+    private static func repositionHoverStrip() {
+        let cutout = NSScreen.screens.compactMap { screen -> NSRect? in
+            let insets = screen.safeAreaInsets
+            guard insets.top > 0,
+                  let left = screen.auxiliaryTopLeftArea,
+                  let right = screen.auxiliaryTopRightArea,
+                  right.minX > left.maxX else { return nil }
+            return NSRect(
+                x: left.maxX,
+                y: screen.frame.maxY - insets.top,
+                width: right.minX - left.maxX,
+                height: insets.top
+            )
+        }.first
+
+        guard let cutout else {
+            (hoverStripPanel?.contentView as? NotchHoverStripView)?.cancelDwell()
+            hoverStripPanel?.orderOut(nil)
+            return
+        }
+
+        let panel = hoverStripPanel ?? makeHoverStripPanel()
+        self.hoverStripPanel = panel
+        let stripFrame = NSRect(x: cutout.minX, y: cutout.minY - 2, width: cutout.width, height: 8)
+        panel.setFrame(stripFrame, display: false)
+        panel.orderFrontRegardless()
+    }
+
+    private static func makeHoverStripPanel() -> NSPanel {
+        let panel = NSPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: true
         )
-        return trigger.contains(point)
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 1)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        panel.contentView = NotchHoverStripView()
+        return panel
     }
 
     private static func ensurePanel() -> NSPanel {
@@ -364,12 +384,52 @@ final class AppModeMonitor {
         lastBundleID = bundleID
         lastVietnamese = effective
 
-        if settings.rememberAppMode, settings.vietnameseEnabled != effective {
-            settings.vietnameseEnabled = effective
+        if settings.rememberAppMode {
+            settings.notifyAppSwitch()
         }
 
         if settings.showModeSwitchHUD, let previousMode, previousMode != effective {
             ModeIndicatorPanel.show(vietnamese: effective, appName: appName, caret: .zero)
         }
+    }
+}
+
+@MainActor
+private final class NotchHoverStripView: NSView {
+    private var tracking: NSTrackingArea?
+    private var dwellTask: Task<Void, Never>?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        guard !ClipboardPanel.isVisible, dwellTask == nil else { return }
+        dwellTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(320))
+            guard !Task.isCancelled, let self else { return }
+            self.dwellTask = nil
+            if !ClipboardPanel.isVisible {
+                VitekInputController.openIslandClipboardFromHover()
+            }
+        }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        cancelDwell()
+    }
+
+    func cancelDwell() {
+        dwellTask?.cancel()
+        dwellTask = nil
     }
 }

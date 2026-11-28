@@ -4,6 +4,10 @@ Mỗi bản phát hành chính thức được gắn tag theo chuẩn [phiên b�
 
 ## Đã hoàn thành
 
+### `20261128.1.001` — Khắc phục Mất Bộ Gõ, Tự Phục Hồi LaunchServices & CPU Nền 0%
+- [x] Khắc phục lỗi rò rỉ trạng thái `VI/EN` toàn cục khi chuyển qua lại Terminal/IDE (`SettingsStore` & `AppModeMonitor`), nhận diện đúng ứng dụng cho WebKit/XPC/Spotlight.
+- [x] Bổ sung `TISInputSourceID`, tự dọn bản build trùng trong LaunchServices (`Installation.pruneStaleRegistrations`), tự phục hồi `HIToolbox` sau wake (`InputMethodHealth`) và thay `.mouseMoved` toàn cục bằng `NSTrackingArea` `0%` CPU.
+
 ### `20261127.1.001` — Notch & OLED Dynamic Island macOS + Nhớ Chế độ Theo Ứng dụng
 - [x] Tích hợp phần cứng `NSScreen` (`ScreenCutoutGeometry` + `DynamicIslandPanel`) cho cả MacBook Notch, MacBook Pro OLED Dynamic Island (`#000000`) và màn hình rời.
 - [x] Nhớ trạng thái `VI / EN` riêng cho từng ứng dụng (`AppModeMonitor`), thông báo “Đã chép” / “Bỏ qua mật khẩu” trên Island và ngăn kéo Clipboard trượt từ Notch (`⌃⌥V` hoặc chạm giữ 320 ms).

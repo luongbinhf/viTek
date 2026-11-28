@@ -56,16 +56,19 @@ final class VitekInputController: IMKInputController {
     private func activate(_ sender: Any?) {
         commandPress.reset(to: CommandModifierMonitor.shared.snapshot.generation)
         hideSuggestions()
+        if let client = sender as? IMKTextInput {
+            activeClient = client as AnyObject
+            Self.lastActiveController = self
+        }
         guard !isEditing else { pendingCommit = true; pendingCommitIsHostRequest = false; return }
         document.resetForFocusChange()
         loadSettings()
         guard let client = sender as? IMKTextInput else { return Diagnostics.log("activate: no client") }
-        activeClient = client as AnyObject
-        Self.lastActiveController = self
-        applyAppLanguage(for: client.bundleIdentifier())
-        caretHidden = AppCompatibility.isChromium(client.bundleIdentifier())
+        let bundleID = resolvedBundleID(for: client)
+        applyAppLanguage(for: bundleID)
+        caretHidden = AppCompatibility.isChromium(bundleID)
         typedContext = ""
-        Diagnostics.log("activate \(client.bundleIdentifier() ?? "?") transactionalInput=true "
+        Diagnostics.log("activate \(bundleID ?? "?") transactionalInput=true "
                         + "caretHidden=\(caretHidden) caret=\(client.selectedRange())")
     }
 
@@ -114,9 +117,9 @@ final class VitekInputController: IMKInputController {
             document.resetForFocusChange()
             activeClient = client as AnyObject
             Self.lastActiveController = self
-        Self.lastActiveController = self
-            applyAppLanguage(for: client.bundleIdentifier())
-            caretHidden = AppCompatibility.isChromium(client.bundleIdentifier())
+            let bundleID = resolvedBundleID(for: client)
+            applyAppLanguage(for: bundleID)
+            caretHidden = AppCompatibility.isChromium(bundleID)
             typedContext = ""
             hideSuggestions()
         }
@@ -199,8 +202,9 @@ final class VitekInputController: IMKInputController {
         }
         if !session.engine.isComposing {
             loadSettings()
-            applyAppLanguage(for: client.bundleIdentifier())
-            session.engine.habits = settings.habits(in: client.bundleIdentifier())
+            let bundleID = resolvedBundleID(for: client)
+            applyAppLanguage(for: bundleID)
+            session.engine.habits = settings.habits(in: bundleID)
         }
         let hostEvent = KeyMap.hostEvent(for: event)
         Diagnostics.log("before client=\(ObjectIdentifier(client as AnyObject).hashValue) "
@@ -256,6 +260,15 @@ final class VitekInputController: IMKInputController {
         }
     }
 
+    /// Resolves the hosting app bundle identifier even when WebKit / XPC / Spotlight clients omit it.
+    private func resolvedBundleID(for client: IMKTextInput?) -> String? {
+        if let id = client?.bundleIdentifier(), !id.isEmpty,
+           !id.hasPrefix("com.apple.WebKit."), !id.contains(".xpc") {
+            return id
+        }
+        return NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+    }
+
     /// Picks up changes from the input menu or the settings window, between words only, so a
     /// setting never changes how the word being typed reads.
     private func applyAppLanguage(for bundleID: String?) {
@@ -288,7 +301,7 @@ final class VitekInputController: IMKInputController {
                 _ = document.handle(.boundary, client: adapter(client))
                 hideSuggestions()
                 typedContext = ""
-                let bundleID = client.bundleIdentifier()
+                let bundleID = resolvedBundleID(for: client)
                 let next = !settings.effectiveVietnamese(for: bundleID)
                 settings.setVietnamese(next, for: bundleID)
                 AppModeMonitor.shared.syncManualToggle(bundleID: bundleID, vietnamese: next)
@@ -618,8 +631,10 @@ final class VitekInputController: IMKInputController {
 
     private func makeMenu() -> NSMenu {
         let menu = NSMenu()
-        let modeTitle = settings.vietnameseEnabled ? "Gõ tiếng Việt (nhấn đúp ⌥ để chuyển EN)" : "Đang tạm chuyển tiếng Anh (nhấn đúp ⌥ để bật VI)"
-        menu.addItem(item(modeTitle, #selector(toggleVietnameseEnabled(_:)), on: settings.vietnameseEnabled))
+        let frontBundle = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let activeVI = settings.effectiveVietnamese(for: frontBundle)
+        let modeTitle = activeVI ? "Gõ tiếng Việt (nhấn đúp ⌥ để chuyển EN)" : "Đang tạm chuyển tiếng Anh (nhấn đúp ⌥ để bật VI)"
+        menu.addItem(item(modeTitle, #selector(toggleVietnameseEnabled(_:)), on: activeVI))
         menu.addItem(.separator())
         menu.addItem(item("Đặt dấu kiểu mới (hoà, thuý)", #selector(toggleToneStyle(_:)),
                           on: settings.toneStyle == .modern))
@@ -633,6 +648,7 @@ final class VitekInputController: IMKInputController {
         if #available(macOS 26, *) {
             menu.addItem(item("Gợi ý viết…", #selector(showWriting(_:)), on: false))
         }
+        menu.addItem(item("Làm mới kết nối bộ gõ", #selector(refreshInputMethodHealth(_:)), on: false))
         menu.addItem(item("Hướng dẫn nhanh…", #selector(showGuide(_:)), on: false))
         menu.addItem(item("Cài đặt viTek…", #selector(showPreferences(_:)), on: false))
         return menu
@@ -785,6 +801,13 @@ final class VitekInputController: IMKInputController {
 
     nonisolated override func showPreferences(_ sender: Any!) {
         MainActor.assumeIsolated { SettingsWindow.show() }
+    }
+
+    @objc private func refreshInputMethodHealth(_ sender: Any?) {
+        InputMethodHealth.shared.ensureHealthy(reselect: true)
+        let front = NSWorkspace.shared.frontmostApplication
+        let activeVI = settings.effectiveVietnamese(for: front?.bundleIdentifier)
+        ModeIndicatorPanel.show(vietnamese: activeVI, appName: front?.localizedName, caret: .zero)
     }
 
     @objc private func showGuide(_ sender: Any?) {

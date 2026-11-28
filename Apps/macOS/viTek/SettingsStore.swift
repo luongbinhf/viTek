@@ -180,19 +180,34 @@ final class SettingsStore {
 
     func effectiveVietnamese(for bundleID: String?) -> Bool {
         if focusPreferEnglish { return false }
-        if let bundleID, excludedBundleIDSet.contains(bundleID) { return false }
-        if rememberAppMode, let bundleID, let saved = perAppModes[bundleID] {
-            return saved
+        if rememberAppMode {
+            if let bundleID {
+                if let saved = perAppModes[bundleID] {
+                    return saved
+                }
+                if excludedBundleIDSet.contains(bundleID) {
+                    return false
+                }
+            }
+            return vietnameseEnabled
+        } else {
+            if !vietnameseEnabled { return false }
+            if let bundleID, excludedBundleIDSet.contains(bundleID) { return false }
+            return true
         }
-        return vietnameseEnabled
     }
 
     func setVietnamese(_ enabled: Bool, for bundleID: String?) {
-        vietnameseEnabled = enabled
-        if rememberAppMode, let bundleID, !excludedBundleIDSet.contains(bundleID) {
+        if rememberAppMode, let bundleID, !bundleID.isEmpty {
             perAppModes[bundleID] = enabled
             defaults.set(perAppModes, forKey: Key.perAppModes.rawValue)
+        } else {
+            vietnameseEnabled = enabled
         }
+        revision += 1
+    }
+
+    func notifyAppSwitch() {
         revision += 1
     }
 

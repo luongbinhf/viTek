@@ -43,6 +43,32 @@ enum Installation {
             throw Failure(message: "Phiên viTek cũ chưa kết thúc; bản cài được giữ nguyên. Hãy chuyển nguồn nhập rồi thử lại.")
         }
         try copyInputMethod(from: payload, to: destination)
+        pruneStaleRegistrations(keeping: destination)
+    }
+
+    /// Unregisters stale `viTek.app` copies (DerivedData, DMG stages, `/Applications/Cài viTek.app/...`)
+    /// so macOS `HIToolbox` and `IMKLaunchAgent` always bind exclusively to `destination`.
+    static func pruneStaleRegistrations(keeping destination: URL) {
+        let keep = destination.standardizedFileURL
+        let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+        for url in NSWorkspace.shared.urlsForApplications(withBundleIdentifier: bundleID) {
+            let candidate = url.standardizedFileURL
+            guard candidate != keep else { continue }
+            for staleApp in NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+                where staleApp.bundleURL?.standardizedFileURL == candidate {
+                _ = staleApp.terminate()
+            }
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: lsregister)
+            proc.arguments = ["-u", candidate.path]
+            try? proc.run()
+            proc.waitUntilExit()
+        }
+        let refresh = Process()
+        refresh.executableURL = URL(fileURLWithPath: lsregister)
+        refresh.arguments = ["-f", "-R", "-trusted", keep.path]
+        try? refresh.run()
+        refresh.waitUntilExit()
     }
 
     private static func validate(_ payload: URL) throws {
@@ -104,6 +130,7 @@ enum Installation {
     }
 
     static func activate(at url: URL) async throws {
+        pruneStaleRegistrations(keeping: url)
         let status = TISRegisterInputSource(url as CFURL)
         guard status == noErr else {
             throw Failure(message: "macOS chưa đăng ký được viTek (\(status)). Bản cài vẫn được giữ nguyên để thử lại.")
@@ -120,23 +147,24 @@ enum Installation {
         let alreadyEnabled = enabledProperty.map {
             Unmanaged<CFBoolean>.fromOpaque($0).takeUnretainedValue() == kCFBooleanTrue
         } ?? false
-        // Re-enabling an already enabled source can reopen the system consent sheet for each
-        // freshly compiled dev helper, stealing focus from the application being tested.
         let enabled = alreadyEnabled ? noErr : TISEnableInputSource(source)
         guard enabled == noErr else {
             throw Failure(message: "Chưa bật được viTek (\(enabled)). Hãy cho phép bật nguồn nhập khi macOS hỏi rồi thử lại.")
         }
-        // Registration/selection can succeed without launching a stopped IMK server.
-        // Start the exact installed bundle in the background before waiting for its handshake.
-        let launch = NSWorkspace.OpenConfiguration()
-        launch.activates = false
-        launch.addsToRecentItems = false
-        let running = try await NSWorkspace.shared.openApplication(at: url, configuration: launch)
-        guard running.bundleURL?.standardizedFileURL == url.standardizedFileURL else {
-            throw Failure(message: "macOS đã mở một bản viTek khác. Bản cài được giữ nguyên để thử lại.")
-        }
         guard TISSelectInputSource(source) == noErr, try await waitForSelection(vitek: true) else {
             throw Failure(message: "Ô nhập hiện tại chưa cho chọn viTek. Chọn một ô văn bản thường rồi thử lại.")
+        }
+        // Give IMKLaunchAgent a brief window to spawn the newly selected server before launching manually.
+        try await Task.sleep(for: .milliseconds(150))
+        let targetURL = url.standardizedFileURL
+        if NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
+            let launch = NSWorkspace.OpenConfiguration()
+            launch.activates = false
+            launch.addsToRecentItems = false
+            let running = try await NSWorkspace.shared.openApplication(at: targetURL, configuration: launch)
+            guard running.bundleURL?.standardizedFileURL == targetURL else {
+                throw Failure(message: "macOS đã mở một bản viTek khác. Bản cài được giữ nguyên để thử lại.")
+            }
         }
         let version = Bundle(url: url)?.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
         guard !version.isEmpty, try await InputMethodConnection.check(version: version, bundleURL: url) else {
