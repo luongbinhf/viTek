@@ -118,7 +118,7 @@ private struct KeyboardGuide: View {
     }
 }
 
-// MARK: - Tab 4: Cài đặt (Apple iOS 26 Icon-Grouped Settings)
+// MARK: - Tab 2: Cài đặt (Apple iOS 26 Icon-Grouped Settings)
 
 private struct KeyboardSettingsView: View {
     @Bindable private var settings = IOSKeyboardSettings.shared
@@ -309,9 +309,8 @@ private struct KeyboardSettingsView: View {
                             LabeledContent("Mẫu Clipboard đã ghim", value: "\(settings.clipboardHistory.items.count)")
                         }
                     }
-                    Toggle("Đồng bộ qua iCloud", isOn: $settings.iCloudSyncEnabled)
                 } header: {
-                    Text("Clipboard & iCloud")
+                    Text("Clipboard")
                 }
 
                 Section {

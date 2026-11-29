@@ -26,7 +26,7 @@ viTek là bộ gõ tiếng Việt 100% Swift 6 Native cho macOS, iOS và iPadOS.
  │   VitekInputController   NSEvent → HostEvent (KeyMap), HostCommand → client                  │
  │   SettingsStore          UserDefaults ↔ EngineOptions, gõ tắt; đổi là áp dụng ngay           │
  │   menu()                 menu nguồn nhập: kiểu dấu, chính tả, gõ tắt              │
- │   SettingsWindow         cửa sổ cài đặt SwiftUI, thanh bên 7 mục (docs/UX.md)                │
+ │   SettingsWindow         cửa sổ cài đặt SwiftUI, thanh bên 5 mục (docs/UX.md)                │
  │   TypingHabits           điểm ưu tiên của ứng dụng, lưu bằng SettingsStore                       │
  └──────────────────────────────────────┬───────────────────────────────────────────────────────┘
                                         │ HostEvent ↓   ↑ SessionOutput { commands, passThrough }
@@ -100,15 +100,21 @@ viTek/
 │   ├── VitekSession/        # giao thức host-agnostic
 │   ├── vitek-cli/           # `swift run vitek "vieetj nam"` → việt nam
 │   ├── vitek-bench/         # đo thời gian mỗi phím (`swift run -c release vitek-bench`)
+│   ├── vitek-eval/          # bộ đánh giá chất lượng bộ gõ
+│   ├── vitek-prediction-bench/ # đo hiệu năng dự đoán từ
 │   └── vitek-wordlist/      # sinh lại EnglishWordList.swift (công cụ, không phải sản phẩm)
 ├── Tests/
 │   ├── VitekEngineTests/    # chính tả, Telex, VNI, khôi phục, chỉnh sửa, property test
 │   ├── VitekSessionTests/   # lệnh host, gõ tắt
 │   └── RepositoryTests/     # định dạng VERSION, khớp xcconfig
-├── Apps/macOS/
-│   ├── project.yml          # XcodeGen (không commit .xcodeproj)
-│   ├── Config/Version.xcconfig
-│   └── viTek/               # VitekInputController, KeyMap, SettingsStore, SettingsWindow, icon PDF
+├── Apps/
+│   ├── Shared/              # thành phần dùng chung macOS & iOS (App Intents, ANE models, WritingView)
+│   ├── macOS/
+│   │   ├── project.yml      # XcodeGen (không commit .xcodeproj)
+│   │   ├── Config/Version.xcconfig
+│   │   └── viTek/           # VitekInputController, KeyMap, SettingsStore, SettingsWindow, icon PDF
+│   └── iOS/                 # viTekMobile, viTekKeyboard, viTekWidgets, KeyboardLab
+├── site/                    # trang giới thiệu GitHub Pages
 ├── docs/                    # ARCHITECTURE, ENGINE, UX, ROADMAP
 ├── .github/, scripts/       # CI, cài đặt dev, phát hành
 ├── SOURCES.md
