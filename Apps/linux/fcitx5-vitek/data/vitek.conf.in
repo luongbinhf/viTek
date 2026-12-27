@@ -1,0 +1,7 @@
+[InputMethod]
+Name=viTek
+Icon=fcitx-vitek
+Label=VI
+LangCode=vi
+Addon=vitek
+Configurable=True

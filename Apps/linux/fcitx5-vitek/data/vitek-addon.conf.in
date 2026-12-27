@@ -1,0 +1,9 @@
+[Addon]
+Name=viTek
+Comment=Modern Vietnamese input method engine (Telex/VNI) powered by Rust core
+Category=InputMethod
+Version=@PROJECT_VERSION@
+Library=vitek
+Type=SharedLibrary
+Configurable=True
+OnDemand=False

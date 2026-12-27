@@ -1,0 +1,35 @@
+# Maintainer: viTek Contributors <https://github.com/luongbinhf/viTek>
+pkgname=fcitx5-vitek
+pkgver=20261128.1.001
+pkgrel=1
+pkgdesc="Modern Vietnamese input method (Telex/VNI) for Fcitx5 powered by viTek Rust core"
+arch=('x86_64' 'aarch64')
+url="https://github.com/luongbinhf/viTek"
+license=('MIT')
+depends=('fcitx5' 'gcc-libs')
+makedepends=('cmake' 'ninja' 'cargo' 'python')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "viTek-$pkgver"
+  cargo build --release --locked --manifest-path CoreRust/Cargo.toml -p vitek-core
+  cmake -S Apps/linux/fcitx5-vitek -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DVITEK_BUILD_FCITX5_ADDON=ON \
+    -DVITEK_CORE_LIB_DIR="$PWD/CoreRust/target/release"
+  cmake --build build
+}
+
+check() {
+  cd "viTek-$pkgver"
+  python3 -I scripts/generate_rust_data.py --check
+  ctest --test-dir build --output-on-failure
+}
+
+package() {
+  cd "viTek-$pkgver"
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
