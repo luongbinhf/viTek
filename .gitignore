@@ -6,8 +6,15 @@
 xcuserdata/
 DerivedData/
 /build/
+/build-*/
 /dist/
 /reports/
 .vscode/
 __pycache__/
+*.pyc
+*.log
 /CoreRust/target/
+/Apps/android/.gradle/
+/Apps/android/local.properties
+/Apps/android/**/build/
+/Apps/android/app/src/main/jniLibs/
