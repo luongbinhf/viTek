@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'scripts/site_test_vectors.json'
+      - 'VERSION'
       - 'assets/brand/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -20,15 +22,23 @@ concurrency:
 
 jobs:
   build:
-    name: Build static site
+    name: Test and build static site
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test site playground (Swift-generated vectors + interaction tests)
+        run: node --test scripts/test_site.mjs
       - name: Assemble Pages bundle
         run: |
           mkdir -p _site/assets
           cp -R site/* _site/
           cp assets/brand/vitek-logo.png assets/brand/vitek-mascot.png assets/brand/dmg-background@2x.png _site/assets/
+          version="$(tr -d '[:space:]' < VERSION)"
+          sed -i.bak "s/Phiên bản [0-9.]*<\/span>/Phiên bản $version<\/span>/" _site/index.html
+          rm -f _site/index.html.bak
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

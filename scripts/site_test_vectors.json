@@ -1,0 +1,5096 @@
+[
+  {
+    "name": "presetMix",
+    "keys": "vieetj vie65t reset server userName github.com ",
+    "modernTone": true,
+    "expected": "việt việt reset server userName github.com "
+  },
+  {
+    "name": "presetToneModern",
+    "keys": "Hoaf binhf khoer manhj ",
+    "modernTone": true,
+    "expected": "Hoà bình khoẻ mạnh "
+  },
+  {
+    "name": "presetToneTraditional",
+    "keys": "Hoaf binhf khoer manhj ",
+    "modernTone": false,
+    "expected": "Hòa bình khỏe mạnh "
+  },
+  {
+    "name": "presetCode",
+    "keys": "Tooi code Swift treen macOS vaf iPadOS ",
+    "modernTone": true,
+    "expected": "Tôi code Swift trên macOS và iPadOS "
+  },
+  {
+    "name": "telexBasic",
+    "keys": "Tooi yeeu tieengs Vieetj Nam ",
+    "modernTone": true,
+    "expected": "Tôi yêu tiếng Việt Nam "
+  },
+  {
+    "name": "vniBasic",
+    "keys": "Tie6ng1 Vie65t Nam ",
+    "modernTone": true,
+    "expected": "Tiếng Việt Nam "
+  },
+  {
+    "name": "uowHorn",
+    "keys": "huowng tuoongw ddwowcj nguwowif ",
+    "modernTone": true,
+    "expected": "hương tương được người "
+  },
+  {
+    "name": "undoTone",
+    "keys": "vieetjj ",
+    "modernTone": true,
+    "expected": "viêtj "
+  },
+  {
+    "name": "undoCircumflex",
+    "keys": "aaa ",
+    "modernTone": true,
+    "expected": "aa "
+  },
+  {
+    "name": "undoStroke",
+    "keys": "ddd ",
+    "modernTone": true,
+    "expected": "dd "
+  },
+  {
+    "name": "undoW",
+    "keys": "ww ",
+    "modernTone": true,
+    "expected": "w "
+  },
+  {
+    "name": "undoVNI",
+    "keys": "a66 ",
+    "modernTone": true,
+    "expected": "a6 "
+  },
+  {
+    "name": "digitsLiteral",
+    "keys": "var1 win10 iso27001 ",
+    "modernTone": true,
+    "expected": "var1 win10 iso27001 "
+  },
+  {
+    "name": "restoreInvalid",
+    "keys": "banana camera add ",
+    "modernTone": true,
+    "expected": "banana camera add "
+  },
+  {
+    "name": "oaOeUyModern",
+    "keys": "hoaf khoer thuys ",
+    "modernTone": true,
+    "expected": "hoà khoẻ thuý "
+  },
+  {
+    "name": "oaOeUyTraditional",
+    "keys": "hoaf khoer thuys ",
+    "modernTone": false,
+    "expected": "hòa khỏe thúy "
+  },
+  {
+    "name": "backspaceDisplayed",
+    "keys": "vieetj⌫",
+    "modernTone": true,
+    "expected": "việ"
+  },
+  {
+    "name": "techBypass",
+    "keys": "SwiftUI snake_case https://github.com/luongbinhf/viTek ",
+    "modernTone": true,
+    "expected": "SwiftUI snake_case https://github.com/luongbinhf/viTek "
+  },
+  {
+    "name": "EditingTests.18",
+    "keys": "vieetj⌫ ",
+    "modernTone": true,
+    "expected": "việ "
+  },
+  {
+    "name": "EditingTests.19",
+    "keys": "vieetj⌫ ",
+    "modernTone": false,
+    "expected": "việ "
+  },
+  {
+    "name": "EditingTests.20",
+    "keys": "vieetj⌫⌫ ",
+    "modernTone": true,
+    "expected": "vi "
+  },
+  {
+    "name": "EditingTests.21",
+    "keys": "vieetj⌫⌫ ",
+    "modernTone": false,
+    "expected": "vi "
+  },
+  {
+    "name": "EditingTests.22",
+    "keys": "vieetj⌫c ",
+    "modernTone": true,
+    "expected": "việc "
+  },
+  {
+    "name": "EditingTests.23",
+    "keys": "vieetj⌫c ",
+    "modernTone": false,
+    "expected": "việc "
+  },
+  {
+    "name": "EditingTests.24",
+    "keys": "ddi⌫⌫ ",
+    "modernTone": true,
+    "expected": " "
+  },
+  {
+    "name": "EditingTests.25",
+    "keys": "ddi⌫⌫ ",
+    "modernTone": false,
+    "expected": " "
+  },
+  {
+    "name": "EditingTests.26",
+    "keys": "nguowif⌫ ",
+    "modernTone": true,
+    "expected": "nguờ "
+  },
+  {
+    "name": "EditingTests.27",
+    "keys": "nguowif⌫ ",
+    "modernTone": false,
+    "expected": "nguờ "
+  },
+  {
+    "name": "EditingTests.28",
+    "keys": "as⌫ ",
+    "modernTone": true,
+    "expected": "a "
+  },
+  {
+    "name": "EditingTests.29",
+    "keys": "as⌫ ",
+    "modernTone": false,
+    "expected": "a "
+  },
+  {
+    "name": "EditingTests.30",
+    "keys": "ass⌫ ",
+    "modernTone": true,
+    "expected": "a "
+  },
+  {
+    "name": "EditingTests.31",
+    "keys": "ass⌫ ",
+    "modernTone": false,
+    "expected": "a "
+  },
+  {
+    "name": "EditingTests.32",
+    "keys": "serv⌫ ",
+    "modernTone": true,
+    "expected": "sẻ "
+  },
+  {
+    "name": "EditingTests.33",
+    "keys": "serv⌫ ",
+    "modernTone": false,
+    "expected": "sẻ "
+  },
+  {
+    "name": "EditingTests.34",
+    "keys": "dduowngfg⌫ ",
+    "modernTone": true,
+    "expected": "đường "
+  },
+  {
+    "name": "EditingTests.35",
+    "keys": "dduowngfg⌫ ",
+    "modernTone": false,
+    "expected": "đường "
+  },
+  {
+    "name": "EditingTests.36",
+    "keys": "cl⌫ ",
+    "modernTone": true,
+    "expected": "c "
+  },
+  {
+    "name": "EditingTests.37",
+    "keys": "cl⌫ ",
+    "modernTone": false,
+    "expected": "c "
+  },
+  {
+    "name": "EnglishWordsTests.38",
+    "keys": "tets ",
+    "modernTone": true,
+    "expected": "tét "
+  },
+  {
+    "name": "EnglishWordsTests.39",
+    "keys": "tets ",
+    "modernTone": false,
+    "expected": "tét "
+  },
+  {
+    "name": "EnglishWordsTests.40",
+    "keys": "bets ",
+    "modernTone": true,
+    "expected": "bét "
+  },
+  {
+    "name": "EnglishWordsTests.41",
+    "keys": "bets ",
+    "modernTone": false,
+    "expected": "bét "
+  },
+  {
+    "name": "EnglishWordsTests.42",
+    "keys": "lits ",
+    "modernTone": true,
+    "expected": "lít "
+  },
+  {
+    "name": "EnglishWordsTests.43",
+    "keys": "lits ",
+    "modernTone": false,
+    "expected": "lít "
+  },
+  {
+    "name": "EnglishWordsTests.44",
+    "keys": "as ",
+    "modernTone": true,
+    "expected": "as "
+  },
+  {
+    "name": "EnglishWordsTests.45",
+    "keys": "as ",
+    "modernTone": false,
+    "expected": "as "
+  },
+  {
+    "name": "EnglishWordsTests.46",
+    "keys": "too ",
+    "modernTone": true,
+    "expected": "too "
+  },
+  {
+    "name": "EnglishWordsTests.47",
+    "keys": "too ",
+    "modernTone": false,
+    "expected": "too "
+  },
+  {
+    "name": "OrthographyTests.48",
+    "keys": "hoa ",
+    "modernTone": true,
+    "expected": "hoa "
+  },
+  {
+    "name": "OrthographyTests.49",
+    "keys": "hoa ",
+    "modernTone": false,
+    "expected": "hoa "
+  },
+  {
+    "name": "OrthographyTests.50",
+    "keys": "thuy ",
+    "modernTone": true,
+    "expected": "thuy "
+  },
+  {
+    "name": "OrthographyTests.51",
+    "keys": "thuy ",
+    "modernTone": false,
+    "expected": "thuy "
+  },
+  {
+    "name": "OrthographyTests.52",
+    "keys": "khoe ",
+    "modernTone": true,
+    "expected": "khoe "
+  },
+  {
+    "name": "OrthographyTests.53",
+    "keys": "khoe ",
+    "modernTone": false,
+    "expected": "khoe "
+  },
+  {
+    "name": "OrthographyTests.54",
+    "keys": "hoan ",
+    "modernTone": true,
+    "expected": "hoan "
+  },
+  {
+    "name": "OrthographyTests.55",
+    "keys": "hoan ",
+    "modernTone": false,
+    "expected": "hoan "
+  },
+  {
+    "name": "OrthographyTests.56",
+    "keys": "huynh ",
+    "modernTone": true,
+    "expected": "huynh "
+  },
+  {
+    "name": "OrthographyTests.57",
+    "keys": "huynh ",
+    "modernTone": false,
+    "expected": "huynh "
+  },
+  {
+    "name": "OrthographyTests.58",
+    "keys": "mua ",
+    "modernTone": true,
+    "expected": "mua "
+  },
+  {
+    "name": "OrthographyTests.59",
+    "keys": "mua ",
+    "modernTone": false,
+    "expected": "mua "
+  },
+  {
+    "name": "OrthographyTests.60",
+    "keys": "mai ",
+    "modernTone": true,
+    "expected": "mai "
+  },
+  {
+    "name": "OrthographyTests.61",
+    "keys": "mai ",
+    "modernTone": false,
+    "expected": "mai "
+  },
+  {
+    "name": "OrthographyTests.62",
+    "keys": "hoai ",
+    "modernTone": true,
+    "expected": "hoai "
+  },
+  {
+    "name": "OrthographyTests.63",
+    "keys": "hoai ",
+    "modernTone": false,
+    "expected": "hoai "
+  },
+  {
+    "name": "OrthographyTests.64",
+    "keys": "khuyu ",
+    "modernTone": true,
+    "expected": "khuyu "
+  },
+  {
+    "name": "OrthographyTests.65",
+    "keys": "khuyu ",
+    "modernTone": false,
+    "expected": "khuyu "
+  },
+  {
+    "name": "OrthographyTests.66",
+    "keys": "ngươi ",
+    "modernTone": true,
+    "expected": "ngươi "
+  },
+  {
+    "name": "OrthographyTests.67",
+    "keys": "ngươi ",
+    "modernTone": false,
+    "expected": "ngươi "
+  },
+  {
+    "name": "OrthographyTests.68",
+    "keys": "tiêng ",
+    "modernTone": true,
+    "expected": "tiêng "
+  },
+  {
+    "name": "OrthographyTests.69",
+    "keys": "tiêng ",
+    "modernTone": false,
+    "expected": "tiêng "
+  },
+  {
+    "name": "OrthographyTests.70",
+    "keys": "quy ",
+    "modernTone": true,
+    "expected": "quy "
+  },
+  {
+    "name": "OrthographyTests.71",
+    "keys": "quy ",
+    "modernTone": false,
+    "expected": "quy "
+  },
+  {
+    "name": "OrthographyTests.72",
+    "keys": "qua ",
+    "modernTone": true,
+    "expected": "qua "
+  },
+  {
+    "name": "OrthographyTests.73",
+    "keys": "qua ",
+    "modernTone": false,
+    "expected": "qua "
+  },
+  {
+    "name": "OrthographyTests.74",
+    "keys": "giưa ",
+    "modernTone": true,
+    "expected": "giưa "
+  },
+  {
+    "name": "OrthographyTests.75",
+    "keys": "giưa ",
+    "modernTone": false,
+    "expected": "giưa "
+  },
+  {
+    "name": "OrthographyTests.76",
+    "keys": "gi ",
+    "modernTone": true,
+    "expected": "gi "
+  },
+  {
+    "name": "OrthographyTests.77",
+    "keys": "gi ",
+    "modernTone": false,
+    "expected": "gi "
+  },
+  {
+    "name": "OrthographyTests.78",
+    "keys": "yêu ",
+    "modernTone": true,
+    "expected": "yêu "
+  },
+  {
+    "name": "OrthographyTests.79",
+    "keys": "yêu ",
+    "modernTone": false,
+    "expected": "yêu "
+  },
+  {
+    "name": "OrthographyTests.80",
+    "keys": "thuơ ",
+    "modernTone": true,
+    "expected": "thuơ "
+  },
+  {
+    "name": "OrthographyTests.81",
+    "keys": "thuơ ",
+    "modernTone": false,
+    "expected": "thuơ "
+  },
+  {
+    "name": "QuickTelexConflictTests.82",
+    "keys": "view⌫ ",
+    "modernTone": true,
+    "expected": "vie "
+  },
+  {
+    "name": "QuickTelexConflictTests.83",
+    "keys": "view⌫ ",
+    "modernTone": false,
+    "expected": "vie "
+  },
+  {
+    "name": "QuickTelexConflictTests.84",
+    "keys": "views⌫ ",
+    "modernTone": true,
+    "expected": "view "
+  },
+  {
+    "name": "QuickTelexConflictTests.85",
+    "keys": "views⌫ ",
+    "modernTone": false,
+    "expected": "view "
+  },
+  {
+    "name": "QuickTelexConflictTests.86",
+    "keys": "view⌫w ",
+    "modernTone": true,
+    "expected": "view "
+  },
+  {
+    "name": "QuickTelexConflictTests.87",
+    "keys": "view⌫w ",
+    "modernTone": false,
+    "expected": "view "
+  },
+  {
+    "name": "QuickTelexConflictTests.88",
+    "keys": "views⌫s ",
+    "modernTone": true,
+    "expected": "views "
+  },
+  {
+    "name": "QuickTelexConflictTests.89",
+    "keys": "views⌫s ",
+    "modernTone": false,
+    "expected": "views "
+  },
+  {
+    "name": "QuickTelexConflictTests.90",
+    "keys": "viewss ",
+    "modernTone": true,
+    "expected": "viewss "
+  },
+  {
+    "name": "QuickTelexConflictTests.91",
+    "keys": "viewss ",
+    "modernTone": false,
+    "expected": "viewss "
+  },
+  {
+    "name": "QuickTelexConflictTests.92",
+    "keys": "vieww ",
+    "modernTone": true,
+    "expected": "view "
+  },
+  {
+    "name": "QuickTelexConflictTests.93",
+    "keys": "vieww ",
+    "modernTone": false,
+    "expected": "view "
+  },
+  {
+    "name": "QuickTelexConflictTests.94",
+    "keys": "viws⌫ ",
+    "modernTone": true,
+    "expected": "vi "
+  },
+  {
+    "name": "QuickTelexConflictTests.95",
+    "keys": "viws⌫ ",
+    "modernTone": false,
+    "expected": "vi "
+  },
+  {
+    "name": "QuickTelexConflictTests.96",
+    "keys": "viws⌫wtj ",
+    "modernTone": true,
+    "expected": "việt "
+  },
+  {
+    "name": "QuickTelexConflictTests.97",
+    "keys": "viws⌫wtj ",
+    "modernTone": false,
+    "expected": "việt "
+  },
+  {
+    "name": "QuickTelexConflictTests.98",
+    "keys": "viwtj⌫c ",
+    "modernTone": true,
+    "expected": "việc "
+  },
+  {
+    "name": "QuickTelexConflictTests.99",
+    "keys": "viwtj⌫c ",
+    "modernTone": false,
+    "expected": "việc "
+  },
+  {
+    "name": "QuickTelexConflictTests.100",
+    "keys": "viwtj⌫⌫wtj ",
+    "modernTone": true,
+    "expected": "việt "
+  },
+  {
+    "name": "QuickTelexConflictTests.101",
+    "keys": "viwtj⌫⌫wtj ",
+    "modernTone": false,
+    "expected": "việt "
+  },
+  {
+    "name": "QuickTelexConflictTests.102",
+    "keys": "viwtss ",
+    "modernTone": true,
+    "expected": "viêts "
+  },
+  {
+    "name": "QuickTelexConflictTests.103",
+    "keys": "viwtss ",
+    "modernTone": false,
+    "expected": "viêts "
+  },
+  {
+    "name": "QuickTelexConflictTests.104",
+    "keys": "viwww ",
+    "modernTone": true,
+    "expected": "viww "
+  },
+  {
+    "name": "QuickTelexConflictTests.105",
+    "keys": "viwww ",
+    "modernTone": false,
+    "expected": "viww "
+  },
+  {
+    "name": "QuickTelexConflictTests.106",
+    "keys": "viww⌫⌫⌫viwtj ",
+    "modernTone": true,
+    "expected": "việt "
+  },
+  {
+    "name": "QuickTelexConflictTests.107",
+    "keys": "viww⌫⌫⌫viwtj ",
+    "modernTone": false,
+    "expected": "việt "
+  },
+  {
+    "name": "QuickTelexTests.108",
+    "keys": "viw ",
+    "modernTone": true,
+    "expected": "viw "
+  },
+  {
+    "name": "QuickTelexTests.109",
+    "keys": "viw ",
+    "modernTone": false,
+    "expected": "viw "
+  },
+  {
+    "name": "QuickTelexTests.110",
+    "keys": "viwtj ",
+    "modernTone": true,
+    "expected": "việt "
+  },
+  {
+    "name": "QuickTelexTests.111",
+    "keys": "viwtj ",
+    "modernTone": false,
+    "expected": "việt "
+  },
+  {
+    "name": "QuickTelexTests.112",
+    "keys": "viwts ",
+    "modernTone": true,
+    "expected": "viết "
+  },
+  {
+    "name": "QuickTelexTests.113",
+    "keys": "viwts ",
+    "modernTone": false,
+    "expected": "viết "
+  },
+  {
+    "name": "QuickTelexTests.114",
+    "keys": "viwst ",
+    "modernTone": true,
+    "expected": "viết "
+  },
+  {
+    "name": "QuickTelexTests.115",
+    "keys": "viwst ",
+    "modernTone": false,
+    "expected": "viết "
+  },
+  {
+    "name": "QuickTelexTests.116",
+    "keys": "viswt ",
+    "modernTone": true,
+    "expected": "viết "
+  },
+  {
+    "name": "QuickTelexTests.117",
+    "keys": "viswt ",
+    "modernTone": false,
+    "expected": "viết "
+  },
+  {
+    "name": "QuickTelexTests.118",
+    "keys": "vietwj ",
+    "modernTone": true,
+    "expected": "việt "
+  },
+  {
+    "name": "QuickTelexTests.119",
+    "keys": "vietwj ",
+    "modernTone": false,
+    "expected": "việt "
+  },
+  {
+    "name": "QuickTelexTests.120",
+    "keys": "VIWTJ ",
+    "modernTone": true,
+    "expected": "VIỆT "
+  },
+  {
+    "name": "QuickTelexTests.121",
+    "keys": "VIWTJ ",
+    "modernTone": false,
+    "expected": "VIỆT "
+  },
+  {
+    "name": "QuickTelexTests.122",
+    "keys": "Viwts ",
+    "modernTone": true,
+    "expected": "Viết "
+  },
+  {
+    "name": "QuickTelexTests.123",
+    "keys": "Viwts ",
+    "modernTone": false,
+    "expected": "Viết "
+  },
+  {
+    "name": "QuickTelexTests.124",
+    "keys": "viWts ",
+    "modernTone": true,
+    "expected": "viWts "
+  },
+  {
+    "name": "QuickTelexTests.125",
+    "keys": "viWts ",
+    "modernTone": false,
+    "expected": "viWts "
+  },
+  {
+    "name": "QuickTelexTests.126",
+    "keys": "biwn ",
+    "modernTone": true,
+    "expected": "biên "
+  },
+  {
+    "name": "QuickTelexTests.127",
+    "keys": "biwn ",
+    "modernTone": false,
+    "expected": "biên "
+  },
+  {
+    "name": "QuickTelexTests.128",
+    "keys": "tiwngs ",
+    "modernTone": true,
+    "expected": "tiếng "
+  },
+  {
+    "name": "QuickTelexTests.129",
+    "keys": "tiwngs ",
+    "modernTone": false,
+    "expected": "tiếng "
+  },
+  {
+    "name": "QuickTelexTests.130",
+    "keys": "yw ",
+    "modernTone": true,
+    "expected": "yw "
+  },
+  {
+    "name": "QuickTelexTests.131",
+    "keys": "yw ",
+    "modernTone": false,
+    "expected": "yw "
+  },
+  {
+    "name": "QuickTelexTests.132",
+    "keys": "ywu ",
+    "modernTone": true,
+    "expected": "yêu "
+  },
+  {
+    "name": "QuickTelexTests.133",
+    "keys": "ywu ",
+    "modernTone": false,
+    "expected": "yêu "
+  },
+  {
+    "name": "QuickTelexTests.134",
+    "keys": "ywus ",
+    "modernTone": true,
+    "expected": "yếu "
+  },
+  {
+    "name": "QuickTelexTests.135",
+    "keys": "ywus ",
+    "modernTone": false,
+    "expected": "yếu "
+  },
+  {
+    "name": "QuickTelexTests.136",
+    "keys": "ywn ",
+    "modernTone": true,
+    "expected": "yên "
+  },
+  {
+    "name": "QuickTelexTests.137",
+    "keys": "ywn ",
+    "modernTone": false,
+    "expected": "yên "
+  },
+  {
+    "name": "QuickTelexTests.138",
+    "keys": "quywts ",
+    "modernTone": true,
+    "expected": "quyết "
+  },
+  {
+    "name": "QuickTelexTests.139",
+    "keys": "quywts ",
+    "modernTone": false,
+    "expected": "quyết "
+  },
+  {
+    "name": "QuickTelexTests.140",
+    "keys": "chuywnj ",
+    "modernTone": true,
+    "expected": "chuyện "
+  },
+  {
+    "name": "QuickTelexTests.141",
+    "keys": "chuywnj ",
+    "modernTone": false,
+    "expected": "chuyện "
+  },
+  {
+    "name": "QuickTelexTests.142",
+    "keys": "nguywnx ",
+    "modernTone": true,
+    "expected": "nguyễn "
+  },
+  {
+    "name": "QuickTelexTests.143",
+    "keys": "nguywnx ",
+    "modernTone": false,
+    "expected": "nguyễn "
+  },
+  {
+    "name": "QuickTelexTests.144",
+    "keys": "tuywts ",
+    "modernTone": true,
+    "expected": "tuyết "
+  },
+  {
+    "name": "QuickTelexTests.145",
+    "keys": "tuywts ",
+    "modernTone": false,
+    "expected": "tuyết "
+  },
+  {
+    "name": "QuickTelexTests.146",
+    "keys": "yww ",
+    "modernTone": true,
+    "expected": "yw "
+  },
+  {
+    "name": "QuickTelexTests.147",
+    "keys": "yww ",
+    "modernTone": false,
+    "expected": "yw "
+  },
+  {
+    "name": "QuickTelexTests.148",
+    "keys": "chuyww ",
+    "modernTone": true,
+    "expected": "chuyw "
+  },
+  {
+    "name": "QuickTelexTests.149",
+    "keys": "chuyww ",
+    "modernTone": false,
+    "expected": "chuyw "
+  },
+  {
+    "name": "QuickTelexTests.150",
+    "keys": "viww ",
+    "modernTone": true,
+    "expected": "viw "
+  },
+  {
+    "name": "QuickTelexTests.151",
+    "keys": "viww ",
+    "modernTone": false,
+    "expected": "viw "
+  },
+  {
+    "name": "QuickTelexTests.152",
+    "keys": "view ",
+    "modernTone": true,
+    "expected": "view "
+  },
+  {
+    "name": "QuickTelexTests.153",
+    "keys": "view ",
+    "modernTone": false,
+    "expected": "view "
+  },
+  {
+    "name": "QuickTelexTests.154",
+    "keys": "swift ",
+    "modernTone": true,
+    "expected": "swift "
+  },
+  {
+    "name": "QuickTelexTests.155",
+    "keys": "swift ",
+    "modernTone": false,
+    "expected": "swift "
+  },
+  {
+    "name": "QuickTelexTests.156",
+    "keys": "switch ",
+    "modernTone": true,
+    "expected": "switch "
+  },
+  {
+    "name": "QuickTelexTests.157",
+    "keys": "switch ",
+    "modernTone": false,
+    "expected": "switch "
+  },
+  {
+    "name": "QuickTelexTests.158",
+    "keys": "window ",
+    "modernTone": true,
+    "expected": "window "
+  },
+  {
+    "name": "QuickTelexTests.159",
+    "keys": "window ",
+    "modernTone": false,
+    "expected": "window "
+  },
+  {
+    "name": "QuickTelexTests.160",
+    "keys": "news ",
+    "modernTone": true,
+    "expected": "news "
+  },
+  {
+    "name": "QuickTelexTests.161",
+    "keys": "news ",
+    "modernTone": false,
+    "expected": "news "
+  },
+  {
+    "name": "QuickTelexTests.162",
+    "keys": "awn ",
+    "modernTone": true,
+    "expected": "ăn "
+  },
+  {
+    "name": "QuickTelexTests.163",
+    "keys": "awn ",
+    "modernTone": false,
+    "expected": "ăn "
+  },
+  {
+    "name": "QuickTelexTests.164",
+    "keys": "ow ",
+    "modernTone": true,
+    "expected": "ơ "
+  },
+  {
+    "name": "QuickTelexTests.165",
+    "keys": "ow ",
+    "modernTone": false,
+    "expected": "ơ "
+  },
+  {
+    "name": "QuickTelexTests.166",
+    "keys": "uw ",
+    "modernTone": true,
+    "expected": "ư "
+  },
+  {
+    "name": "QuickTelexTests.167",
+    "keys": "uw ",
+    "modernTone": false,
+    "expected": "ư "
+  },
+  {
+    "name": "QuickTelexTests.168",
+    "keys": "uowng ",
+    "modernTone": true,
+    "expected": "ương "
+  },
+  {
+    "name": "QuickTelexTests.169",
+    "keys": "uowng ",
+    "modernTone": false,
+    "expected": "ương "
+  },
+  {
+    "name": "QuickTelexTests.170",
+    "keys": "cca ",
+    "modernTone": true,
+    "expected": "cca "
+  },
+  {
+    "name": "QuickTelexTests.171",
+    "keys": "cca ",
+    "modernTone": false,
+    "expected": "cca "
+  },
+  {
+    "name": "QuickTelexTests.172",
+    "keys": "gga ",
+    "modernTone": true,
+    "expected": "gga "
+  },
+  {
+    "name": "QuickTelexTests.173",
+    "keys": "gga ",
+    "modernTone": false,
+    "expected": "gga "
+  },
+  {
+    "name": "QuickTelexTests.174",
+    "keys": "ggf ",
+    "modernTone": true,
+    "expected": "ggf "
+  },
+  {
+    "name": "QuickTelexTests.175",
+    "keys": "ggf ",
+    "modernTone": false,
+    "expected": "ggf "
+  },
+  {
+    "name": "QuickTelexTests.176",
+    "keys": "kka ",
+    "modernTone": true,
+    "expected": "kka "
+  },
+  {
+    "name": "QuickTelexTests.177",
+    "keys": "kka ",
+    "modernTone": false,
+    "expected": "kka "
+  },
+  {
+    "name": "QuickTelexTests.178",
+    "keys": "nna ",
+    "modernTone": true,
+    "expected": "nna "
+  },
+  {
+    "name": "QuickTelexTests.179",
+    "keys": "nna ",
+    "modernTone": false,
+    "expected": "nna "
+  },
+  {
+    "name": "QuickTelexTests.180",
+    "keys": "nnhe ",
+    "modernTone": true,
+    "expected": "nnhe "
+  },
+  {
+    "name": "QuickTelexTests.181",
+    "keys": "nnhe ",
+    "modernTone": false,
+    "expected": "nnhe "
+  },
+  {
+    "name": "QuickTelexTests.182",
+    "keys": "ppa ",
+    "modernTone": true,
+    "expected": "ppa "
+  },
+  {
+    "name": "QuickTelexTests.183",
+    "keys": "ppa ",
+    "modernTone": false,
+    "expected": "ppa "
+  },
+  {
+    "name": "QuickTelexTests.184",
+    "keys": "qqa ",
+    "modernTone": true,
+    "expected": "qqa "
+  },
+  {
+    "name": "QuickTelexTests.185",
+    "keys": "qqa ",
+    "modernTone": false,
+    "expected": "qqa "
+  },
+  {
+    "name": "QuickTelexTests.186",
+    "keys": "qqas ",
+    "modernTone": true,
+    "expected": "qqas "
+  },
+  {
+    "name": "QuickTelexTests.187",
+    "keys": "qqas ",
+    "modernTone": false,
+    "expected": "qqas "
+  },
+  {
+    "name": "QuickTelexTests.188",
+    "keys": "tta ",
+    "modernTone": true,
+    "expected": "tta "
+  },
+  {
+    "name": "QuickTelexTests.189",
+    "keys": "tta ",
+    "modernTone": false,
+    "expected": "tta "
+  },
+  {
+    "name": "QuickTelexTests.190",
+    "keys": "ttuwowngf ",
+    "modernTone": true,
+    "expected": "ttuwowngf "
+  },
+  {
+    "name": "QuickTelexTests.191",
+    "keys": "ttuwowngf ",
+    "modernTone": false,
+    "expected": "ttuwowngf "
+  },
+  {
+    "name": "QuickTelexTests.192",
+    "keys": "Cca ",
+    "modernTone": true,
+    "expected": "Cca "
+  },
+  {
+    "name": "QuickTelexTests.193",
+    "keys": "Cca ",
+    "modernTone": false,
+    "expected": "Cca "
+  },
+  {
+    "name": "QuickTelexTests.194",
+    "keys": "CCA ",
+    "modernTone": true,
+    "expected": "CCA "
+  },
+  {
+    "name": "QuickTelexTests.195",
+    "keys": "CCA ",
+    "modernTone": false,
+    "expected": "CCA "
+  },
+  {
+    "name": "QuickTelexTests.196",
+    "keys": "ccc ",
+    "modernTone": true,
+    "expected": "ccc "
+  },
+  {
+    "name": "QuickTelexTests.197",
+    "keys": "ccc ",
+    "modernTone": false,
+    "expected": "ccc "
+  },
+  {
+    "name": "QuickTelexTests.198",
+    "keys": "ggg ",
+    "modernTone": true,
+    "expected": "ggg "
+  },
+  {
+    "name": "QuickTelexTests.199",
+    "keys": "ggg ",
+    "modernTone": false,
+    "expected": "ggg "
+  },
+  {
+    "name": "QuickTelexTests.200",
+    "keys": "ttt ",
+    "modernTone": true,
+    "expected": "ttt "
+  },
+  {
+    "name": "QuickTelexTests.201",
+    "keys": "ttt ",
+    "modernTone": false,
+    "expected": "ttt "
+  },
+  {
+    "name": "QuickTelexTests.202",
+    "keys": "ag ",
+    "modernTone": true,
+    "expected": "ag "
+  },
+  {
+    "name": "QuickTelexTests.203",
+    "keys": "ag ",
+    "modernTone": false,
+    "expected": "ag "
+  },
+  {
+    "name": "QuickTelexTests.204",
+    "keys": "ah ",
+    "modernTone": true,
+    "expected": "ah "
+  },
+  {
+    "name": "QuickTelexTests.205",
+    "keys": "ah ",
+    "modernTone": false,
+    "expected": "ah "
+  },
+  {
+    "name": "QuickTelexTests.206",
+    "keys": "aks ",
+    "modernTone": true,
+    "expected": "aks "
+  },
+  {
+    "name": "QuickTelexTests.207",
+    "keys": "aks ",
+    "modernTone": false,
+    "expected": "aks "
+  },
+  {
+    "name": "QuickTelexTests.208",
+    "keys": "akj ",
+    "modernTone": true,
+    "expected": "akj "
+  },
+  {
+    "name": "QuickTelexTests.209",
+    "keys": "akj ",
+    "modernTone": false,
+    "expected": "akj "
+  },
+  {
+    "name": "QuickTelexTests.210",
+    "keys": "tog ",
+    "modernTone": true,
+    "expected": "tog "
+  },
+  {
+    "name": "QuickTelexTests.211",
+    "keys": "tog ",
+    "modernTone": false,
+    "expected": "tog "
+  },
+  {
+    "name": "QuickTelexTests.212",
+    "keys": "togo ",
+    "modernTone": true,
+    "expected": "togo "
+  },
+  {
+    "name": "QuickTelexTests.213",
+    "keys": "togo ",
+    "modernTone": false,
+    "expected": "togo "
+  },
+  {
+    "name": "QuickTelexTests.214",
+    "keys": "dduogwf ",
+    "modernTone": true,
+    "expected": "dduogwf "
+  },
+  {
+    "name": "QuickTelexTests.215",
+    "keys": "dduogwf ",
+    "modernTone": false,
+    "expected": "dduogwf "
+  },
+  {
+    "name": "QuickTelexTests.216",
+    "keys": "tiwgs ",
+    "modernTone": true,
+    "expected": "tiwgs "
+  },
+  {
+    "name": "QuickTelexTests.217",
+    "keys": "tiwgs ",
+    "modernTone": false,
+    "expected": "tiwgs "
+  },
+  {
+    "name": "QuickTelexTests.218",
+    "keys": "ih ",
+    "modernTone": true,
+    "expected": "ih "
+  },
+  {
+    "name": "QuickTelexTests.219",
+    "keys": "ih ",
+    "modernTone": false,
+    "expected": "ih "
+  },
+  {
+    "name": "QuickTelexTests.220",
+    "keys": "ikj ",
+    "modernTone": true,
+    "expected": "ikj "
+  },
+  {
+    "name": "QuickTelexTests.221",
+    "keys": "ikj ",
+    "modernTone": false,
+    "expected": "ikj "
+  },
+  {
+    "name": "QuickTelexTests.222",
+    "keys": "ehe ",
+    "modernTone": true,
+    "expected": "ehe "
+  },
+  {
+    "name": "QuickTelexTests.223",
+    "keys": "ehe ",
+    "modernTone": false,
+    "expected": "ehe "
+  },
+  {
+    "name": "QuickTelexTests.224",
+    "keys": "ekes ",
+    "modernTone": true,
+    "expected": "ekes "
+  },
+  {
+    "name": "QuickTelexTests.225",
+    "keys": "ekes ",
+    "modernTone": false,
+    "expected": "ekes "
+  },
+  {
+    "name": "QuickTelexTests.226",
+    "keys": "ak ",
+    "modernTone": true,
+    "expected": "ak "
+  },
+  {
+    "name": "QuickTelexTests.227",
+    "keys": "ak ",
+    "modernTone": false,
+    "expected": "ak "
+  },
+  {
+    "name": "QuickTelexTests.228",
+    "keys": "oh ",
+    "modernTone": true,
+    "expected": "oh "
+  },
+  {
+    "name": "QuickTelexTests.229",
+    "keys": "oh ",
+    "modernTone": false,
+    "expected": "oh "
+  },
+  {
+    "name": "QuickTelexTests.230",
+    "keys": "book ",
+    "modernTone": true,
+    "expected": "book "
+  },
+  {
+    "name": "QuickTelexTests.231",
+    "keys": "book ",
+    "modernTone": false,
+    "expected": "book "
+  },
+  {
+    "name": "QuickTelexTests.232",
+    "keys": "big ",
+    "modernTone": true,
+    "expected": "big "
+  },
+  {
+    "name": "QuickTelexTests.233",
+    "keys": "big ",
+    "modernTone": false,
+    "expected": "big "
+  },
+  {
+    "name": "QuickTelexTests.234",
+    "keys": "egg ",
+    "modernTone": true,
+    "expected": "egg "
+  },
+  {
+    "name": "QuickTelexTests.235",
+    "keys": "egg ",
+    "modernTone": false,
+    "expected": "egg "
+  },
+  {
+    "name": "RestoreTests.236",
+    "keys": "seem ",
+    "modernTone": true,
+    "expected": "sêm "
+  },
+  {
+    "name": "RestoreTests.237",
+    "keys": "seem ",
+    "modernTone": false,
+    "expected": "sêm "
+  },
+  {
+    "name": "RestoreTests.238",
+    "keys": "wow ",
+    "modernTone": true,
+    "expected": "uơ "
+  },
+  {
+    "name": "RestoreTests.239",
+    "keys": "wow ",
+    "modernTone": false,
+    "expected": "uơ "
+  },
+  {
+    "name": "RestoreTests.240",
+    "keys": "teen ",
+    "modernTone": true,
+    "expected": "teen "
+  },
+  {
+    "name": "RestoreTests.241",
+    "keys": "teen ",
+    "modernTone": false,
+    "expected": "teen "
+  },
+  {
+    "name": "ResumeTests.242",
+    "keys": "viêt ",
+    "modernTone": true,
+    "expected": "viêt "
+  },
+  {
+    "name": "ResumeTests.243",
+    "keys": "viêt ",
+    "modernTone": false,
+    "expected": "viêt "
+  },
+  {
+    "name": "ResumeTests.244",
+    "keys": "Viêt ",
+    "modernTone": true,
+    "expected": "Viêt "
+  },
+  {
+    "name": "ResumeTests.245",
+    "keys": "Viêt ",
+    "modernTone": false,
+    "expected": "Viêt "
+  },
+  {
+    "name": "ResumeTests.246",
+    "keys": "việt ",
+    "modernTone": true,
+    "expected": "việt "
+  },
+  {
+    "name": "ResumeTests.247",
+    "keys": "việt ",
+    "modernTone": false,
+    "expected": "việt "
+  },
+  {
+    "name": "ResumeTests.248",
+    "keys": "tieng ",
+    "modernTone": true,
+    "expected": "tieng "
+  },
+  {
+    "name": "ResumeTests.249",
+    "keys": "tieng ",
+    "modernTone": false,
+    "expected": "tieng "
+  },
+  {
+    "name": "ResumeTests.250",
+    "keys": "duong ",
+    "modernTone": true,
+    "expected": "duong "
+  },
+  {
+    "name": "ResumeTests.251",
+    "keys": "duong ",
+    "modernTone": false,
+    "expected": "duong "
+  },
+  {
+    "name": "ResumeTests.252",
+    "keys": "hoà ",
+    "modernTone": true,
+    "expected": "hoà "
+  },
+  {
+    "name": "ResumeTests.253",
+    "keys": "hoà ",
+    "modernTone": false,
+    "expected": "hòa "
+  },
+  {
+    "name": "ResumeTests.254",
+    "keys": "viet ",
+    "modernTone": true,
+    "expected": "viet "
+  },
+  {
+    "name": "ResumeTests.255",
+    "keys": "viet ",
+    "modernTone": false,
+    "expected": "viet "
+  },
+  {
+    "name": "ResumeTests.256",
+    "keys": "hòa ",
+    "modernTone": true,
+    "expected": "hoà "
+  },
+  {
+    "name": "ResumeTests.257",
+    "keys": "hòa ",
+    "modernTone": false,
+    "expected": "hòa "
+  },
+  {
+    "name": "ResumeTests.258",
+    "keys": "người ",
+    "modernTone": true,
+    "expected": "người "
+  },
+  {
+    "name": "ResumeTests.259",
+    "keys": "người ",
+    "modernTone": false,
+    "expected": "người "
+  },
+  {
+    "name": "ResumeTests.260",
+    "keys": "đường ",
+    "modernTone": true,
+    "expected": "đường "
+  },
+  {
+    "name": "ResumeTests.261",
+    "keys": "đường ",
+    "modernTone": false,
+    "expected": "đường "
+  },
+  {
+    "name": "ResumeTests.262",
+    "keys": "Việt ",
+    "modernTone": true,
+    "expected": "Việt "
+  },
+  {
+    "name": "ResumeTests.263",
+    "keys": "Việt ",
+    "modernTone": false,
+    "expected": "Việt "
+  },
+  {
+    "name": "ResumeTests.264",
+    "keys": "Nguyen ",
+    "modernTone": true,
+    "expected": "Nguyen "
+  },
+  {
+    "name": "ResumeTests.265",
+    "keys": "Nguyen ",
+    "modernTone": false,
+    "expected": "Nguyen "
+  },
+  {
+    "name": "ResumeTests.266",
+    "keys": "test ",
+    "modernTone": true,
+    "expected": "test "
+  },
+  {
+    "name": "ResumeTests.267",
+    "keys": "test ",
+    "modernTone": false,
+    "expected": "test "
+  },
+  {
+    "name": "ResumeTests.268",
+    "keys": "ngủ ",
+    "modernTone": true,
+    "expected": "ngủ "
+  },
+  {
+    "name": "ResumeTests.269",
+    "keys": "ngủ ",
+    "modernTone": false,
+    "expected": "ngủ "
+  },
+  {
+    "name": "ResumeTests.270",
+    "keys": "dương ",
+    "modernTone": true,
+    "expected": "dương "
+  },
+  {
+    "name": "ResumeTests.271",
+    "keys": "dương ",
+    "modernTone": false,
+    "expected": "dương "
+  },
+  {
+    "name": "ResumeTests.272",
+    "keys": "viết ",
+    "modernTone": true,
+    "expected": "viết "
+  },
+  {
+    "name": "ResumeTests.273",
+    "keys": "viết ",
+    "modernTone": false,
+    "expected": "viết "
+  },
+  {
+    "name": "ResumeTests.274",
+    "keys": "ab ",
+    "modernTone": true,
+    "expected": "ab "
+  },
+  {
+    "name": "ResumeTests.275",
+    "keys": "ab ",
+    "modernTone": false,
+    "expected": "ab "
+  },
+  {
+    "name": "TelexTests.276",
+    "keys": "af ",
+    "modernTone": true,
+    "expected": "à "
+  },
+  {
+    "name": "TelexTests.277",
+    "keys": "af ",
+    "modernTone": false,
+    "expected": "à "
+  },
+  {
+    "name": "TelexTests.278",
+    "keys": "ar ",
+    "modernTone": true,
+    "expected": "ả "
+  },
+  {
+    "name": "TelexTests.279",
+    "keys": "ar ",
+    "modernTone": false,
+    "expected": "ả "
+  },
+  {
+    "name": "TelexTests.280",
+    "keys": "ax ",
+    "modernTone": true,
+    "expected": "ã "
+  },
+  {
+    "name": "TelexTests.281",
+    "keys": "ax ",
+    "modernTone": false,
+    "expected": "ã "
+  },
+  {
+    "name": "TelexTests.282",
+    "keys": "aj ",
+    "modernTone": true,
+    "expected": "ạ "
+  },
+  {
+    "name": "TelexTests.283",
+    "keys": "aj ",
+    "modernTone": false,
+    "expected": "ạ "
+  },
+  {
+    "name": "TelexTests.284",
+    "keys": "aan ",
+    "modernTone": true,
+    "expected": "ân "
+  },
+  {
+    "name": "TelexTests.285",
+    "keys": "aan ",
+    "modernTone": false,
+    "expected": "ân "
+  },
+  {
+    "name": "TelexTests.286",
+    "keys": "ee ",
+    "modernTone": true,
+    "expected": "ê "
+  },
+  {
+    "name": "TelexTests.287",
+    "keys": "ee ",
+    "modernTone": false,
+    "expected": "ê "
+  },
+  {
+    "name": "TelexTests.288",
+    "keys": "oo ",
+    "modernTone": true,
+    "expected": "ô "
+  },
+  {
+    "name": "TelexTests.289",
+    "keys": "oo ",
+    "modernTone": false,
+    "expected": "ô "
+  },
+  {
+    "name": "TelexTests.290",
+    "keys": "dd ",
+    "modernTone": true,
+    "expected": "đ "
+  },
+  {
+    "name": "TelexTests.291",
+    "keys": "dd ",
+    "modernTone": false,
+    "expected": "đ "
+  },
+  {
+    "name": "TelexTests.292",
+    "keys": "vieetj ",
+    "modernTone": true,
+    "expected": "việt "
+  },
+  {
+    "name": "TelexTests.293",
+    "keys": "vieetj ",
+    "modernTone": false,
+    "expected": "việt "
+  },
+  {
+    "name": "TelexTests.294",
+    "keys": "nam ",
+    "modernTone": true,
+    "expected": "nam "
+  },
+  {
+    "name": "TelexTests.295",
+    "keys": "nam ",
+    "modernTone": false,
+    "expected": "nam "
+  },
+  {
+    "name": "TelexTests.296",
+    "keys": "tieengs ",
+    "modernTone": true,
+    "expected": "tiếng "
+  },
+  {
+    "name": "TelexTests.297",
+    "keys": "tieengs ",
+    "modernTone": false,
+    "expected": "tiếng "
+  },
+  {
+    "name": "TelexTests.298",
+    "keys": "nguowif ",
+    "modernTone": true,
+    "expected": "người "
+  },
+  {
+    "name": "TelexTests.299",
+    "keys": "nguowif ",
+    "modernTone": false,
+    "expected": "người "
+  },
+  {
+    "name": "TelexTests.300",
+    "keys": "dduowngf ",
+    "modernTone": true,
+    "expected": "đường "
+  },
+  {
+    "name": "TelexTests.301",
+    "keys": "dduowngf ",
+    "modernTone": false,
+    "expected": "đường "
+  },
+  {
+    "name": "TelexTests.302",
+    "keys": "dduwowngf ",
+    "modernTone": true,
+    "expected": "đường "
+  },
+  {
+    "name": "TelexTests.303",
+    "keys": "dduwowngf ",
+    "modernTone": false,
+    "expected": "đường "
+  },
+  {
+    "name": "TelexTests.304",
+    "keys": "dduowcj ",
+    "modernTone": true,
+    "expected": "được "
+  },
+  {
+    "name": "TelexTests.305",
+    "keys": "dduowcj ",
+    "modernTone": false,
+    "expected": "được "
+  },
+  {
+    "name": "TelexTests.306",
+    "keys": "tuooir ",
+    "modernTone": true,
+    "expected": "tuổi "
+  },
+  {
+    "name": "TelexTests.307",
+    "keys": "tuooir ",
+    "modernTone": false,
+    "expected": "tuổi "
+  },
+  {
+    "name": "TelexTests.308",
+    "keys": "khuyur ",
+    "modernTone": true,
+    "expected": "khuỷu "
+  },
+  {
+    "name": "TelexTests.309",
+    "keys": "khuyur ",
+    "modernTone": false,
+    "expected": "khuỷu "
+  },
+  {
+    "name": "TelexTests.310",
+    "keys": "quys ",
+    "modernTone": true,
+    "expected": "quý "
+  },
+  {
+    "name": "TelexTests.311",
+    "keys": "quys ",
+    "modernTone": false,
+    "expected": "quý "
+  },
+  {
+    "name": "TelexTests.312",
+    "keys": "quaf ",
+    "modernTone": true,
+    "expected": "quà "
+  },
+  {
+    "name": "TelexTests.313",
+    "keys": "quaf ",
+    "modernTone": false,
+    "expected": "quà "
+  },
+  {
+    "name": "TelexTests.314",
+    "keys": "quoocs ",
+    "modernTone": true,
+    "expected": "quốc "
+  },
+  {
+    "name": "TelexTests.315",
+    "keys": "quoocs ",
+    "modernTone": false,
+    "expected": "quốc "
+  },
+  {
+    "name": "TelexTests.316",
+    "keys": "quyeets ",
+    "modernTone": true,
+    "expected": "quyết "
+  },
+  {
+    "name": "TelexTests.317",
+    "keys": "quyeets ",
+    "modernTone": false,
+    "expected": "quyết "
+  },
+  {
+    "name": "TelexTests.318",
+    "keys": "quauj ",
+    "modernTone": true,
+    "expected": "quạu "
+  },
+  {
+    "name": "TelexTests.319",
+    "keys": "quauj ",
+    "modernTone": false,
+    "expected": "quạu "
+  },
+  {
+    "name": "TelexTests.320",
+    "keys": "quaju ",
+    "modernTone": true,
+    "expected": "quạu "
+  },
+  {
+    "name": "TelexTests.321",
+    "keys": "quaju ",
+    "modernTone": false,
+    "expected": "quạu "
+  },
+  {
+    "name": "TelexTests.322",
+    "keys": "gif ",
+    "modernTone": true,
+    "expected": "gì "
+  },
+  {
+    "name": "TelexTests.323",
+    "keys": "gif ",
+    "modernTone": false,
+    "expected": "gì "
+  },
+  {
+    "name": "TelexTests.324",
+    "keys": "giaf ",
+    "modernTone": true,
+    "expected": "già "
+  },
+  {
+    "name": "TelexTests.325",
+    "keys": "giaf ",
+    "modernTone": false,
+    "expected": "già "
+  },
+  {
+    "name": "TelexTests.326",
+    "keys": "giuwax ",
+    "modernTone": true,
+    "expected": "giữa "
+  },
+  {
+    "name": "TelexTests.327",
+    "keys": "giuwax ",
+    "modernTone": false,
+    "expected": "giữa "
+  },
+  {
+    "name": "TelexTests.328",
+    "keys": "gieets ",
+    "modernTone": true,
+    "expected": "giết "
+  },
+  {
+    "name": "TelexTests.329",
+    "keys": "gieets ",
+    "modernTone": false,
+    "expected": "giết "
+  },
+  {
+    "name": "TelexTests.330",
+    "keys": "nghieengx ",
+    "modernTone": true,
+    "expected": "nghiễng "
+  },
+  {
+    "name": "TelexTests.331",
+    "keys": "nghieengx ",
+    "modernTone": false,
+    "expected": "nghiễng "
+  },
+  {
+    "name": "TelexTests.332",
+    "keys": "yeeu ",
+    "modernTone": true,
+    "expected": "yêu "
+  },
+  {
+    "name": "TelexTests.333",
+    "keys": "yeeu ",
+    "modernTone": false,
+    "expected": "yêu "
+  },
+  {
+    "name": "TelexTests.334",
+    "keys": "yeeus ",
+    "modernTone": true,
+    "expected": "yếu "
+  },
+  {
+    "name": "TelexTests.335",
+    "keys": "yeeus ",
+    "modernTone": false,
+    "expected": "yếu "
+  },
+  {
+    "name": "TelexTests.336",
+    "keys": "khuyeen ",
+    "modernTone": true,
+    "expected": "khuyên "
+  },
+  {
+    "name": "TelexTests.337",
+    "keys": "khuyeen ",
+    "modernTone": false,
+    "expected": "khuyên "
+  },
+  {
+    "name": "TelexTests.338",
+    "keys": "uyeen ",
+    "modernTone": true,
+    "expected": "uyên "
+  },
+  {
+    "name": "TelexTests.339",
+    "keys": "uyeen ",
+    "modernTone": false,
+    "expected": "uyên "
+  },
+  {
+    "name": "TelexTests.340",
+    "keys": "hoaif ",
+    "modernTone": true,
+    "expected": "hoài "
+  },
+  {
+    "name": "TelexTests.341",
+    "keys": "hoaif ",
+    "modernTone": false,
+    "expected": "hoài "
+  },
+  {
+    "name": "TelexTests.342",
+    "keys": "muwaf ",
+    "modernTone": true,
+    "expected": "mừa "
+  },
+  {
+    "name": "TelexTests.343",
+    "keys": "muwaf ",
+    "modernTone": false,
+    "expected": "mừa "
+  },
+  {
+    "name": "TelexTests.344",
+    "keys": "muwa ",
+    "modernTone": true,
+    "expected": "mưa "
+  },
+  {
+    "name": "TelexTests.345",
+    "keys": "muwa ",
+    "modernTone": false,
+    "expected": "mưa "
+  },
+  {
+    "name": "TelexTests.346",
+    "keys": "cuwus ",
+    "modernTone": true,
+    "expected": "cứu "
+  },
+  {
+    "name": "TelexTests.347",
+    "keys": "cuwus ",
+    "modernTone": false,
+    "expected": "cứu "
+  },
+  {
+    "name": "TelexTests.348",
+    "keys": "ruwowuj ",
+    "modernTone": true,
+    "expected": "rượu "
+  },
+  {
+    "name": "TelexTests.349",
+    "keys": "ruwowuj ",
+    "modernTone": false,
+    "expected": "rượu "
+  },
+  {
+    "name": "TelexTests.350",
+    "keys": "muowif ",
+    "modernTone": true,
+    "expected": "mười "
+  },
+  {
+    "name": "TelexTests.351",
+    "keys": "muowif ",
+    "modernTone": false,
+    "expected": "mười "
+  },
+  {
+    "name": "TelexTests.352",
+    "keys": "hoawcj ",
+    "modernTone": true,
+    "expected": "hoặc "
+  },
+  {
+    "name": "TelexTests.353",
+    "keys": "hoawcj ",
+    "modernTone": false,
+    "expected": "hoặc "
+  },
+  {
+    "name": "TelexTests.354",
+    "keys": "khuaast ",
+    "modernTone": true,
+    "expected": "khuất "
+  },
+  {
+    "name": "TelexTests.355",
+    "keys": "khuaast ",
+    "modernTone": false,
+    "expected": "khuất "
+  },
+  {
+    "name": "TelexTests.356",
+    "keys": "thuowr ",
+    "modernTone": true,
+    "expected": "thuở "
+  },
+  {
+    "name": "TelexTests.357",
+    "keys": "thuowr ",
+    "modernTone": false,
+    "expected": "thuở "
+  },
+  {
+    "name": "TelexTests.358",
+    "keys": "huow ",
+    "modernTone": true,
+    "expected": "huơ "
+  },
+  {
+    "name": "TelexTests.359",
+    "keys": "huow ",
+    "modernTone": false,
+    "expected": "huơ "
+  },
+  {
+    "name": "TelexTests.360",
+    "keys": "xoong ",
+    "modernTone": true,
+    "expected": "xông "
+  },
+  {
+    "name": "TelexTests.361",
+    "keys": "xoong ",
+    "modernTone": false,
+    "expected": "xông "
+  },
+  {
+    "name": "TelexTests.362",
+    "keys": "xooong ",
+    "modernTone": true,
+    "expected": "xoong "
+  },
+  {
+    "name": "TelexTests.363",
+    "keys": "xooong ",
+    "modernTone": false,
+    "expected": "xoong "
+  },
+  {
+    "name": "TelexTests.364",
+    "keys": "nhuwngx ",
+    "modernTone": true,
+    "expected": "những "
+  },
+  {
+    "name": "TelexTests.365",
+    "keys": "nhuwngx ",
+    "modernTone": false,
+    "expected": "những "
+  },
+  {
+    "name": "TelexTests.366",
+    "keys": "ddi ",
+    "modernTone": true,
+    "expected": "đi "
+  },
+  {
+    "name": "TelexTests.367",
+    "keys": "ddi ",
+    "modernTone": false,
+    "expected": "đi "
+  },
+  {
+    "name": "TelexTests.368",
+    "keys": "ddc ",
+    "modernTone": true,
+    "expected": "đc "
+  },
+  {
+    "name": "TelexTests.369",
+    "keys": "ddc ",
+    "modernTone": false,
+    "expected": "đc "
+  },
+  {
+    "name": "TelexTests.370",
+    "keys": "hoaf ",
+    "modernTone": true,
+    "expected": "hoà "
+  },
+  {
+    "name": "TelexTests.371",
+    "keys": "hoaf ",
+    "modernTone": false,
+    "expected": "hòa "
+  },
+  {
+    "name": "TelexTests.372",
+    "keys": "khoer ",
+    "modernTone": true,
+    "expected": "khoẻ "
+  },
+  {
+    "name": "TelexTests.373",
+    "keys": "khoer ",
+    "modernTone": false,
+    "expected": "khỏe "
+  },
+  {
+    "name": "TelexTests.374",
+    "keys": "thuys ",
+    "modernTone": true,
+    "expected": "thuý "
+  },
+  {
+    "name": "TelexTests.375",
+    "keys": "thuys ",
+    "modernTone": false,
+    "expected": "thúy "
+  },
+  {
+    "name": "TelexTests.376",
+    "keys": "hoanf ",
+    "modernTone": true,
+    "expected": "hoàn "
+  },
+  {
+    "name": "TelexTests.377",
+    "keys": "hoanf ",
+    "modernTone": false,
+    "expected": "hoàn "
+  },
+  {
+    "name": "TelexTests.378",
+    "keys": "ass ",
+    "modernTone": true,
+    "expected": "as "
+  },
+  {
+    "name": "TelexTests.379",
+    "keys": "ass ",
+    "modernTone": false,
+    "expected": "as "
+  },
+  {
+    "name": "TelexTests.380",
+    "keys": "aaa ",
+    "modernTone": false,
+    "expected": "aa "
+  },
+  {
+    "name": "TelexTests.381",
+    "keys": "aww ",
+    "modernTone": true,
+    "expected": "aw "
+  },
+  {
+    "name": "TelexTests.382",
+    "keys": "aww ",
+    "modernTone": false,
+    "expected": "aw "
+  },
+  {
+    "name": "TelexTests.383",
+    "keys": "oww ",
+    "modernTone": true,
+    "expected": "ow "
+  },
+  {
+    "name": "TelexTests.384",
+    "keys": "oww ",
+    "modernTone": false,
+    "expected": "ow "
+  },
+  {
+    "name": "TelexTests.385",
+    "keys": "ddd ",
+    "modernTone": false,
+    "expected": "dd "
+  },
+  {
+    "name": "TelexTests.386",
+    "keys": "ww ",
+    "modernTone": false,
+    "expected": "w "
+  },
+  {
+    "name": "TelexTests.387",
+    "keys": "tww ",
+    "modernTone": true,
+    "expected": "tw "
+  },
+  {
+    "name": "TelexTests.388",
+    "keys": "tww ",
+    "modernTone": false,
+    "expected": "tw "
+  },
+  {
+    "name": "TelexTests.389",
+    "keys": "tesst ",
+    "modernTone": true,
+    "expected": "test "
+  },
+  {
+    "name": "TelexTests.390",
+    "keys": "tesst ",
+    "modernTone": false,
+    "expected": "test "
+  },
+  {
+    "name": "TelexTests.391",
+    "keys": "uoww ",
+    "modernTone": true,
+    "expected": "uow "
+  },
+  {
+    "name": "TelexTests.392",
+    "keys": "uoww ",
+    "modernTone": false,
+    "expected": "uow "
+  },
+  {
+    "name": "TelexTests.393",
+    "keys": "ddass ",
+    "modernTone": true,
+    "expected": "đas "
+  },
+  {
+    "name": "TelexTests.394",
+    "keys": "ddass ",
+    "modernTone": false,
+    "expected": "đas "
+  },
+  {
+    "name": "TelexTests.395",
+    "keys": "asf ",
+    "modernTone": true,
+    "expected": "à "
+  },
+  {
+    "name": "TelexTests.396",
+    "keys": "asf ",
+    "modernTone": false,
+    "expected": "à "
+  },
+  {
+    "name": "TelexTests.397",
+    "keys": "asz ",
+    "modernTone": true,
+    "expected": "a "
+  },
+  {
+    "name": "TelexTests.398",
+    "keys": "asz ",
+    "modernTone": false,
+    "expected": "a "
+  },
+  {
+    "name": "TelexTests.399",
+    "keys": "vieetjz ",
+    "modernTone": true,
+    "expected": "vieetjz "
+  },
+  {
+    "name": "TelexTests.400",
+    "keys": "vieetjz ",
+    "modernTone": false,
+    "expected": "vieetjz "
+  },
+  {
+    "name": "TelexTests.401",
+    "keys": "z ",
+    "modernTone": true,
+    "expected": "z "
+  },
+  {
+    "name": "TelexTests.402",
+    "keys": "z ",
+    "modernTone": false,
+    "expected": "z "
+  },
+  {
+    "name": "TelexTests.403",
+    "keys": "az ",
+    "modernTone": true,
+    "expected": "az "
+  },
+  {
+    "name": "TelexTests.404",
+    "keys": "az ",
+    "modernTone": false,
+    "expected": "az "
+  },
+  {
+    "name": "TelexTests.405",
+    "keys": "w ",
+    "modernTone": true,
+    "expected": "ư "
+  },
+  {
+    "name": "TelexTests.406",
+    "keys": "w ",
+    "modernTone": false,
+    "expected": "ư "
+  },
+  {
+    "name": "TelexTests.407",
+    "keys": "tw ",
+    "modernTone": true,
+    "expected": "tư "
+  },
+  {
+    "name": "TelexTests.408",
+    "keys": "tw ",
+    "modernTone": false,
+    "expected": "tư "
+  },
+  {
+    "name": "TelexTests.409",
+    "keys": "nhw ",
+    "modernTone": true,
+    "expected": "như "
+  },
+  {
+    "name": "TelexTests.410",
+    "keys": "nhw ",
+    "modernTone": false,
+    "expected": "như "
+  },
+  {
+    "name": "TelexTests.411",
+    "keys": "nhwngx ",
+    "modernTone": true,
+    "expected": "những "
+  },
+  {
+    "name": "TelexTests.412",
+    "keys": "nhwngx ",
+    "modernTone": false,
+    "expected": "những "
+  },
+  {
+    "name": "TelexTests.413",
+    "keys": "Tw ",
+    "modernTone": true,
+    "expected": "Tư "
+  },
+  {
+    "name": "TelexTests.414",
+    "keys": "Tw ",
+    "modernTone": false,
+    "expected": "Tư "
+  },
+  {
+    "name": "TelexTests.415",
+    "keys": "TW ",
+    "modernTone": true,
+    "expected": "TƯ "
+  },
+  {
+    "name": "TelexTests.416",
+    "keys": "TW ",
+    "modernTone": false,
+    "expected": "TƯ "
+  },
+  {
+    "name": "TelexTests.417",
+    "keys": "VIEETJ ",
+    "modernTone": true,
+    "expected": "VIỆT "
+  },
+  {
+    "name": "TelexTests.418",
+    "keys": "VIEETJ ",
+    "modernTone": false,
+    "expected": "VIỆT "
+  },
+  {
+    "name": "TelexTests.419",
+    "keys": "Vieetj ",
+    "modernTone": true,
+    "expected": "Việt "
+  },
+  {
+    "name": "TelexTests.420",
+    "keys": "Vieetj ",
+    "modernTone": false,
+    "expected": "Việt "
+  },
+  {
+    "name": "TelexTests.421",
+    "keys": "DDUOWNGF ",
+    "modernTone": true,
+    "expected": "ĐƯỜNG "
+  },
+  {
+    "name": "TelexTests.422",
+    "keys": "DDUOWNGF ",
+    "modernTone": false,
+    "expected": "ĐƯỜNG "
+  },
+  {
+    "name": "TelexTests.423",
+    "keys": "Ddi ",
+    "modernTone": true,
+    "expected": "Đi "
+  },
+  {
+    "name": "TelexTests.424",
+    "keys": "Ddi ",
+    "modernTone": false,
+    "expected": "Đi "
+  },
+  {
+    "name": "TelexTests.425",
+    "keys": "NGUOWIF ",
+    "modernTone": true,
+    "expected": "NGƯỜI "
+  },
+  {
+    "name": "TelexTests.426",
+    "keys": "NGUOWIF ",
+    "modernTone": false,
+    "expected": "NGƯỜI "
+  },
+  {
+    "name": "TelexTests.427",
+    "keys": "QUOOCS ",
+    "modernTone": true,
+    "expected": "QUỐC "
+  },
+  {
+    "name": "TelexTests.428",
+    "keys": "QUOOCS ",
+    "modernTone": false,
+    "expected": "QUỐC "
+  },
+  {
+    "name": "TelexTests.429",
+    "keys": "vieEtJ ",
+    "modernTone": true,
+    "expected": "việt "
+  },
+  {
+    "name": "TelexTests.430",
+    "keys": "vieEtJ ",
+    "modernTone": false,
+    "expected": "việt "
+  },
+  {
+    "name": "TelexTests.431",
+    "keys": "tuoongw ",
+    "modernTone": true,
+    "expected": "tương "
+  },
+  {
+    "name": "TelexTests.432",
+    "keys": "tuoongw ",
+    "modernTone": false,
+    "expected": "tương "
+  },
+  {
+    "name": "TelexTests.433",
+    "keys": "buoonfw ",
+    "modernTone": true,
+    "expected": "bườn "
+  },
+  {
+    "name": "TelexTests.434",
+    "keys": "buoonfw ",
+    "modernTone": false,
+    "expected": "bườn "
+  },
+  {
+    "name": "TelexTests.435",
+    "keys": "muooiwf ",
+    "modernTone": true,
+    "expected": "mười "
+  },
+  {
+    "name": "TelexTests.436",
+    "keys": "muooiwf ",
+    "modernTone": false,
+    "expected": "mười "
+  },
+  {
+    "name": "TelexTests.437",
+    "keys": "tuowngo ",
+    "modernTone": true,
+    "expected": "tuông "
+  },
+  {
+    "name": "TelexTests.438",
+    "keys": "tuowngo ",
+    "modernTone": false,
+    "expected": "tuông "
+  },
+  {
+    "name": "TelexTests.439",
+    "keys": "muowifo ",
+    "modernTone": true,
+    "expected": "muồi "
+  },
+  {
+    "name": "TelexTests.440",
+    "keys": "muowifo ",
+    "modernTone": false,
+    "expected": "muồi "
+  },
+  {
+    "name": "TelexTests.441",
+    "keys": "duowcjo ",
+    "modernTone": true,
+    "expected": "duộc "
+  },
+  {
+    "name": "TelexTests.442",
+    "keys": "duowcjo ",
+    "modernTone": false,
+    "expected": "duộc "
+  },
+  {
+    "name": "TelexTests.443",
+    "keys": "taanw ",
+    "modernTone": true,
+    "expected": "tăn "
+  },
+  {
+    "name": "TelexTests.444",
+    "keys": "taanw ",
+    "modernTone": false,
+    "expected": "tăn "
+  },
+  {
+    "name": "TelexTests.445",
+    "keys": "tawna ",
+    "modernTone": true,
+    "expected": "tân "
+  },
+  {
+    "name": "TelexTests.446",
+    "keys": "tawna ",
+    "modernTone": false,
+    "expected": "tân "
+  },
+  {
+    "name": "TelexTests.447",
+    "keys": "tieegns ",
+    "modernTone": true,
+    "expected": "tiếng "
+  },
+  {
+    "name": "TelexTests.448",
+    "keys": "tieegns ",
+    "modernTone": false,
+    "expected": "tiếng "
+  },
+  {
+    "name": "TelexTests.449",
+    "keys": "tiegnes ",
+    "modernTone": true,
+    "expected": "tiếng "
+  },
+  {
+    "name": "TelexTests.450",
+    "keys": "tiegnes ",
+    "modernTone": false,
+    "expected": "tiếng "
+  },
+  {
+    "name": "TelexTests.451",
+    "keys": "dduowgnf ",
+    "modernTone": true,
+    "expected": "đường "
+  },
+  {
+    "name": "TelexTests.452",
+    "keys": "dduowgnf ",
+    "modernTone": false,
+    "expected": "đường "
+  },
+  {
+    "name": "TelexTests.453",
+    "keys": "nhuwgn ",
+    "modernTone": true,
+    "expected": "nhưng "
+  },
+  {
+    "name": "TelexTests.454",
+    "keys": "nhuwgn ",
+    "modernTone": false,
+    "expected": "nhưng "
+  },
+  {
+    "name": "TelexTests.455",
+    "keys": "mihnf ",
+    "modernTone": true,
+    "expected": "mình "
+  },
+  {
+    "name": "TelexTests.456",
+    "keys": "mihnf ",
+    "modernTone": false,
+    "expected": "mình "
+  },
+  {
+    "name": "TelexTests.457",
+    "keys": "chihns ",
+    "modernTone": true,
+    "expected": "chính "
+  },
+  {
+    "name": "TelexTests.458",
+    "keys": "chihns ",
+    "modernTone": false,
+    "expected": "chính "
+  },
+  {
+    "name": "TelexTests.459",
+    "keys": "thafhn ",
+    "modernTone": true,
+    "expected": "thành "
+  },
+  {
+    "name": "TelexTests.460",
+    "keys": "thafhn ",
+    "modernTone": false,
+    "expected": "thành "
+  },
+  {
+    "name": "TelexTests.461",
+    "keys": "thihcs ",
+    "modernTone": true,
+    "expected": "thích "
+  },
+  {
+    "name": "TelexTests.462",
+    "keys": "thihcs ",
+    "modernTone": false,
+    "expected": "thích "
+  },
+  {
+    "name": "TelexTests.463",
+    "keys": "sahcs ",
+    "modernTone": true,
+    "expected": "sách "
+  },
+  {
+    "name": "TelexTests.464",
+    "keys": "sahcs ",
+    "modernTone": false,
+    "expected": "sách "
+  },
+  {
+    "name": "TelexTests.465",
+    "keys": "bahcj ",
+    "modernTone": true,
+    "expected": "bạch "
+  },
+  {
+    "name": "TelexTests.466",
+    "keys": "bahcj ",
+    "modernTone": false,
+    "expected": "bạch "
+  },
+  {
+    "name": "TelexTests.467",
+    "keys": "nguiowf ",
+    "modernTone": true,
+    "expected": "người "
+  },
+  {
+    "name": "TelexTests.468",
+    "keys": "nguiowf ",
+    "modernTone": false,
+    "expected": "người "
+  },
+  {
+    "name": "TelexTests.469",
+    "keys": "nguwiof ",
+    "modernTone": true,
+    "expected": "người "
+  },
+  {
+    "name": "TelexTests.470",
+    "keys": "nguwiof ",
+    "modernTone": false,
+    "expected": "người "
+  },
+  {
+    "name": "TelexTests.471",
+    "keys": "muwiof ",
+    "modernTone": true,
+    "expected": "mười "
+  },
+  {
+    "name": "TelexTests.472",
+    "keys": "muwiof ",
+    "modernTone": false,
+    "expected": "mười "
+  },
+  {
+    "name": "TelexTests.473",
+    "keys": "signs ",
+    "modernTone": true,
+    "expected": "signs "
+  },
+  {
+    "name": "TelexTests.474",
+    "keys": "signs ",
+    "modernTone": false,
+    "expected": "signs "
+  },
+  {
+    "name": "TelexTests.475",
+    "keys": "designs ",
+    "modernTone": true,
+    "expected": "designs "
+  },
+  {
+    "name": "TelexTests.476",
+    "keys": "designs ",
+    "modernTone": false,
+    "expected": "designs "
+  },
+  {
+    "name": "TelexTests.477",
+    "keys": "aligns ",
+    "modernTone": true,
+    "expected": "aligns "
+  },
+  {
+    "name": "TelexTests.478",
+    "keys": "aligns ",
+    "modernTone": false,
+    "expected": "aligns "
+  },
+  {
+    "name": "TelexTests.479",
+    "keys": "reigns ",
+    "modernTone": true,
+    "expected": "reigns "
+  },
+  {
+    "name": "TelexTests.480",
+    "keys": "reigns ",
+    "modernTone": false,
+    "expected": "reigns "
+  },
+  {
+    "name": "TelexTests.481",
+    "keys": "john ",
+    "modernTone": true,
+    "expected": "john "
+  },
+  {
+    "name": "TelexTests.482",
+    "keys": "john ",
+    "modernTone": false,
+    "expected": "john "
+  },
+  {
+    "name": "TelexTests.483",
+    "keys": "mihn ",
+    "modernTone": true,
+    "expected": "mihn "
+  },
+  {
+    "name": "TelexTests.484",
+    "keys": "mihn ",
+    "modernTone": false,
+    "expected": "mihn "
+  },
+  {
+    "name": "TelexTests.485",
+    "keys": "server ",
+    "modernTone": true,
+    "expected": "server "
+  },
+  {
+    "name": "TelexTests.486",
+    "keys": "server ",
+    "modernTone": false,
+    "expected": "server "
+  },
+  {
+    "name": "VNITests.487",
+    "keys": "a1 ",
+    "modernTone": true,
+    "expected": "á "
+  },
+  {
+    "name": "VNITests.488",
+    "keys": "a1 ",
+    "modernTone": false,
+    "expected": "á "
+  },
+  {
+    "name": "VNITests.489",
+    "keys": "a2 ",
+    "modernTone": true,
+    "expected": "à "
+  },
+  {
+    "name": "VNITests.490",
+    "keys": "a2 ",
+    "modernTone": false,
+    "expected": "à "
+  },
+  {
+    "name": "VNITests.491",
+    "keys": "a3 ",
+    "modernTone": true,
+    "expected": "ả "
+  },
+  {
+    "name": "VNITests.492",
+    "keys": "a3 ",
+    "modernTone": false,
+    "expected": "ả "
+  },
+  {
+    "name": "VNITests.493",
+    "keys": "a4 ",
+    "modernTone": true,
+    "expected": "ã "
+  },
+  {
+    "name": "VNITests.494",
+    "keys": "a4 ",
+    "modernTone": false,
+    "expected": "ã "
+  },
+  {
+    "name": "VNITests.495",
+    "keys": "a5 ",
+    "modernTone": true,
+    "expected": "ạ "
+  },
+  {
+    "name": "VNITests.496",
+    "keys": "a5 ",
+    "modernTone": false,
+    "expected": "ạ "
+  },
+  {
+    "name": "VNITests.497",
+    "keys": "a6n ",
+    "modernTone": true,
+    "expected": "ân "
+  },
+  {
+    "name": "VNITests.498",
+    "keys": "a6n ",
+    "modernTone": false,
+    "expected": "ân "
+  },
+  {
+    "name": "VNITests.499",
+    "keys": "a8n ",
+    "modernTone": true,
+    "expected": "ăn "
+  },
+  {
+    "name": "VNITests.500",
+    "keys": "a8n ",
+    "modernTone": false,
+    "expected": "ăn "
+  },
+  {
+    "name": "VNITests.501",
+    "keys": "o7 ",
+    "modernTone": true,
+    "expected": "ơ "
+  },
+  {
+    "name": "VNITests.502",
+    "keys": "o7 ",
+    "modernTone": false,
+    "expected": "ơ "
+  },
+  {
+    "name": "VNITests.503",
+    "keys": "u7 ",
+    "modernTone": true,
+    "expected": "ư "
+  },
+  {
+    "name": "VNITests.504",
+    "keys": "u7 ",
+    "modernTone": false,
+    "expected": "ư "
+  },
+  {
+    "name": "VNITests.505",
+    "keys": "d9 ",
+    "modernTone": true,
+    "expected": "đ "
+  },
+  {
+    "name": "VNITests.506",
+    "keys": "d9 ",
+    "modernTone": false,
+    "expected": "đ "
+  },
+  {
+    "name": "VNITests.507",
+    "keys": "vie65t ",
+    "modernTone": true,
+    "expected": "việt "
+  },
+  {
+    "name": "VNITests.508",
+    "keys": "vie65t ",
+    "modernTone": false,
+    "expected": "việt "
+  },
+  {
+    "name": "VNITests.509",
+    "keys": "Vie65t ",
+    "modernTone": true,
+    "expected": "Việt "
+  },
+  {
+    "name": "VNITests.510",
+    "keys": "Vie65t ",
+    "modernTone": false,
+    "expected": "Việt "
+  },
+  {
+    "name": "VNITests.511",
+    "keys": "d9uo7ng2 ",
+    "modernTone": true,
+    "expected": "đường "
+  },
+  {
+    "name": "VNITests.512",
+    "keys": "d9uo7ng2 ",
+    "modernTone": false,
+    "expected": "đường "
+  },
+  {
+    "name": "VNITests.513",
+    "keys": "nguo7i2 ",
+    "modernTone": true,
+    "expected": "người "
+  },
+  {
+    "name": "VNITests.514",
+    "keys": "nguo7i2 ",
+    "modernTone": false,
+    "expected": "người "
+  },
+  {
+    "name": "VNITests.515",
+    "keys": "tie6ng1 ",
+    "modernTone": true,
+    "expected": "tiếng "
+  },
+  {
+    "name": "VNITests.516",
+    "keys": "tie6ng1 ",
+    "modernTone": false,
+    "expected": "tiếng "
+  },
+  {
+    "name": "VNITests.517",
+    "keys": "quy1 ",
+    "modernTone": true,
+    "expected": "quý "
+  },
+  {
+    "name": "VNITests.518",
+    "keys": "quy1 ",
+    "modernTone": false,
+    "expected": "quý "
+  },
+  {
+    "name": "VNITests.519",
+    "keys": "hoa2 ",
+    "modernTone": true,
+    "expected": "hoà "
+  },
+  {
+    "name": "VNITests.520",
+    "keys": "hoa2 ",
+    "modernTone": false,
+    "expected": "hòa "
+  },
+  {
+    "name": "VNITests.521",
+    "keys": "khuyu3 ",
+    "modernTone": true,
+    "expected": "khuỷu "
+  },
+  {
+    "name": "VNITests.522",
+    "keys": "khuyu3 ",
+    "modernTone": false,
+    "expected": "khuỷu "
+  },
+  {
+    "name": "VNITests.523",
+    "keys": "giu7a4 ",
+    "modernTone": true,
+    "expected": "giữa "
+  },
+  {
+    "name": "VNITests.524",
+    "keys": "giu7a4 ",
+    "modernTone": false,
+    "expected": "giữa "
+  },
+  {
+    "name": "VNITests.525",
+    "keys": "mu7a ",
+    "modernTone": true,
+    "expected": "mưa "
+  },
+  {
+    "name": "VNITests.526",
+    "keys": "mu7a ",
+    "modernTone": false,
+    "expected": "mưa "
+  },
+  {
+    "name": "VNITests.527",
+    "keys": "quau5 ",
+    "modernTone": true,
+    "expected": "quạu "
+  },
+  {
+    "name": "VNITests.528",
+    "keys": "quau5 ",
+    "modernTone": false,
+    "expected": "quạu "
+  },
+  {
+    "name": "VNITests.529",
+    "keys": "a6 ",
+    "modernTone": true,
+    "expected": "a6 "
+  },
+  {
+    "name": "VNITests.530",
+    "keys": "a6 ",
+    "modernTone": false,
+    "expected": "a6 "
+  },
+  {
+    "name": "VNITests.531",
+    "keys": "a8 ",
+    "modernTone": true,
+    "expected": "a8 "
+  },
+  {
+    "name": "VNITests.532",
+    "keys": "a8 ",
+    "modernTone": false,
+    "expected": "a8 "
+  },
+  {
+    "name": "VNITests.533",
+    "keys": "o6 ",
+    "modernTone": true,
+    "expected": "ô "
+  },
+  {
+    "name": "VNITests.534",
+    "keys": "o6 ",
+    "modernTone": false,
+    "expected": "ô "
+  },
+  {
+    "name": "VNITests.535",
+    "keys": "e6 ",
+    "modernTone": true,
+    "expected": "ê "
+  },
+  {
+    "name": "VNITests.536",
+    "keys": "e6 ",
+    "modernTone": false,
+    "expected": "ê "
+  },
+  {
+    "name": "VNITests.537",
+    "keys": "a11 ",
+    "modernTone": true,
+    "expected": "a11 "
+  },
+  {
+    "name": "VNITests.538",
+    "keys": "a11 ",
+    "modernTone": false,
+    "expected": "a11 "
+  },
+  {
+    "name": "VNITests.539",
+    "keys": "a66 ",
+    "modernTone": false,
+    "expected": "a6 "
+  },
+  {
+    "name": "VNITests.540",
+    "keys": "d99 ",
+    "modernTone": true,
+    "expected": "d9 "
+  },
+  {
+    "name": "VNITests.541",
+    "keys": "d99 ",
+    "modernTone": false,
+    "expected": "d9 "
+  },
+  {
+    "name": "VNITests.542",
+    "keys": "o77 ",
+    "modernTone": true,
+    "expected": "o7 "
+  },
+  {
+    "name": "VNITests.543",
+    "keys": "o77 ",
+    "modernTone": false,
+    "expected": "o7 "
+  },
+  {
+    "name": "english.affair",
+    "keys": "affair ",
+    "modernTone": true,
+    "expected": "affair "
+  },
+  {
+    "name": "english.affect",
+    "keys": "affect ",
+    "modernTone": true,
+    "expected": "affect "
+  },
+  {
+    "name": "english.affiliate",
+    "keys": "affiliate ",
+    "modernTone": true,
+    "expected": "affiliate "
+  },
+  {
+    "name": "english.affirm",
+    "keys": "affirm ",
+    "modernTone": true,
+    "expected": "affirm "
+  },
+  {
+    "name": "english.afflict",
+    "keys": "afflict ",
+    "modernTone": true,
+    "expected": "afflict "
+  },
+  {
+    "name": "english.afford",
+    "keys": "afford ",
+    "modernTone": true,
+    "expected": "afford "
+  },
+  {
+    "name": "english.affront",
+    "keys": "affront ",
+    "modernTone": true,
+    "expected": "affront "
+  },
+  {
+    "name": "english.arm",
+    "keys": "arm ",
+    "modernTone": true,
+    "expected": "arm "
+  },
+  {
+    "name": "english.array",
+    "keys": "array ",
+    "modernTone": true,
+    "expected": "array "
+  },
+  {
+    "name": "english.arrest",
+    "keys": "arrest ",
+    "modernTone": true,
+    "expected": "arrest "
+  },
+  {
+    "name": "english.arrival",
+    "keys": "arrival ",
+    "modernTone": true,
+    "expected": "arrival "
+  },
+  {
+    "name": "english.arrive",
+    "keys": "arrive ",
+    "modernTone": true,
+    "expected": "arrive "
+  },
+  {
+    "name": "english.arrogant",
+    "keys": "arrogant ",
+    "modernTone": true,
+    "expected": "arrogant "
+  },
+  {
+    "name": "english.arrow",
+    "keys": "arrow ",
+    "modernTone": true,
+    "expected": "arrow "
+  },
+  {
+    "name": "english.assembly",
+    "keys": "assembly ",
+    "modernTone": true,
+    "expected": "assembly "
+  },
+  {
+    "name": "english.assent",
+    "keys": "assent ",
+    "modernTone": true,
+    "expected": "assent "
+  },
+  {
+    "name": "english.assert",
+    "keys": "assert ",
+    "modernTone": true,
+    "expected": "assert "
+  },
+  {
+    "name": "english.assess",
+    "keys": "assess ",
+    "modernTone": true,
+    "expected": "assess "
+  },
+  {
+    "name": "english.asset",
+    "keys": "asset ",
+    "modernTone": true,
+    "expected": "asset "
+  },
+  {
+    "name": "english.assign",
+    "keys": "assign ",
+    "modernTone": true,
+    "expected": "assign "
+  },
+  {
+    "name": "english.assist",
+    "keys": "assist ",
+    "modernTone": true,
+    "expected": "assist "
+  },
+  {
+    "name": "english.associate",
+    "keys": "associate ",
+    "modernTone": true,
+    "expected": "associate "
+  },
+  {
+    "name": "english.association",
+    "keys": "association ",
+    "modernTone": true,
+    "expected": "association "
+  },
+  {
+    "name": "english.assort",
+    "keys": "assort ",
+    "modernTone": true,
+    "expected": "assort "
+  },
+  {
+    "name": "english.assume",
+    "keys": "assume ",
+    "modernTone": true,
+    "expected": "assume "
+  },
+  {
+    "name": "english.assure",
+    "keys": "assure ",
+    "modernTone": true,
+    "expected": "assure "
+  },
+  {
+    "name": "english.baffle",
+    "keys": "baffle ",
+    "modernTone": true,
+    "expected": "baffle "
+  },
+  {
+    "name": "english.barn",
+    "keys": "barn ",
+    "modernTone": true,
+    "expected": "barn "
+  },
+  {
+    "name": "english.barrel",
+    "keys": "barrel ",
+    "modernTone": true,
+    "expected": "barrel "
+  },
+  {
+    "name": "english.barren",
+    "keys": "barren ",
+    "modernTone": true,
+    "expected": "barren "
+  },
+  {
+    "name": "english.barrier",
+    "keys": "barrier ",
+    "modernTone": true,
+    "expected": "barrier "
+  },
+  {
+    "name": "english.bassist",
+    "keys": "bassist ",
+    "modernTone": true,
+    "expected": "bassist "
+  },
+  {
+    "name": "english.bassoon",
+    "keys": "bassoon ",
+    "modernTone": true,
+    "expected": "bassoon "
+  },
+  {
+    "name": "english.berries",
+    "keys": "berries ",
+    "modernTone": true,
+    "expected": "berries "
+  },
+  {
+    "name": "english.berry",
+    "keys": "berry ",
+    "modernTone": true,
+    "expected": "berry "
+  },
+  {
+    "name": "english.beset",
+    "keys": "beset ",
+    "modernTone": true,
+    "expected": "beset "
+  },
+  {
+    "name": "english.best",
+    "keys": "best ",
+    "modernTone": true,
+    "expected": "best "
+  },
+  {
+    "name": "english.boast",
+    "keys": "boast ",
+    "modernTone": true,
+    "expected": "boast "
+  },
+  {
+    "name": "english.boost",
+    "keys": "boost ",
+    "modernTone": true,
+    "expected": "boost "
+  },
+  {
+    "name": "english.born",
+    "keys": "born ",
+    "modernTone": true,
+    "expected": "born "
+  },
+  {
+    "name": "english.boron",
+    "keys": "boron ",
+    "modernTone": true,
+    "expected": "boron "
+  },
+  {
+    "name": "english.borrow",
+    "keys": "borrow ",
+    "modernTone": true,
+    "expected": "borrow "
+  },
+  {
+    "name": "english.bosom",
+    "keys": "bosom ",
+    "modernTone": true,
+    "expected": "bosom "
+  },
+  {
+    "name": "english.boss",
+    "keys": "boss ",
+    "modernTone": true,
+    "expected": "boss "
+  },
+  {
+    "name": "english.buff",
+    "keys": "buff ",
+    "modernTone": true,
+    "expected": "buff "
+  },
+  {
+    "name": "english.buffalo",
+    "keys": "buffalo ",
+    "modernTone": true,
+    "expected": "buffalo "
+  },
+  {
+    "name": "english.buffer",
+    "keys": "buffer ",
+    "modernTone": true,
+    "expected": "buffer "
+  },
+  {
+    "name": "english.buffet",
+    "keys": "buffet ",
+    "modernTone": true,
+    "expected": "buffet "
+  },
+  {
+    "name": "english.buffoon",
+    "keys": "buffoon ",
+    "modernTone": true,
+    "expected": "buffoon "
+  },
+  {
+    "name": "english.burn",
+    "keys": "burn ",
+    "modernTone": true,
+    "expected": "burn "
+  },
+  {
+    "name": "english.burrow",
+    "keys": "burrow ",
+    "modernTone": true,
+    "expected": "burrow "
+  },
+  {
+    "name": "english.burst",
+    "keys": "burst ",
+    "modernTone": true,
+    "expected": "burst "
+  },
+  {
+    "name": "english.bury",
+    "keys": "bury ",
+    "modernTone": true,
+    "expected": "bury "
+  },
+  {
+    "name": "english.bust",
+    "keys": "bust ",
+    "modernTone": true,
+    "expected": "bust "
+  },
+  {
+    "name": "english.busy",
+    "keys": "busy ",
+    "modernTone": true,
+    "expected": "busy "
+  },
+  {
+    "name": "english.carried",
+    "keys": "carried ",
+    "modernTone": true,
+    "expected": "carried "
+  },
+  {
+    "name": "english.carrier",
+    "keys": "carrier ",
+    "modernTone": true,
+    "expected": "carrier "
+  },
+  {
+    "name": "english.carrot",
+    "keys": "carrot ",
+    "modernTone": true,
+    "expected": "carrot "
+  },
+  {
+    "name": "english.carry",
+    "keys": "carry ",
+    "modernTone": true,
+    "expected": "carry "
+  },
+  {
+    "name": "english.cassette",
+    "keys": "cassette ",
+    "modernTone": true,
+    "expected": "cassette "
+  },
+  {
+    "name": "english.cast",
+    "keys": "cast ",
+    "modernTone": true,
+    "expected": "cast "
+  },
+  {
+    "name": "english.charm",
+    "keys": "charm ",
+    "modernTone": true,
+    "expected": "charm "
+  },
+  {
+    "name": "english.chary",
+    "keys": "chary ",
+    "modernTone": true,
+    "expected": "chary "
+  },
+  {
+    "name": "english.chasm",
+    "keys": "chasm ",
+    "modernTone": true,
+    "expected": "chasm "
+  },
+  {
+    "name": "english.cherries",
+    "keys": "cherries ",
+    "modernTone": true,
+    "expected": "cherries "
+  },
+  {
+    "name": "english.cherry",
+    "keys": "cherry ",
+    "modernTone": true,
+    "expected": "cherry "
+  },
+  {
+    "name": "english.chess",
+    "keys": "chess ",
+    "modernTone": true,
+    "expected": "chess "
+  },
+  {
+    "name": "english.chest",
+    "keys": "chest ",
+    "modernTone": true,
+    "expected": "chest "
+  },
+  {
+    "name": "english.chiffon",
+    "keys": "chiffon ",
+    "modernTone": true,
+    "expected": "chiffon "
+  },
+  {
+    "name": "english.chosen",
+    "keys": "chosen ",
+    "modernTone": true,
+    "expected": "chosen "
+  },
+  {
+    "name": "english.churn",
+    "keys": "churn ",
+    "modernTone": true,
+    "expected": "churn "
+  },
+  {
+    "name": "english.coast",
+    "keys": "coast ",
+    "modernTone": true,
+    "expected": "coast "
+  },
+  {
+    "name": "english.cocoon",
+    "keys": "cocoon ",
+    "modernTone": true,
+    "expected": "cocoon "
+  },
+  {
+    "name": "english.coffee",
+    "keys": "coffee ",
+    "modernTone": true,
+    "expected": "coffee "
+  },
+  {
+    "name": "english.coffin",
+    "keys": "coffin ",
+    "modernTone": true,
+    "expected": "coffin "
+  },
+  {
+    "name": "english.corn",
+    "keys": "corn ",
+    "modernTone": true,
+    "expected": "corn "
+  },
+  {
+    "name": "english.corral",
+    "keys": "corral ",
+    "modernTone": true,
+    "expected": "corral "
+  },
+  {
+    "name": "english.correct",
+    "keys": "correct ",
+    "modernTone": true,
+    "expected": "correct "
+  },
+  {
+    "name": "english.corresponding",
+    "keys": "corresponding ",
+    "modernTone": true,
+    "expected": "corresponding "
+  },
+  {
+    "name": "english.corridor",
+    "keys": "corridor ",
+    "modernTone": true,
+    "expected": "corridor "
+  },
+  {
+    "name": "english.corrupt",
+    "keys": "corrupt ",
+    "modernTone": true,
+    "expected": "corrupt "
+  },
+  {
+    "name": "english.corset",
+    "keys": "corset ",
+    "modernTone": true,
+    "expected": "corset "
+  },
+  {
+    "name": "english.cost",
+    "keys": "cost ",
+    "modernTone": true,
+    "expected": "cost "
+  },
+  {
+    "name": "english.currant",
+    "keys": "currant ",
+    "modernTone": true,
+    "expected": "currant "
+  },
+  {
+    "name": "english.currency",
+    "keys": "currency ",
+    "modernTone": true,
+    "expected": "currency "
+  },
+  {
+    "name": "english.current",
+    "keys": "current ",
+    "modernTone": true,
+    "expected": "current "
+  },
+  {
+    "name": "english.curriculum",
+    "keys": "curriculum ",
+    "modernTone": true,
+    "expected": "curriculum "
+  },
+  {
+    "name": "english.curry",
+    "keys": "curry ",
+    "modernTone": true,
+    "expected": "curry "
+  },
+  {
+    "name": "english.cusp",
+    "keys": "cusp ",
+    "modernTone": true,
+    "expected": "cusp "
+  },
+  {
+    "name": "english.daddy",
+    "keys": "daddy ",
+    "modernTone": true,
+    "expected": "daddy "
+  },
+  {
+    "name": "english.darn",
+    "keys": "darn ",
+    "modernTone": true,
+    "expected": "darn "
+  },
+  {
+    "name": "english.deepen",
+    "keys": "deepen ",
+    "modernTone": true,
+    "expected": "deepen "
+  },
+  {
+    "name": "english.derrick",
+    "keys": "derrick ",
+    "modernTone": true,
+    "expected": "derrick "
+  },
+  {
+    "name": "english.dessert",
+    "keys": "dessert ",
+    "modernTone": true,
+    "expected": "dessert "
+  },
+  {
+    "name": "english.didst",
+    "keys": "didst ",
+    "modernTone": true,
+    "expected": "didst "
+  },
+  {
+    "name": "english.diff",
+    "keys": "diff ",
+    "modernTone": true,
+    "expected": "diff "
+  },
+  {
+    "name": "english.differ",
+    "keys": "differ ",
+    "modernTone": true,
+    "expected": "differ "
+  },
+  {
+    "name": "english.difficult",
+    "keys": "difficult ",
+    "modernTone": true,
+    "expected": "difficult "
+  },
+  {
+    "name": "english.diffuse",
+    "keys": "diffuse ",
+    "modernTone": true,
+    "expected": "diffuse "
+  },
+  {
+    "name": "english.dissect",
+    "keys": "dissect ",
+    "modernTone": true,
+    "expected": "dissect "
+  },
+  {
+    "name": "english.dissent",
+    "keys": "dissent ",
+    "modernTone": true,
+    "expected": "dissent "
+  },
+  {
+    "name": "english.dorm",
+    "keys": "dorm ",
+    "modernTone": true,
+    "expected": "dorm "
+  },
+  {
+    "name": "english.duffel",
+    "keys": "duffel ",
+    "modernTone": true,
+    "expected": "duffel "
+  },
+  {
+    "name": "english.durst",
+    "keys": "durst ",
+    "modernTone": true,
+    "expected": "durst "
+  },
+  {
+    "name": "english.dust",
+    "keys": "dust ",
+    "modernTone": true,
+    "expected": "dust "
+  },
+  {
+    "name": "english.effect",
+    "keys": "effect ",
+    "modernTone": true,
+    "expected": "effect "
+  },
+  {
+    "name": "english.efficiency",
+    "keys": "efficiency ",
+    "modernTone": true,
+    "expected": "efficiency "
+  },
+  {
+    "name": "english.efficient",
+    "keys": "efficient ",
+    "modernTone": true,
+    "expected": "efficient "
+  },
+  {
+    "name": "english.effort",
+    "keys": "effort ",
+    "modernTone": true,
+    "expected": "effort "
+  },
+  {
+    "name": "english.errand",
+    "keys": "errand ",
+    "modernTone": true,
+    "expected": "errand "
+  },
+  {
+    "name": "english.errant",
+    "keys": "errant ",
+    "modernTone": true,
+    "expected": "errant "
+  },
+  {
+    "name": "english.erratic",
+    "keys": "erratic ",
+    "modernTone": true,
+    "expected": "erratic "
+  },
+  {
+    "name": "english.error",
+    "keys": "error ",
+    "modernTone": true,
+    "expected": "error "
+  },
+  {
+    "name": "english.essay",
+    "keys": "essay ",
+    "modernTone": true,
+    "expected": "essay "
+  },
+  {
+    "name": "english.essential",
+    "keys": "essential ",
+    "modernTone": true,
+    "expected": "essential "
+  },
+  {
+    "name": "english.esteem",
+    "keys": "esteem ",
+    "modernTone": true,
+    "expected": "esteem "
+  },
+  {
+    "name": "english.garret",
+    "keys": "garret ",
+    "modernTone": true,
+    "expected": "garret "
+  },
+  {
+    "name": "english.garrison",
+    "keys": "garrison ",
+    "modernTone": true,
+    "expected": "garrison "
+  },
+  {
+    "name": "english.gasp",
+    "keys": "gasp ",
+    "modernTone": true,
+    "expected": "gasp "
+  },
+  {
+    "name": "english.gist",
+    "keys": "gist ",
+    "modernTone": true,
+    "expected": "gist "
+  },
+  {
+    "name": "english.gossip",
+    "keys": "gossip ",
+    "modernTone": true,
+    "expected": "gossip "
+  },
+  {
+    "name": "english.gust",
+    "keys": "gust ",
+    "modernTone": true,
+    "expected": "gust "
+  },
+  {
+    "name": "english.harm",
+    "keys": "harm ",
+    "modernTone": true,
+    "expected": "harm "
+  },
+  {
+    "name": "english.harry",
+    "keys": "harry ",
+    "modernTone": true,
+    "expected": "harry "
+  },
+  {
+    "name": "english.hasp",
+    "keys": "hasp ",
+    "modernTone": true,
+    "expected": "hasp "
+  },
+  {
+    "name": "english.hassle",
+    "keys": "hassle ",
+    "modernTone": true,
+    "expected": "hassle "
+  },
+  {
+    "name": "english.herring",
+    "keys": "herring ",
+    "modernTone": true,
+    "expected": "herring "
+  },
+  {
+    "name": "english.hoary",
+    "keys": "hoary ",
+    "modernTone": true,
+    "expected": "hoary "
+  },
+  {
+    "name": "english.horn",
+    "keys": "horn ",
+    "modernTone": true,
+    "expected": "horn "
+  },
+  {
+    "name": "english.horrible",
+    "keys": "horrible ",
+    "modernTone": true,
+    "expected": "horrible "
+  },
+  {
+    "name": "english.horrid",
+    "keys": "horrid ",
+    "modernTone": true,
+    "expected": "horrid "
+  },
+  {
+    "name": "english.horrify",
+    "keys": "horrify ",
+    "modernTone": true,
+    "expected": "horrify "
+  },
+  {
+    "name": "english.horror",
+    "keys": "horror ",
+    "modernTone": true,
+    "expected": "horror "
+  },
+  {
+    "name": "english.host",
+    "keys": "host ",
+    "modernTone": true,
+    "expected": "host "
+  },
+  {
+    "name": "english.hurrah",
+    "keys": "hurrah ",
+    "modernTone": true,
+    "expected": "hurrah "
+  },
+  {
+    "name": "english.hurricane",
+    "keys": "hurricane ",
+    "modernTone": true,
+    "expected": "hurricane "
+  },
+  {
+    "name": "english.hurried",
+    "keys": "hurried ",
+    "modernTone": true,
+    "expected": "hurried "
+  },
+  {
+    "name": "english.hurry",
+    "keys": "hurry ",
+    "modernTone": true,
+    "expected": "hurry "
+  },
+  {
+    "name": "english.iffy",
+    "keys": "iffy ",
+    "modernTone": true,
+    "expected": "iffy "
+  },
+  {
+    "name": "english.irritate",
+    "keys": "irritate ",
+    "modernTone": true,
+    "expected": "irritate "
+  },
+  {
+    "name": "english.ism",
+    "keys": "ism ",
+    "modernTone": true,
+    "expected": "ism "
+  },
+  {
+    "name": "english.issue",
+    "keys": "issue ",
+    "modernTone": true,
+    "expected": "issue "
+  },
+  {
+    "name": "english.issues",
+    "keys": "issues ",
+    "modernTone": true,
+    "expected": "issues "
+  },
+  {
+    "name": "english.issuing",
+    "keys": "issuing ",
+    "modernTone": true,
+    "expected": "issuing "
+  },
+  {
+    "name": "english.kerry",
+    "keys": "kerry ",
+    "modernTone": true,
+    "expected": "kerry "
+  },
+  {
+    "name": "english.kirsch",
+    "keys": "kirsch ",
+    "modernTone": true,
+    "expected": "kirsch "
+  },
+  {
+    "name": "english.kiss",
+    "keys": "kiss ",
+    "modernTone": true,
+    "expected": "kiss "
+  },
+  {
+    "name": "english.larry",
+    "keys": "larry ",
+    "modernTone": true,
+    "expected": "larry "
+  },
+  {
+    "name": "english.last",
+    "keys": "last ",
+    "modernTone": true,
+    "expected": "last "
+  },
+  {
+    "name": "english.less",
+    "keys": "less ",
+    "modernTone": true,
+    "expected": "less "
+  },
+  {
+    "name": "english.lessen",
+    "keys": "lessen ",
+    "modernTone": true,
+    "expected": "lessen "
+  },
+  {
+    "name": "english.lesson",
+    "keys": "lesson ",
+    "modernTone": true,
+    "expected": "lesson "
+  },
+  {
+    "name": "english.lest",
+    "keys": "lest ",
+    "modernTone": true,
+    "expected": "lest "
+  },
+  {
+    "name": "english.lisp",
+    "keys": "lisp ",
+    "modernTone": true,
+    "expected": "lisp "
+  },
+  {
+    "name": "english.list",
+    "keys": "list ",
+    "modernTone": true,
+    "expected": "list "
+  },
+  {
+    "name": "english.lorn",
+    "keys": "lorn ",
+    "modernTone": true,
+    "expected": "lorn "
+  },
+  {
+    "name": "english.lorry",
+    "keys": "lorry ",
+    "modernTone": true,
+    "expected": "lorry "
+  },
+  {
+    "name": "english.loss",
+    "keys": "loss ",
+    "modernTone": true,
+    "expected": "loss "
+  },
+  {
+    "name": "english.lost",
+    "keys": "lost ",
+    "modernTone": true,
+    "expected": "lost "
+  },
+  {
+    "name": "english.lust",
+    "keys": "lust ",
+    "modernTone": true,
+    "expected": "lust "
+  },
+  {
+    "name": "english.marriage",
+    "keys": "marriage ",
+    "modernTone": true,
+    "expected": "marriage "
+  },
+  {
+    "name": "english.married",
+    "keys": "married ",
+    "modernTone": true,
+    "expected": "married "
+  },
+  {
+    "name": "english.marrow",
+    "keys": "marrow ",
+    "modernTone": true,
+    "expected": "marrow "
+  },
+  {
+    "name": "english.marry",
+    "keys": "marry ",
+    "modernTone": true,
+    "expected": "marry "
+  },
+  {
+    "name": "english.mary",
+    "keys": "mary ",
+    "modernTone": true,
+    "expected": "mary "
+  },
+  {
+    "name": "english.mass",
+    "keys": "mass ",
+    "modernTone": true,
+    "expected": "mass "
+  },
+  {
+    "name": "english.massage",
+    "keys": "massage ",
+    "modernTone": true,
+    "expected": "massage "
+  },
+  {
+    "name": "english.masses",
+    "keys": "masses ",
+    "modernTone": true,
+    "expected": "masses "
+  },
+  {
+    "name": "english.massive",
+    "keys": "massive ",
+    "modernTone": true,
+    "expected": "massive "
+  },
+  {
+    "name": "english.mast",
+    "keys": "mast ",
+    "modernTone": true,
+    "expected": "mast "
+  },
+  {
+    "name": "english.merrily",
+    "keys": "merrily ",
+    "modernTone": true,
+    "expected": "merrily "
+  },
+  {
+    "name": "english.merry",
+    "keys": "merry ",
+    "modernTone": true,
+    "expected": "merry "
+  },
+  {
+    "name": "english.mess",
+    "keys": "mess ",
+    "modernTone": true,
+    "expected": "mess "
+  },
+  {
+    "name": "english.message",
+    "keys": "message ",
+    "modernTone": true,
+    "expected": "message "
+  },
+  {
+    "name": "english.messenger",
+    "keys": "messenger ",
+    "modernTone": true,
+    "expected": "messenger "
+  },
+  {
+    "name": "english.messy",
+    "keys": "messy ",
+    "modernTone": true,
+    "expected": "messy "
+  },
+  {
+    "name": "english.mirror",
+    "keys": "mirror ",
+    "modernTone": true,
+    "expected": "mirror "
+  },
+  {
+    "name": "english.miss",
+    "keys": "miss ",
+    "modernTone": true,
+    "expected": "miss "
+  },
+  {
+    "name": "english.missile",
+    "keys": "missile ",
+    "modernTone": true,
+    "expected": "missile "
+  },
+  {
+    "name": "english.missing",
+    "keys": "missing ",
+    "modernTone": true,
+    "expected": "missing "
+  },
+  {
+    "name": "english.mission",
+    "keys": "mission ",
+    "modernTone": true,
+    "expected": "mission "
+  },
+  {
+    "name": "english.misstep",
+    "keys": "misstep ",
+    "modernTone": true,
+    "expected": "misstep "
+  },
+  {
+    "name": "english.mist",
+    "keys": "mist ",
+    "modernTone": true,
+    "expected": "mist "
+  },
+  {
+    "name": "english.monsoon",
+    "keys": "monsoon ",
+    "modernTone": true,
+    "expected": "monsoon "
+  },
+  {
+    "name": "english.moray",
+    "keys": "moray ",
+    "modernTone": true,
+    "expected": "moray "
+  },
+  {
+    "name": "english.morn",
+    "keys": "morn ",
+    "modernTone": true,
+    "expected": "morn "
+  },
+  {
+    "name": "english.moron",
+    "keys": "moron ",
+    "modernTone": true,
+    "expected": "moron "
+  },
+  {
+    "name": "english.moss",
+    "keys": "moss ",
+    "modernTone": true,
+    "expected": "moss "
+  },
+  {
+    "name": "english.mossy",
+    "keys": "mossy ",
+    "modernTone": true,
+    "expected": "mossy "
+  },
+  {
+    "name": "english.most",
+    "keys": "most ",
+    "modernTone": true,
+    "expected": "most "
+  },
+  {
+    "name": "english.muffin",
+    "keys": "muffin ",
+    "modernTone": true,
+    "expected": "muffin "
+  },
+  {
+    "name": "english.mussel",
+    "keys": "mussel ",
+    "modernTone": true,
+    "expected": "mussel "
+  },
+  {
+    "name": "english.must",
+    "keys": "must ",
+    "modernTone": true,
+    "expected": "must "
+  },
+  {
+    "name": "english.myrrh",
+    "keys": "myrrh ",
+    "modernTone": true,
+    "expected": "myrrh "
+  },
+  {
+    "name": "english.narrate",
+    "keys": "narrate ",
+    "modernTone": true,
+    "expected": "narrate "
+  },
+  {
+    "name": "english.narrow",
+    "keys": "narrow ",
+    "modernTone": true,
+    "expected": "narrow "
+  },
+  {
+    "name": "english.nary",
+    "keys": "nary ",
+    "modernTone": true,
+    "expected": "nary "
+  },
+  {
+    "name": "english.necessarily",
+    "keys": "necessarily ",
+    "modernTone": true,
+    "expected": "necessarily "
+  },
+  {
+    "name": "english.necessary",
+    "keys": "necessary ",
+    "modernTone": true,
+    "expected": "necessary "
+  },
+  {
+    "name": "english.nest",
+    "keys": "nest ",
+    "modernTone": true,
+    "expected": "nest "
+  },
+  {
+    "name": "english.nori",
+    "keys": "nori ",
+    "modernTone": true,
+    "expected": "nori "
+  },
+  {
+    "name": "english.norm",
+    "keys": "norm ",
+    "modernTone": true,
+    "expected": "norm "
+  },
+  {
+    "name": "english.offbeat",
+    "keys": "offbeat ",
+    "modernTone": true,
+    "expected": "offbeat "
+  },
+  {
+    "name": "english.offend",
+    "keys": "offend ",
+    "modernTone": true,
+    "expected": "offend "
+  },
+  {
+    "name": "english.offense",
+    "keys": "offense ",
+    "modernTone": true,
+    "expected": "offense "
+  },
+  {
+    "name": "english.offensive",
+    "keys": "offensive ",
+    "modernTone": true,
+    "expected": "offensive "
+  },
+  {
+    "name": "english.offer",
+    "keys": "offer ",
+    "modernTone": true,
+    "expected": "offer "
+  },
+  {
+    "name": "english.office",
+    "keys": "office ",
+    "modernTone": true,
+    "expected": "office "
+  },
+  {
+    "name": "english.official",
+    "keys": "official ",
+    "modernTone": true,
+    "expected": "official "
+  },
+  {
+    "name": "english.offset",
+    "keys": "offset ",
+    "modernTone": true,
+    "expected": "offset "
+  },
+  {
+    "name": "english.opossum",
+    "keys": "opossum ",
+    "modernTone": true,
+    "expected": "opossum "
+  },
+  {
+    "name": "english.orang",
+    "keys": "orang ",
+    "modernTone": true,
+    "expected": "orang "
+  },
+  {
+    "name": "english.oxen",
+    "keys": "oxen ",
+    "modernTone": true,
+    "expected": "oxen "
+  },
+  {
+    "name": "english.parrot",
+    "keys": "parrot ",
+    "modernTone": true,
+    "expected": "parrot "
+  },
+  {
+    "name": "english.parry",
+    "keys": "parry ",
+    "modernTone": true,
+    "expected": "parry "
+  },
+  {
+    "name": "english.pass",
+    "keys": "pass ",
+    "modernTone": true,
+    "expected": "pass "
+  },
+  {
+    "name": "english.passage",
+    "keys": "passage ",
+    "modernTone": true,
+    "expected": "passage "
+  },
+  {
+    "name": "english.passes",
+    "keys": "passes ",
+    "modernTone": true,
+    "expected": "passes "
+  },
+  {
+    "name": "english.passing",
+    "keys": "passing ",
+    "modernTone": true,
+    "expected": "passing "
+  },
+  {
+    "name": "english.passion",
+    "keys": "passion ",
+    "modernTone": true,
+    "expected": "passion "
+  },
+  {
+    "name": "english.passive",
+    "keys": "passive ",
+    "modernTone": true,
+    "expected": "passive "
+  },
+  {
+    "name": "english.passkey",
+    "keys": "passkey ",
+    "modernTone": true,
+    "expected": "passkey "
+  },
+  {
+    "name": "english.password",
+    "keys": "password ",
+    "modernTone": true,
+    "expected": "password "
+  },
+  {
+    "name": "english.past",
+    "keys": "past ",
+    "modernTone": true,
+    "expected": "past "
+  },
+  {
+    "name": "english.perm",
+    "keys": "perm ",
+    "modernTone": true,
+    "expected": "perm "
+  },
+  {
+    "name": "english.perry",
+    "keys": "perry ",
+    "modernTone": true,
+    "expected": "perry "
+  },
+  {
+    "name": "english.pest",
+    "keys": "pest ",
+    "modernTone": true,
+    "expected": "pest "
+  },
+  {
+    "name": "english.possibility",
+    "keys": "possibility ",
+    "modernTone": true,
+    "expected": "possibility "
+  },
+  {
+    "name": "english.possible",
+    "keys": "possible ",
+    "modernTone": true,
+    "expected": "possible "
+  },
+  {
+    "name": "english.possibly",
+    "keys": "possibly ",
+    "modernTone": true,
+    "expected": "possibly "
+  },
+  {
+    "name": "english.possum",
+    "keys": "possum ",
+    "modernTone": true,
+    "expected": "possum "
+  },
+  {
+    "name": "english.post",
+    "keys": "post ",
+    "modernTone": true,
+    "expected": "post "
+  },
+  {
+    "name": "english.puff",
+    "keys": "puff ",
+    "modernTone": true,
+    "expected": "puff "
+  },
+  {
+    "name": "english.puffin",
+    "keys": "puffin ",
+    "modernTone": true,
+    "expected": "puffin "
+  },
+  {
+    "name": "english.puffy",
+    "keys": "puffy ",
+    "modernTone": true,
+    "expected": "puffy "
+  },
+  {
+    "name": "english.purr",
+    "keys": "purr ",
+    "modernTone": true,
+    "expected": "purr "
+  },
+  {
+    "name": "english.pussy",
+    "keys": "pussy ",
+    "modernTone": true,
+    "expected": "pussy "
+  },
+  {
+    "name": "english.quarrel",
+    "keys": "quarrel ",
+    "modernTone": true,
+    "expected": "quarrel "
+  },
+  {
+    "name": "english.quarry",
+    "keys": "quarry ",
+    "modernTone": true,
+    "expected": "quarry "
+  },
+  {
+    "name": "english.quasi",
+    "keys": "quasi ",
+    "modernTone": true,
+    "expected": "quasi "
+  },
+  {
+    "name": "english.quest",
+    "keys": "quest ",
+    "modernTone": true,
+    "expected": "quest "
+  },
+  {
+    "name": "english.rasp",
+    "keys": "rasp ",
+    "modernTone": true,
+    "expected": "rasp "
+  },
+  {
+    "name": "english.reset",
+    "keys": "reset ",
+    "modernTone": true,
+    "expected": "reset "
+  },
+  {
+    "name": "english.rest",
+    "keys": "rest ",
+    "modernTone": true,
+    "expected": "rest "
+  },
+  {
+    "name": "english.roast",
+    "keys": "roast ",
+    "modernTone": true,
+    "expected": "roast "
+  },
+  {
+    "name": "english.roost",
+    "keys": "roost ",
+    "modernTone": true,
+    "expected": "roost "
+  },
+  {
+    "name": "english.rosary",
+    "keys": "rosary ",
+    "modernTone": true,
+    "expected": "rosary "
+  },
+  {
+    "name": "english.russet",
+    "keys": "russet ",
+    "modernTone": true,
+    "expected": "russet "
+  },
+  {
+    "name": "english.russia",
+    "keys": "russia ",
+    "modernTone": true,
+    "expected": "russia "
+  },
+  {
+    "name": "english.rust",
+    "keys": "rust ",
+    "modernTone": true,
+    "expected": "rust "
+  },
+  {
+    "name": "english.saffron",
+    "keys": "saffron ",
+    "modernTone": true,
+    "expected": "saffron "
+  },
+  {
+    "name": "english.sari",
+    "keys": "sari ",
+    "modernTone": true,
+    "expected": "sari "
+  },
+  {
+    "name": "english.sassy",
+    "keys": "sassy ",
+    "modernTone": true,
+    "expected": "sassy "
+  },
+  {
+    "name": "english.session",
+    "keys": "session ",
+    "modernTone": true,
+    "expected": "session "
+  },
+  {
+    "name": "english.sierra",
+    "keys": "sierra ",
+    "modernTone": true,
+    "expected": "sierra "
+  },
+  {
+    "name": "english.sissy",
+    "keys": "sissy ",
+    "modernTone": true,
+    "expected": "sissy "
+  },
+  {
+    "name": "english.sorrow",
+    "keys": "sorrow ",
+    "modernTone": true,
+    "expected": "sorrow "
+  },
+  {
+    "name": "english.sorry",
+    "keys": "sorry ",
+    "modernTone": true,
+    "expected": "sorry "
+  },
+  {
+    "name": "english.suffer",
+    "keys": "suffer ",
+    "modernTone": true,
+    "expected": "suffer "
+  },
+  {
+    "name": "english.sufficient",
+    "keys": "sufficient ",
+    "modernTone": true,
+    "expected": "sufficient "
+  },
+  {
+    "name": "english.surround",
+    "keys": "surround ",
+    "modernTone": true,
+    "expected": "surround "
+  },
+  {
+    "name": "english.swiss",
+    "keys": "swiss ",
+    "modernTone": true,
+    "expected": "swiss "
+  },
+  {
+    "name": "english.taffy",
+    "keys": "taffy ",
+    "modernTone": true,
+    "expected": "taffy "
+  },
+  {
+    "name": "english.tariff",
+    "keys": "tariff ",
+    "modernTone": true,
+    "expected": "tariff "
+  },
+  {
+    "name": "english.tarn",
+    "keys": "tarn ",
+    "modernTone": true,
+    "expected": "tarn "
+  },
+  {
+    "name": "english.tassel",
+    "keys": "tassel ",
+    "modernTone": true,
+    "expected": "tassel "
+  },
+  {
+    "name": "english.taxi",
+    "keys": "taxi ",
+    "modernTone": true,
+    "expected": "taxi "
+  },
+  {
+    "name": "english.term",
+    "keys": "term ",
+    "modernTone": true,
+    "expected": "term "
+  },
+  {
+    "name": "english.tern",
+    "keys": "tern ",
+    "modernTone": true,
+    "expected": "tern "
+  },
+  {
+    "name": "english.terrace",
+    "keys": "terrace ",
+    "modernTone": true,
+    "expected": "terrace "
+  },
+  {
+    "name": "english.terrain",
+    "keys": "terrain ",
+    "modernTone": true,
+    "expected": "terrain "
+  },
+  {
+    "name": "english.terrible",
+    "keys": "terrible ",
+    "modernTone": true,
+    "expected": "terrible "
+  },
+  {
+    "name": "english.terrier",
+    "keys": "terrier ",
+    "modernTone": true,
+    "expected": "terrier "
+  },
+  {
+    "name": "english.terrific",
+    "keys": "terrific ",
+    "modernTone": true,
+    "expected": "terrific "
+  },
+  {
+    "name": "english.terrify",
+    "keys": "terrify ",
+    "modernTone": true,
+    "expected": "terrify "
+  },
+  {
+    "name": "english.territory",
+    "keys": "territory ",
+    "modernTone": true,
+    "expected": "territory "
+  },
+  {
+    "name": "english.terror",
+    "keys": "terror ",
+    "modernTone": true,
+    "expected": "terror "
+  },
+  {
+    "name": "english.terry",
+    "keys": "terry ",
+    "modernTone": true,
+    "expected": "terry "
+  },
+  {
+    "name": "english.thirst",
+    "keys": "thirst ",
+    "modernTone": true,
+    "expected": "thirst "
+  },
+  {
+    "name": "english.thorn",
+    "keys": "thorn ",
+    "modernTone": true,
+    "expected": "thorn "
+  },
+  {
+    "name": "english.tiffany",
+    "keys": "tiffany ",
+    "modernTone": true,
+    "expected": "tiffany "
+  },
+  {
+    "name": "english.tissue",
+    "keys": "tissue ",
+    "modernTone": true,
+    "expected": "tissue "
+  },
+  {
+    "name": "english.toast",
+    "keys": "toast ",
+    "modernTone": true,
+    "expected": "toast "
+  },
+  {
+    "name": "english.toffee",
+    "keys": "toffee ",
+    "modernTone": true,
+    "expected": "toffee "
+  },
+  {
+    "name": "english.tomorrow",
+    "keys": "tomorrow ",
+    "modernTone": true,
+    "expected": "tomorrow "
+  },
+  {
+    "name": "english.torn",
+    "keys": "torn ",
+    "modernTone": true,
+    "expected": "torn "
+  },
+  {
+    "name": "english.torrent",
+    "keys": "torrent ",
+    "modernTone": true,
+    "expected": "torrent "
+  },
+  {
+    "name": "english.toss",
+    "keys": "toss ",
+    "modernTone": true,
+    "expected": "toss "
+  },
+  {
+    "name": "english.traffic",
+    "keys": "traffic ",
+    "modernTone": true,
+    "expected": "traffic "
+  },
+  {
+    "name": "english.trust",
+    "keys": "trust ",
+    "modernTone": true,
+    "expected": "trust "
+  },
+  {
+    "name": "english.turn",
+    "keys": "turn ",
+    "modernTone": true,
+    "expected": "turn "
+  },
+  {
+    "name": "english.turret",
+    "keys": "turret ",
+    "modernTone": true,
+    "expected": "turret "
+  },
+  {
+    "name": "english.tussle",
+    "keys": "tussle ",
+    "modernTone": true,
+    "expected": "tussle "
+  },
+  {
+    "name": "english.urn",
+    "keys": "urn ",
+    "modernTone": true,
+    "expected": "urn "
+  },
+  {
+    "name": "english.vary",
+    "keys": "vary ",
+    "modernTone": true,
+    "expected": "vary "
+  },
+  {
+    "name": "english.vast",
+    "keys": "vast ",
+    "modernTone": true,
+    "expected": "vast "
+  },
+  {
+    "name": "english.vessel",
+    "keys": "vessel ",
+    "modernTone": true,
+    "expected": "vessel "
+  },
+  {
+    "name": "english.vest",
+    "keys": "vest ",
+    "modernTone": true,
+    "expected": "vest "
+  },
+  {
+    "name": "english.waffle",
+    "keys": "waffle ",
+    "modernTone": true,
+    "expected": "waffle "
+  },
+  {
+    "name": "english.warrant",
+    "keys": "warrant ",
+    "modernTone": true,
+    "expected": "warrant "
+  },
+  {
+    "name": "english.warren",
+    "keys": "warren ",
+    "modernTone": true,
+    "expected": "warren "
+  },
+  {
+    "name": "english.warrior",
+    "keys": "warrior ",
+    "modernTone": true,
+    "expected": "warrior "
+  },
+  {
+    "name": "english.worried",
+    "keys": "worried ",
+    "modernTone": true,
+    "expected": "worried "
+  },
+  {
+    "name": "english.worries",
+    "keys": "worries ",
+    "modernTone": true,
+    "expected": "worries "
+  },
+  {
+    "name": "english.worry",
+    "keys": "worry ",
+    "modernTone": true,
+    "expected": "worry "
+  }
+]

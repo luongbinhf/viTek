@@ -8,7 +8,7 @@
   <meta name="description" content="viTek là bộ gõ tiếng Việt mã nguồn mở 100% Swift 6 Native cho macOS 14+ và iOS/iPadOS 26+: tự nhận Telex & VNI, bảo vệ từ tiếng Anh & code, xử lý hoàn toàn trên thiết bị.">
   <link rel="icon" type="image/png" href="assets/vitek-logo.png">
   <link rel="stylesheet" href="styles.css">
-  <script defer src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden" data-i18n="skip">Bỏ qua điều hướng, tới nội dung chính</a>
@@ -40,7 +40,7 @@
         <div class="hero-copy">
           <div class="pill-row">
             <span class="pill" id="release-pill">Phiên bản 20261128.1.001</span>
-            <span class="pill pill-accent" data-i18n="perfPill">0,88 µs p50 · Apple Silicon &amp; ANE</span>
+            <span class="pill pill-accent" data-i18n="perfPill">p99 &lt; 20 µs CPU · Apple Silicon</span>
           </div>
           <h1 id="main-content" tabindex="-1" data-i18n="heroTitle">Bộ gõ tiếng Việt <span class="gradient-text">100% Swift Native</span> cho hệ sinh thái Apple</h1>
           <p class="lead" data-i18n="heroLead">
@@ -93,7 +93,7 @@
 
             <div class="playground-presets">
               <button type="button" class="preset-btn" data-keys="vieetj vie65t reset server userName github.com " data-i18n="presetMix">Mẫu chuẩn</button>
-              <button type="button" class="preset-btn" data-keys="Hoaf bwinhf khoer manhj " data-i18n="presetTone">Dấu mới/cũ</button>
+              <button type="button" class="preset-btn" data-keys="Hoaf binhf khoer manhj " data-i18n="presetTone">Dấu mới/cũ</button>
               <button type="button" class="preset-btn" data-keys="Tooi code Swift treen macOS vaf iPadOS " data-i18n="presetCode">Pha Việt–Anh</button>
               <button type="button" id="clear-playground" class="preset-btn preset-muted" data-i18n="presetClear">Xoá</button>
             </div>
@@ -113,9 +113,9 @@
             <p data-i18n="adv1Desc">Một lõi thuần Swift dùng chung cho macOS, iOS và iPadOS; kiểm tra strict concurrency 0 cảnh báo.</p>
           </article>
           <article class="card adv-card">
-            <span class="metric">Zero Tap</span>
+            <span class="metric">IMK Chuẩn</span>
             <h3 data-i18n="adv2Title">Không cần Trợ năng để gõ</h3>
-            <p data-i18n="adv2Desc">Không cài global CGEventTap trên macOS và chạy sạch trên iOS kể cả khi tắt Truy cập đầy đủ.</p>
+            <p data-i18n="adv2Desc">Gõ tiếng Việt qua IMK chuẩn, không đọc phím chữ bằng CGEventTap và không thu thập dữ liệu trên iOS.</p>
           </article>
           <article class="card adv-card">
             <span class="metric">304+</span>
@@ -128,9 +128,9 @@
             <p data-i18n="adv4Desc">DocumentSession xác minh vùng sửa trước khi chèn, không gửi Backspace giả trên Chrome và VS Code.</p>
           </article>
           <article class="card adv-card">
-            <span class="metric">0,88 µs</span>
-            <h3 data-i18n="adv5Title">Tốc độ dưới micro-giây</h3>
-            <p data-i18n="adv5Desc">Chỉ mục vần O(1) đạt 0,88 µs p50 phím và 20,5 µs p50 gợi ý cục bộ trên Apple Silicon.</p>
+            <span class="metric">&lt;20 µs</span>
+            <h3 data-i18n="adv5Title">Tốc độ micro-giây</h3>
+            <p data-i18n="adv5Desc">Lõi tra vần nhanh: gõ phím p50 ~1 µs, p99 dưới 20 µs CPU trên Apple Silicon (đo bằng vitek-bench).</p>
           </article>
           <article class="card adv-card">
             <span class="metric">SHA-256</span>
@@ -166,14 +166,14 @@
         <div class="bench-panel">
           <h3 data-i18n="benchTitle">Hiệu năng đo thực tế trên Apple Silicon</h3>
           <div class="bench-row">
-            <span data-i18n="benchCore">Lõi gõ phím viTek (p99)</span>
-            <div class="bar-track"><div class="bar-fill" style="--w: 5.1%"></div></div>
-            <strong>2,54 µs</strong>
+            <span data-i18n="benchCore">Lõi gõ phím viTek (p99 CPU, mặc định / teencode)</span>
+            <div class="bar-track"><div class="bar-fill" style="--w: 12%"></div></div>
+            <strong>~6–12 µs</strong>
           </div>
           <div class="bench-row">
-            <span data-i18n="benchPred">Gợi ý từ &amp; Emoji cục bộ (p99)</span>
-            <div class="bar-track"><div class="bar-fill bar-gold" style="--w: 14%"></div></div>
-            <strong>72,9 µs</strong>
+            <span data-i18n="benchPred">Ngân sách cổng CI cho lõi gõ phím (p99 CPU)</span>
+            <div class="bar-track"><div class="bar-fill bar-gold" style="--w: 100%"></div></div>
+            <strong>50 µs</strong>
           </div>
           <div class="bench-row">
             <span data-i18n="benchFrame">Ngân sách 1 khung hình 120Hz (8.330 µs)</span>
