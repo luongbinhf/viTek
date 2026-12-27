@@ -123,4 +123,36 @@ private let passed = SessionOutput(commands: [], passThrough: true)
         #expect(SimulatedTextField.result(of: "abc⌫⌫⌫⌫x") == "x")
         #expect(SimulatedTextField.result(of: "ok ⌫⌫⌫hi") == "hi")
     }
+
+    @Test func englishModeShortcutsHandlePunctuationAndMidWordBackspace() {
+        let shortcuts = Shortcuts(["br": "be right back"])
+        var midWord = InputSession(shortcuts: shortcuts, shortcutsInEnglishMode: true)
+        _ = midWord.setVietnamese(false)
+        #expect(SimulatedTextField.result(of: "xyz⌫br ", session: midWord) == "xybr ")
+
+        var afterOpenParen = InputSession(shortcuts: shortcuts, shortcutsInEnglishMode: true)
+        _ = afterOpenParen.setVietnamese(false)
+        #expect(SimulatedTextField.result(of: "(br ", session: afterOpenParen) == "(be right back ")
+    }
+
+    @Test func boundaryPreservesVisibleCompositionWithoutShortcutExpansion() {
+        var session = InputSession(shortcuts: Shortcuts(["vn": "Việt Nam"]))
+        _ = session.handle(.character("v"))
+        _ = session.handle(.character("n"))
+        let out = session.handle(.boundary)
+        #expect(out.commands == [.insert("vn")])
+        #expect(out.passThrough)
+    }
+
+    @Test func cursorPlaceholderPositionsCaretInSimulatedField() {
+        let shortcuts = Shortcuts(["mdlink": "[{{cursor}}](https://x.y)"])
+        var field = SimulatedTextField(session: InputSession(shortcuts: shortcuts))
+        field.type("mdlink ")
+        #expect(!field.text.contains(Shortcuts.cursorMarker))
+        #expect(field.text == "[](https://x.y) ")
+        #expect(field.caretCharacterOffset == 1)
+        field.type("viTek")
+        field.flush()
+        #expect(field.text == "[viTek](https://x.y) ")
+    }
 }

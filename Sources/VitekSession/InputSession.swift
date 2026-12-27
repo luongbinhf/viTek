@@ -17,6 +17,9 @@ public enum HostCommand: Equatable, Sendable {
     case insert(String)
     /// Show this as the marked (in-progress) text. An empty string removes the marked text.
     case mark(String)
+    /// Move the caret left after an insertion containing `{{cursor}}`, carrying exact distances in
+    /// both UTF-16 code units (AppKit/IMK) and Swift `Character`s (UIKit/SimulatedTextField).
+    case moveCaretLeft(utf16: Int, characters: Int)
 }
 
 public struct SessionOutput: Equatable, Sendable {
@@ -39,6 +42,9 @@ public struct InputSession: Sendable {
     public var shortcuts: Shortcuts
     /// When true, shortcuts continue to expand even while `isVietnamese` is false.
     public var shortcutsInEnglishMode: Bool
+    /// When true, recognized Vietnamese teencode / chat shorthands (`ko`, `đc`, `mng`, `fải`...)
+    /// are automatically normalized to standard Vietnamese as each word finishes.
+    public var autoNormalizeTeencode: Bool
     /// When false the session is an English keyboard: every key reaches the app untouched
     /// (except prefix-matched shortcuts when `shortcutsInEnglishMode` is enabled).
     public private(set) var isVietnamese = true
@@ -49,15 +55,18 @@ public struct InputSession: Sendable {
     private var inTechnicalToken = false
     private var englishShortcutBuffer = ""
     private var atEnglishWordStart = true
+    private var lastCommittedWord: String?
 
     public init(
         engine: VitekEngine = VitekEngine(),
         shortcuts: Shortcuts = Shortcuts(),
-        shortcutsInEnglishMode: Bool = false
+        shortcutsInEnglishMode: Bool = false,
+        autoNormalizeTeencode: Bool = false
     ) {
         self.engine = engine
         self.shortcuts = shortcuts
         self.shortcutsInEnglishMode = shortcutsInEnglishMode
+        self.autoNormalizeTeencode = autoNormalizeTeencode
     }
 
     public mutating func handle(_ event: HostEvent) -> SessionOutput {
@@ -67,6 +76,7 @@ public struct InputSession: Sendable {
             if key.isWhitespace || key.isNewline {
                 inTechnicalToken = false
             } else if inTechnicalToken {
+                lastCommittedWord = nil
                 if key.isLetter || key.isNumber || Self.technicalConnectors.contains(key) || key == "." || key == "-" {
                     return SessionOutput(commands: [], passThrough: true)
                 }
@@ -76,12 +86,14 @@ public struct InputSession: Sendable {
                 return SessionOutput(commands: markCommands(), passThrough: false)
             }
             let hadWord = engine.isComposing
-            let commands = finishCommands(followedBySpace: key == " ")
+            let finish = finishCommands(followedBy: key)
             if Self.technicalConnectors.contains(key) || (key == "." && hadWord) {
                 inTechnicalToken = true
+                lastCommittedWord = nil
             }
-            return SessionOutput(commands: commands, passThrough: true)
+            return SessionOutput(commands: finish.commands, passThrough: !finish.consumedTrigger)
         case .backspace:
+            lastCommittedWord = nil
             if inTechnicalToken {
                 inTechnicalToken = false
                 return SessionOutput(commands: [], passThrough: true)
@@ -92,7 +104,8 @@ public struct InputSession: Sendable {
             return SessionOutput(commands: [], passThrough: true)
         case .boundary:
             inTechnicalToken = false
-            return SessionOutput(commands: finishCommands(), passThrough: true)
+            lastCommittedWord = nil
+            return SessionOutput(commands: interruptCommands(), passThrough: true)
         }
     }
 
@@ -110,9 +123,9 @@ public struct InputSession: Sendable {
     /// the input source changes.
     public mutating func flush() -> [HostCommand] {
         if !isVietnamese {
-            return flushEnglishShortcut(expand: true)
+            return flushEnglishShortcut(expand: true, followedBy: nil).commands
         }
-        return finishCommands()
+        return finishCommands(followedBy: nil).commands
     }
 
     /// Takes the word just before the caret back into the composition (see `VitekEngine.resume`).
@@ -131,13 +144,16 @@ public struct InputSession: Sendable {
         inTechnicalToken = false
         englishShortcutBuffer = ""
         atEnglishWordStart = true
+        lastCommittedWord = nil
     }
 
     /// Switches between Vietnamese and English typing. Returns the commands that commit the word in
     /// progress; the host applies them before the next key.
     public mutating func setVietnamese(_ on: Bool) -> [HostCommand] {
         guard on != isVietnamese else { return [] }
-        let commands = isVietnamese ? finishCommands() : flushEnglishShortcut(expand: false)
+        let commands = isVietnamese
+            ? finishCommands(followedBy: nil).commands
+            : flushEnglishShortcut(expand: false, followedBy: nil).commands
         isVietnamese = on
         atEnglishWordStart = true
         return commands
@@ -159,9 +175,9 @@ public struct InputSession: Sendable {
                 }
             }
             let isBreak = !key.isLetter && !key.isNumber && !Self.technicalConnectors.contains(key)
-            let commands = flushEnglishShortcut(expand: isBreak)
-            atEnglishWordStart = key.isWhitespace || key.isNewline
-            return SessionOutput(commands: commands, passThrough: true)
+            let flushResult = flushEnglishShortcut(expand: isBreak, followedBy: isBreak ? key : nil)
+            atEnglishWordStart = isBreak || key.isWhitespace || key.isNewline
+            return SessionOutput(commands: flushResult.commands, passThrough: !flushResult.consumedTrigger)
         case .backspace:
             if !englishShortcutBuffer.isEmpty {
                 englishShortcutBuffer.removeLast()
@@ -169,22 +185,24 @@ public struct InputSession: Sendable {
                 atEnglishWordStart = englishShortcutBuffer.isEmpty
                 return SessionOutput(commands: [.mark(englishShortcutBuffer)], passThrough: false)
             }
-            atEnglishWordStart = true
+            // Deleting a character from an unbuffered word leaves the caret mid-word;
+            // do not re-arm shortcut matching until the next separator.
+            atEnglishWordStart = false
             return SessionOutput(commands: [], passThrough: true)
         case .boundary:
-            let commands = flushEnglishShortcut(expand: true)
+            let commands = flushEnglishShortcut(expand: false, followedBy: nil).commands
             atEnglishWordStart = true
             return SessionOutput(commands: commands, passThrough: true)
         }
     }
 
-    private mutating func flushEnglishShortcut(expand: Bool) -> [HostCommand] {
-        guard !englishShortcutBuffer.isEmpty else { return [] }
+    private mutating func flushEnglishShortcut(expand: Bool, followedBy trigger: Character?) -> (commands: [HostCommand], consumedTrigger: Bool) {
+        guard !englishShortcutBuffer.isEmpty else { return ([], false) }
         let word = englishShortcutBuffer
         englishShortcutBuffer = ""
         marked = ""
-        let text = expand ? (shortcuts.expansion(of: word) ?? word) : word
-        return [.insert(text)]
+        let rawText = expand ? (shortcuts.expansion(of: word) ?? word) : word
+        return insertionCommands(for: rawText, trigger: trigger)
     }
 
     private mutating func markCommands() -> [HostCommand] {
@@ -194,13 +212,54 @@ public struct InputSession: Sendable {
         return [.mark(composition)]
     }
 
-    private mutating func finishCommands(followedBySpace: Bool = false) -> [HostCommand] {
+    /// Commits the visible spelling without running shortcut expansion, teencode, or restoration.
+    private mutating func interruptCommands() -> [HostCommand] {
         defer { marked = "" }
-        guard let word = engine.finish() else {
+        guard engine.isComposing else {
             return marked.isEmpty ? [] : [.mark("")]
         }
-        let text = shortcuts.expansion(of: word.text) ?? shortcuts.expansion(of: word.keys) ?? word.text
-        if followedBySpace { engine.followSpace(after: text, source: word) }
-        return [.insert(text)]
+        let visible = engine.composition
+        engine.reset()
+        return visible.isEmpty ? (marked.isEmpty ? [] : [.mark("")]) : [.insert(visible)]
+    }
+
+    private mutating func finishCommands(followedBy trigger: Character?) -> (commands: [HostCommand], consumedTrigger: Bool) {
+        defer { marked = "" }
+        guard let word = engine.finish() else {
+            lastCommittedWord = nil
+            return (marked.isEmpty ? [] : [.mark("")], false)
+        }
+        let expanded: String
+        if let shortcut = shortcuts.expansion(of: word.text) ?? shortcuts.expansion(of: word.keys) {
+            expanded = shortcut
+        } else if autoNormalizeTeencode,
+                  let normalized = TeencodeNormalizer.normalizeWord(word.text, previousWord: lastCommittedWord, options: .live) {
+            expanded = normalized
+        } else {
+            expanded = word.text
+        }
+        let followedBySpace = trigger == " "
+        let placed = Shortcuts.extractCursorPlacement(from: expanded)
+        lastCommittedWord = followedBySpace ? placed.text : nil
+        if followedBySpace { engine.followSpace(after: placed.text, source: word) }
+        return insertionCommands(for: expanded, trigger: trigger)
+    }
+
+    private func insertionCommands(for rawText: String, trigger: Character?) -> (commands: [HostCommand], consumedTrigger: Bool) {
+        guard rawText.contains(Shortcuts.cursorMarker) else {
+            return ([.insert(rawText)], false)
+        }
+        let placed = Shortcuts.extractCursorPlacement(from: rawText)
+        if let trigger {
+            let trigStr = String(trigger)
+            let fullText = placed.text + trigStr
+            let utf16 = placed.utf16Backtrack + trigStr.utf16.count
+            let chars = placed.characterBacktrack + 1
+            return ([.insert(fullText), .moveCaretLeft(utf16: utf16, characters: chars)], true)
+        }
+        if placed.utf16Backtrack > 0 {
+            return ([.insert(placed.text), .moveCaretLeft(utf16: placed.utf16Backtrack, characters: placed.characterBacktrack)], false)
+        }
+        return ([.insert(placed.text)], false)
     }
 }

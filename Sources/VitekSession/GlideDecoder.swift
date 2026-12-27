@@ -21,13 +21,12 @@ public enum GlideDecoder {
         func ingest(_ rawWord: String, priority: Int) {
             let trimmed = rawWord.lowercased()
             guard trimmed.count >= 2, trimmed.count <= 10, trimmed.allSatisfy(\.isLetter) else { return }
-            let surface = rawWord == rawWord.uppercased() && rawWord.count > 1 ? trimmed : trimmed
             if let existing = bestByLower[trimmed] {
                 if priority > existing.priority {
-                    bestByLower[trimmed] = (surface, priority)
+                    bestByLower[trimmed] = (trimmed, priority)
                 }
             } else {
-                bestByLower[trimmed] = (surface, priority)
+                bestByLower[trimmed] = (trimmed, priority)
             }
         }
 
@@ -47,6 +46,15 @@ public enum GlideDecoder {
         được không chưa rồi đang sẽ rất quá nhé nha ạ ơi đi làm về ăn uống ngủ nghỉ
         việt nam tiếng chuyện trường đường thành phố nhà phòng công ty dự án báo cáo
         kiểm tra gửi nhận xem giúp hỗ trợ thời gian điện thoại máy tính bàn phím
+        sáng trưa chiều tối tuần tháng năm nay qua sau trước lúc khi nào bao giờ
+        nhiều ít lớn nhỏ cao thấp nhanh chậm mới cũ tốt xấu đẹp vui buồn khỏe mệt
+        thích yêu nhớ thương hiểu biết nghĩ nói viết đọc nghe nhìn thấy tìm gặp
+        mua bán trả tiền hàng đơn giá giảm khuyến mãi giao nhận chuyển khoản ngân hàng
+        học sinh viên thầy cô giáo bài tập kiểm tra điểm thi đại học nghiên cứu
+        lập trình phần mềm hệ thống dữ liệu mạng bảo mật cập nhật phiên bản sửa lỗi
+        họp nhóm kế hoạch mục tiêu tiến độ hoàn thành xác nhận phản hồi đồng ý
+        gia đình bố mẹ con cái bạn bè đồng nghiệp khách hàng đối tác hợp đồng
+        cà phê trà sữa cơm phở bánh mì nước uống bữa trưa bữa tối cuối tuần
         """
         for token in coreEveryday.split(whereSeparator: \.isWhitespace) {
             ingest(String(token), priority: 420)
@@ -93,14 +101,47 @@ public enum GlideDecoder {
         }
         guard path.count >= 2, let first = path.first, let last = path.last else { return [] }
 
-        let bucket = BucketKey(first: first, last: last)
-        var pool = indexByEndpoints[bucket] ?? []
+        // Gather exact-endpoint candidates (0 penalty) plus 2D QWERTY-adjacent start/end buckets
+        // so slight finger drift on touch-down or lift-off still decodes reliably.
+        struct PoolCandidate {
+            let word: IndexedWord
+            let endpointPenalty: Int
+        }
+
+        var pool: [PoolCandidate] = []
+        pool.reserveCapacity(48)
+
+        let exactBucket = BucketKey(first: first, last: last)
+        if let exactWords = indexByEndpoints[exactBucket] {
+            for w in exactWords { pool.append(PoolCandidate(word: w, endpointPenalty: 0)) }
+        }
+        // Adjacent start key (same end) and adjacent end key (same start)
+        for adjFirst in adjacentKeys[first] ?? [] {
+            if let list = indexByEndpoints[BucketKey(first: adjFirst, last: last)] {
+                for w in list { pool.append(PoolCandidate(word: w, endpointPenalty: 170)) }
+            }
+        }
+        for adjLast in adjacentKeys[last] ?? [] {
+            if let list = indexByEndpoints[BucketKey(first: first, last: adjLast)] {
+                for w in list { pool.append(PoolCandidate(word: w, endpointPenalty: 170)) }
+            }
+        }
 
         if let personal, !personal.unigrams.isEmpty {
-            for (word, count) in personal.unigrams where count >= 2 {
-                let folded = Array(Spelling.lookupKey(word).utf8)
-                guard folded.count >= 2, folded.first == first, folded.last == last else { continue }
-                pool.append(IndexedWord(surface: word, folded: folded, basePriority: 360 + min(count * 35, 300)))
+            func appendPersonal(first f: UInt8, last l: UInt8, penalty: Int) {
+                for entry in personal.unigramsMatchingEndpoints(first: f, last: l, minCount: 2) {
+                    pool.append(PoolCandidate(
+                        word: IndexedWord(surface: entry.word, folded: entry.foldedBytes, basePriority: 360 + min(entry.count * 35, 300)),
+                        endpointPenalty: penalty
+                    ))
+                }
+            }
+            appendPersonal(first: first, last: last, penalty: 0)
+            for adjFirst in adjacentKeys[first] ?? [] {
+                appendPersonal(first: adjFirst, last: last, penalty: 170)
+            }
+            for adjLast in adjacentKeys[last] ?? [] {
+                appendPersonal(first: first, last: adjLast, penalty: 170)
             }
         }
         guard !pool.isEmpty else { return [] }
@@ -125,15 +166,16 @@ public enum GlideDecoder {
         }
 
         var scored: [Scored] = []
-        scored.reserveCapacity(16)
+        scored.reserveCapacity(24)
 
-        for item in pool {
+        for entry in pool {
+            let item = entry.word
             guard let pathScore = scoreAlignment(wordBytes: item.folded, pathBytes: path) else { continue }
             let contextBonus = (contextBoostByWord[item.surface] ?? 0) / 2
             // Slight bonus for accented Vietnamese words when unaccented keys were swiped
             let hasDiacritic = item.surface.utf8.count > item.folded.count
             let accentBonus = hasDiacritic ? 45 : 0
-            let total = pathScore + item.basePriority + contextBonus + accentBonus
+            let total = pathScore + item.basePriority + contextBonus + accentBonus - entry.endpointPenalty
             scored.append(Scored(text: item.surface, score: total))
         }
 
@@ -158,8 +200,8 @@ public enum GlideDecoder {
     }
 
     /// Evaluates how well `wordBytes` aligns as an ordered subsequence along `pathBytes`.
-    /// First and last bytes are already guaranteed equal. Allows at most 1 skipped interior letter
-    /// for 5+ letter words when swiping fast across adjacent keys.
+    /// Endpoints are exact or 2D QWERTY-adjacent (handled via `endpointPenalty`). Allows at most 1
+    /// skipped interior letter for 5+ letter words when swiping fast across adjacent keys.
     private static func scoreAlignment(wordBytes: [UInt8], pathBytes: [UInt8]) -> Int? {
         let wCount = wordBytes.count
         let pCount = pathBytes.count
@@ -173,26 +215,36 @@ public enum GlideDecoder {
         guard target.count >= 2 else { return nil }
         if pCount + 1 < target.count { return nil }
 
-        // Greedy ordered subsequence match on interior letters `target[1 ..< target.count - 1]`
+        // Greedy ordered subsequence match on interior letters `target[1 ..< target.count - 1]`,
+        // falling back to 2D QWERTY-adjacent keys when the finger drifts slightly off-center.
         var pIdx = 1
         let pEnd = pCount - 1
         var matchedInterior = 0
+        var fuzzyInterior = 0
         let interiorCount = target.count - 2
 
         if interiorCount > 0 {
             for tIdx in 1..<(target.count - 1) {
                 let needed = target[tIdx]
-                var foundAt: Int?
+                var exactPos: Int?
+                var fuzzyPos: Int?
                 var scan = pIdx
                 while scan < pEnd {
                     if pathBytes[scan] == needed {
-                        foundAt = scan
+                        exactPos = scan
                         break
+                    }
+                    if fuzzyPos == nil, isAdjacent(pathBytes[scan], needed) {
+                        fuzzyPos = scan
                     }
                     scan += 1
                 }
-                if let pos = foundAt {
+                if let pos = exactPos {
                     matchedInterior += 1
+                    pIdx = pos + 1
+                } else if let pos = fuzzyPos {
+                    matchedInterior += 1
+                    fuzzyInterior += 1
                     pIdx = pos + 1
                 }
             }
@@ -200,7 +252,7 @@ public enum GlideDecoder {
 
         let missed = interiorCount - matchedInterior
         let allowedMisses = target.count >= 5 ? 1 : 0
-        guard missed <= allowedMisses else { return nil }
+        guard missed <= allowedMisses, fuzzyInterior <= 2 else { return nil }
 
         let extraPathKeys = max(0, pCount - target.count)
         // Too many unrelated detours means the user swiped a much longer shape
@@ -208,13 +260,57 @@ public enum GlideDecoder {
 
         var score = 1_000
         score += matchedInterior * 140
+        score -= fuzzyInterior * 95
         score -= missed * 260
         score -= extraPathKeys * 35
         return score
     }
 
+    // MARK: - 2D Staggered QWERTY Geometry
+
+    private static let keyCoordinates: [UInt8: (x: Double, y: Double)] = {
+        let rows: [(String, Double)] = [
+            ("qwertyuiop", 0.0),
+            ("asdfghjkl", 0.35),
+            ("zxcvbnm", 1.15),
+        ]
+        var coords: [UInt8: (Double, Double)] = [:]
+        for (rowIndex, (letters, xOffset)) in rows.enumerated() {
+            for (colIndex, ch) in letters.enumerated() {
+                if let b = ch.asciiValue {
+                    coords[b] = (xOffset + Double(colIndex), Double(rowIndex))
+                }
+            }
+        }
+        return coords
+    }()
+
+    /// Precomputed 2D neighbor lists on staggered QWERTY (Euclidean distance <= 1.25 key-widths).
+    private static let adjacentKeys: [UInt8: [UInt8]] = {
+        var map: [UInt8: [UInt8]] = [:]
+        for (k1, p1) in keyCoordinates {
+            var neighbors: [UInt8] = []
+            for (k2, p2) in keyCoordinates where k1 != k2 {
+                let dx = p1.x - p2.x
+                let dy = p1.y - p2.y
+                if dx * dx + dy * dy <= 1.56 {
+                    neighbors.append(k2)
+                }
+            }
+            map[k1] = neighbors
+        }
+        return map
+    }()
+
+    private static func isAdjacent(_ a: UInt8, _ b: UInt8) -> Bool {
+        guard let p1 = keyCoordinates[a], let p2 = keyCoordinates[b] else { return false }
+        let dx = p1.x - p2.x
+        let dy = p1.y - p2.y
+        return dx * dx + dy * dy <= 1.56
+    }
+
     private static func capitalizeLeading(_ word: String) -> String {
         guard let first = word.first else { return word }
-        return String(first).uppercased() + word.dropFirst()
+        return TextConverter.uppercaseVietnamese(String(first)) + word.dropFirst()
     }
 }

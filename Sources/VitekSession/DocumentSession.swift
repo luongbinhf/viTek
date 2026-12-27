@@ -445,14 +445,77 @@ public struct DocumentSession: Sendable, CustomDebugStringConvertible {
         return true
     }
 
+    /// Switches VI/EN mode cleanly through `DocumentSession`, applying any pending commit commands
+    /// (such as an active English-mode shortcut buffer) rather than dropping them behind the host's back.
+    @MainActor public mutating func setVietnamese(_ enabled: Bool, client: (any DocumentClient)?,
+                                                  prefersMarkedText: Bool = false) {
+        guard enabled != session.isVietnamese else { return }
+        if let client {
+            guard reconcile(with: client) else {
+                _ = session.setVietnamese(enabled)
+                discard()
+                return
+            }
+            let commands = session.setVietnamese(enabled)
+            if !commands.isEmpty {
+                apply(commands, client: client, prefersMarkedText: prefersMarkedText)
+            }
+        } else {
+            _ = session.setVietnamese(enabled)
+        }
+    }
+
+    /// Replaces `expectedSuffix` immediately before the caret with `replacement` ONLY when the
+    /// document transaction is intact (not in literal pass-through) and readback confirms the exact
+    /// UTF-16 suffix at the caret. Never guesses offsets on unreadable or lagging hosts.
+    @MainActor public mutating func replaceVerifiedSuffix(
+        _ expectedSuffix: String,
+        with replacement: String,
+        client: any DocumentClient
+    ) -> Bool {
+        guard !expectedSuffix.isEmpty else { return false }
+        guard reconcile(with: client), !literalUntilBoundary else { return false }
+        guard client.markedRange == nil,
+              let selection = client.selection, selection.length == 0 else { return false }
+        let len = expectedSuffix.utf16.count
+        guard selection.location >= len,
+              let range = DocumentRange(selection.location - len, len),
+              client.text(in: range) == expectedSuffix else {
+            return false
+        }
+        client.insert(replacement, replacing: range)
+        discard()
+        needsFreshAnchor = true
+        return true
+    }
+
     @MainActor private mutating func apply(_ commands: [HostCommand], client: any DocumentClient,
                                            prefersMarkedText: Bool) {
+        var lastInsertedEnd: Int?
         for command in commands {
             let text: String
             let finishes: Bool
             switch command {
             case .mark(let value): text = value; finishes = value.isEmpty
-            case .insert(let value): text = value; finishes = true
+            case .insert(let value):
+                text = value.contains(Shortcuts.cursorMarker)
+                    ? Shortcuts.extractCursorOffset(from: value).text
+                    : value
+                finishes = true
+            case .moveCaretLeft(let utf16, _):
+                if utf16 > 0 {
+                    let anchorEnd = lastInsertedEnd ?? client.selection?.location
+                    if let anchorEnd, anchorEnd >= utf16,
+                       let target = DocumentRange(anchorEnd - utf16, 0) {
+                        // Empty setMarkedText at `(target, 0)` with `selectionRange = (0, 0)` clears
+                        // marked text and moves the caret to `target` in AppKit and IMK/TSM clients
+                        // (unlike insertText behind the caret, which preserves the old selection).
+                        client.mark("", replacing: target)
+                        finishedRevision = nil
+                        needsFreshAnchor = true
+                    }
+                }
+                continue
             }
             if transport == nil {
                 if needsFreshAnchor, let finished = finishedRevision,
@@ -549,6 +612,7 @@ public struct DocumentSession: Sendable, CustomDebugStringConvertible {
             shown = text
             selectionReplacement = nil
             if finishes {
+                lastInsertedEnd = expectedSelection?.location ?? ownedRange?.end
                 // The empty mark cancels composition asynchronously. Chrome can report
                 // a readable empty selection at the old offset before the deletion lands.
                 finishedRevision = nil

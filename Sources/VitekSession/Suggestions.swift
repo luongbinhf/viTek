@@ -16,15 +16,24 @@ public enum Suggestions {
         var result: [String] = []
         for raw in candidates {
             let word = raw.trimmingWhitespace()
-            guard isToken(word), Spelling.word(word, continues: prefix),
-                  word.lowercased() != lowerPrefix
+            guard isToken(word),
+                  let shown = formatMatch(word, prefix: prefix, lowerPrefix: lowerPrefix,
+                                          capitalise: capitalise, uppercase: uppercase),
+                  seen.insert(shown.lowercased()).inserted
             else { continue }
-            let shown = uppercase ? word.uppercased() : (capitalise ? word.prefix(1).uppercased() + word.dropFirst() : word)
-            guard seen.insert(shown.lowercased()).inserted else { continue }
             result.append(shown)
             if result.count == limit { break }
         }
         return result
+    }
+
+    /// Zero-allocation formatter for a single already-validated lexicon or personal vocabulary word.
+    static func formatMatch(_ word: String, prefix: String, lowerPrefix: String,
+                            capitalise: Bool, uppercase: Bool) -> String? {
+        guard Spelling.word(word, continues: prefix), word.lowercased() != lowerPrefix else { return nil }
+        if uppercase { return word.uppercased() }
+        if capitalise { return word.prefix(1).uppercased() + word.dropFirst() }
+        return word
     }
 
     /// Letters (including decomposed accents), digits and common technical-token separators.
@@ -45,6 +54,13 @@ public enum Suggestions {
 
 private extension String {
     func trimmingWhitespace() -> String {
-        String(drop(while: \.isWhitespace).reversed().drop(while: \.isWhitespace).reversed())
+        var start = startIndex
+        var end = endIndex
+        while start < end, self[start].isWhitespace { start = index(after: start) }
+        while end > start {
+            let prev = index(before: end)
+            if self[prev].isWhitespace { end = prev } else { break }
+        }
+        return start == startIndex && end == endIndex ? self : String(self[start..<end])
     }
 }

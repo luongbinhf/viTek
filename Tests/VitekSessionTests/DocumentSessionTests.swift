@@ -725,6 +725,50 @@ import VitekSession
         #expect(host.view.string == prefix + "vxt")
     }
 
+    @Test func cursorPlaceholderMovesCaretInsideDocumentSession() {
+        let host = DocumentHarness()
+        host.document.session.shortcuts = Shortcuts(["mdlink": "[{{cursor}}](https://x.y)"])
+        host.type("mdlink ")
+        #expect(host.view.string == "[](https://x.y) ")
+        #expect(host.view.selectedRange() == NSRange(location: 1, length: 0))
+        host.type("viTek")
+        host.flush()
+        #expect(host.view.string == "[viTek](https://x.y) ")
+    }
+
+    @Test func replaceVerifiedSuffixRequiresReadableMatchAndRejectsUnreadableHost() {
+        let host = DocumentHarness()
+        host.view.string = "Xin chào "
+        host.view.setSelectedRange(NSRange(location: 9, length: 0))
+        let snapped = host.document.replaceVerifiedSuffix(" ", with: ", ", client: host)
+        #expect(snapped)
+        #expect(host.view.string == "Xin chào, ")
+
+        // Mismatched suffix must be rejected without modifying the document
+        let mismatched = host.document.replaceVerifiedSuffix("xyz", with: "!", client: host)
+        #expect(!mismatched)
+        #expect(host.view.string == "Xin chào, ")
+
+        // Unreadable host must refuse suffix replacement rather than guessing offsets
+        host.readable = false
+        let unreadable = host.document.replaceVerifiedSuffix(" ", with: ".", client: host)
+        #expect(!unreadable)
+        #expect(host.view.string == "Xin chào, ")
+    }
+
+    @Test func setVietnameseThroughDocumentSessionCommitsEnglishShortcutBuffer() {
+        let host = DocumentHarness()
+        host.document.session.shortcuts = Shortcuts(["brb": "be right back"])
+        host.document.session.shortcutsInEnglishMode = true
+        host.document.setVietnamese(false, client: host)
+        host.type("br")
+        #expect(host.view.string == "br")
+        host.document.setVietnamese(true, client: host)
+        #expect(host.view.string == "br")
+        #expect(!host.view.hasMarkedText())
+        #expect(host.document.session.isVietnamese)
+    }
+
 }
 
 @MainActor private final class DocumentHarness {

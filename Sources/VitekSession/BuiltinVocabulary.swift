@@ -273,6 +273,139 @@ enum BuiltinVocabulary {
         trạng thái hoạt động
         tìm kiếm nhanh chóng
         """, .general)
+        // Extended everyday conversation, office, travel, and customer-care phrases (project-authored).
+        phrases("""
+        chúc bạn buổi sáng tốt lành
+        cảm ơn bạn đã hỗ trợ
+        mong nhận được phản hồi
+        mình sẽ gửi lại sớm
+        bạn xem giúp mình nhé
+        cho mình hỏi một chút
+        hôm nay trời đẹp quá
+        cuối tuần này đi đâu
+        hẹn gặp bạn ngày mai
+        để mình kiểm tra lại
+        xin lỗi vì đã trả lời trễ
+        không có gì đâu bạn
+        mọi chuyện đều ổn cả
+        cố gắng lên nhé
+        giữ gìn sức khỏe nhé
+        đi đường cẩn thận
+        ăn uống đầy đủ nhé
+        ngủ ngon nhé bạn
+        chúc một ngày vui vẻ
+        thời gian trôi nhanh quá
+        lâu rồi không gặp
+        rất vui được gặp bạn
+        hân hạnh được hợp tác
+        chúc dự án thành công
+        """, .general, priority: 180)
+        phrases("""
+        đính kèm tài liệu
+        gửi qua email
+        xác nhận đơn hàng
+        xuất hóa đơn đỏ
+        mã số thuế
+        chuyển khoản ngân hàng
+        số tài khoản ngân hàng
+        thanh toán trực tuyến
+        thanh toán khi nhận hàng
+        giao hàng nhanh chóng
+        biên bản cuộc họp
+        lịch trình làm việc
+        phân công công việc
+        đánh giá hiệu suất
+        tổng kết cuối năm
+        kế hoạch quý tới
+        báo cáo tiến độ
+        đề xuất ngân sách
+        hợp tác lâu dài
+        thỏa thuận bảo mật
+        quy trình làm việc
+        chăm sóc khách hàng
+        giải quyết khiếu nại
+        chính sách bảo hành
+        chính sách đổi trả
+        tư vấn miễn phí
+        đặt lịch hẹn trước
+        ưu đãi đặc biệt
+        giảm giá cuối tuần
+        miễn phí vận chuyển
+        """, .business, priority: 200)
+        phrases("""
+        môi trường phát triển
+        môi trường sản xuất
+        triển khai liên tục
+        tích hợp liên tục
+        kiểm tra hiệu năng
+        giảm độ trễ
+        tăng tốc độ xử lý
+        tối ưu bộ nhớ
+        sao lưu tự động
+        khôi phục hệ thống
+        phân quyền người dùng
+        chứng chỉ bảo mật
+        nhật ký hệ thống
+        giám sát hệ thống
+        cảnh báo sự cố
+        xử lý ngoại lệ
+        tài liệu kỹ thuật
+        yêu cầu thay đổi
+        đánh giá mã nguồn
+        gộp nhánh chính
+        phát hành phiên bản
+        kiểm thử tự động
+        kiểm thử chấp nhận
+        thiết kế giao diện
+        trải nghiệm di động
+        tương thích đa nền tảng
+        điện toán đám mây
+        cơ sở dữ liệu phân tán
+        kiến trúc vi dịch vụ
+        hệ thống hàng đợi
+        """, .technology, priority: 230)
+        phrases("""
+        du lịch nghỉ dưỡng
+        đặt vé máy bay
+        đặt phòng khách sạn
+        điểm đến hấp dẫn
+        ẩm thực đường phố
+        quán cà phê đẹp
+        phương tiện công cộng
+        bản đồ chỉ đường
+        thủ tục nhập cảnh
+        bảo hiểm du lịch
+        hành lý xách tay
+        lịch trình tham quan
+        """, .general, priority: 160)
+        phrases("""
+        đăng ký khóa học
+        nộp bài tập đúng hạn
+        lịch thi học kỳ
+        tài liệu học tập
+        thư viện trực tuyến
+        giảng viên hướng dẫn
+        đề tài nghiên cứu
+        bài kiểm tra giữa kỳ
+        bài thi cuối kỳ
+        chứng chỉ hoàn thành
+        học bổng toàn phần
+        trao đổi sinh viên
+        """, .education, priority: 180)
+        phrases("""
+        đặt lịch khám bệnh
+        kết quả xét nghiệm
+        đơn thuốc điều trị
+        theo dõi huyết áp
+        tập thể dục mỗi ngày
+        uống đủ nước mỗi ngày
+        nghỉ ngơi hợp lý
+        khám sức khỏe định kỳ
+        bệnh viện đa khoa
+        phòng khám chuyên khoa
+        tư vấn dinh dưỡng
+        tiêm chủng phòng bệnh
+        """, .health, priority: 180)
         return result
     }()
 }

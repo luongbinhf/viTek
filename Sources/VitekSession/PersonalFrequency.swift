@@ -23,9 +23,17 @@ public struct PersonalFrequency: Sendable, Equatable {
     public private(set) var bigrams: [String: Int]
     public private(set) var trigrams: [String: Int]
 
+    public struct IndexedUnigram: Sendable, Equatable {
+        public let word: String
+        public let foldedBytes: [UInt8]
+        public let count: Int
+    }
+
     private var bigramsByPrevious: [String: [String: Int]] = [:]
     private var trigramsByPair: [String: [String: Int]] = [:]
     private var unigramsByBucket: [UInt8: [String]] = [:]
+    private var unigramsByFolded: [String: [IndexedUnigram]] = [:]
+    private var unigramsByEndpoints: [UInt16: [IndexedUnigram]] = [:]
 
     public init(unigrams: [String: Int] = [:], bigrams: [String: Int] = [:], trigrams: [String: Int] = [:]) {
         self.unigrams = unigrams
@@ -47,10 +55,12 @@ public struct PersonalFrequency: Sendable, Equatable {
         guard Self.isTrackable(word) else { return }
         let lower = word.lowercased()
         let isNewUnigram = unigrams[lower] == nil
-        unigrams[lower, default: 0] += 1
+        let updatedCount = (unigrams[lower] ?? 0) + 1
+        unigrams[lower] = updatedCount
         if isNewUnigram, let bucket = Self.bucketKey(for: lower) {
             unigramsByBucket[bucket, default: []].append(lower)
         }
+        upsertFoldedIndex(word: lower, count: updatedCount)
         if let previous, Self.isTrackable(previous) {
             let prevLower = previous.lowercased()
             let pair = prevLower + " " + lower
@@ -79,6 +89,21 @@ public struct PersonalFrequency: Sendable, Equatable {
         bigramsByPrevious.removeAll()
         trigramsByPair.removeAll()
         unigramsByBucket.removeAll()
+        unigramsByFolded.removeAll()
+        unigramsByEndpoints.removeAll()
+    }
+
+    /// O(1) lookup of personal unigrams matching a folded ASCII key (avoids per-call `Spelling.lookupKey` scans).
+    public func unigramsMatching(foldedKey: String, minCount: Int = 2) -> [IndexedUnigram] {
+        guard let list = unigramsByFolded[foldedKey] else { return [] }
+        return list.filter { $0.count >= minCount }
+    }
+
+    /// O(1) endpoint-bucket lookup for swipe/glide decoding.
+    public func unigramsMatchingEndpoints(first: UInt8, last: UInt8, minCount: Int = 2) -> [IndexedUnigram] {
+        let key = (UInt16(first) << 8) | UInt16(last)
+        guard let list = unigramsByEndpoints[key] else { return [] }
+        return list.filter { $0.count >= minCount }
     }
 
     /// Combines counts from another synced `PersonalFrequency` using `max(local, remote)` per entry.
@@ -112,14 +137,18 @@ public struct PersonalFrequency: Sendable, Equatable {
     /// Returns personal candidates matching 3-word (`before[n-2, n-1]`), 2-word (`before.last`), and 1-word prefix.
     public func matches(before: [String], prefix: String, limit: Int = 5) -> [WordCandidate] {
         guard limit > 0, !isEmpty else { return [] }
+        let lowerPrefix = prefix.lowercased()
+        let capitalise = prefix.first?.isUppercase == true
+        let uppercase = prefix.count > 1 && prefix != lowerPrefix && prefix == prefix.uppercased()
         var results: [WordCandidate] = []
 
         if before.count >= 2 {
             let contextPair = before[before.count - 2].lowercased() + " " + before[before.count - 1].lowercased()
             if let followers = trigramsByPair[contextPair] {
                 for (next, count) in followers {
-                    guard prefix.isEmpty || Spelling.word(next, continues: prefix) else { continue }
-                    guard let formatted = Suggestions.prepare([next], prefix: prefix, limit: 1).first else { continue }
+                    guard prefix.isEmpty || Spelling.word(next, continues: prefix),
+                          let formatted = Suggestions.formatMatch(next, prefix: prefix, lowerPrefix: lowerPrefix,
+                                                                  capitalise: capitalise, uppercase: uppercase) else { continue }
                     let score = 1_400 + min(count * 50, 400)
                     results.append(WordCandidate(text: formatted, source: .phrase, score: score, appendsSpace: true))
                 }
@@ -128,17 +157,19 @@ public struct PersonalFrequency: Sendable, Equatable {
 
         if let previous = before.last, let followers = bigramsByPrevious[previous.lowercased()] {
             for (next, count) in followers {
-                guard prefix.isEmpty || Spelling.word(next, continues: prefix) else { continue }
-                guard let formatted = Suggestions.prepare([next], prefix: prefix, limit: 1).first else { continue }
+                guard prefix.isEmpty || Spelling.word(next, continues: prefix),
+                      let formatted = Suggestions.formatMatch(next, prefix: prefix, lowerPrefix: lowerPrefix,
+                                                              capitalise: capitalise, uppercase: uppercase) else { continue }
                 let score = 900 + min(count * 40, 400)
                 results.append(WordCandidate(text: formatted, source: .phrase, score: score, appendsSpace: true))
             }
         }
 
         if !prefix.isEmpty, let bucket = Self.bucketKey(for: prefix), let words = unigramsByBucket[bucket] {
-            for word in words where Spelling.word(word, continues: prefix) {
-                guard let count = unigrams[word],
-                      let formatted = Suggestions.prepare([word], prefix: prefix, limit: 1).first else { continue }
+            for word in words {
+                guard let formatted = Suggestions.formatMatch(word, prefix: prefix, lowerPrefix: lowerPrefix,
+                                                              capitalise: capitalise, uppercase: uppercase),
+                      let count = unigrams[word] else { continue }
                 let score = 400 + min(count * 30, 300)
                 results.append(WordCandidate(text: formatted, source: .dictionary, score: score, appendsSpace: true))
             }
@@ -242,10 +273,13 @@ public struct PersonalFrequency: Sendable, Equatable {
 
     private mutating func rebuildIndexes() {
         unigramsByBucket.removeAll(keepingCapacity: true)
-        for word in unigrams.keys {
+        unigramsByFolded.removeAll(keepingCapacity: true)
+        unigramsByEndpoints.removeAll(keepingCapacity: true)
+        for (word, count) in unigrams {
             if let bucket = Self.bucketKey(for: word) {
                 unigramsByBucket[bucket, default: []].append(word)
             }
+            upsertFoldedIndex(word: word, count: count)
         }
         bigramsByPrevious.removeAll(keepingCapacity: true)
         for (pair, count) in bigrams {
@@ -261,6 +295,31 @@ public struct PersonalFrequency: Sendable, Equatable {
             let contextPair = String(parts[0]) + " " + String(parts[1])
             let next = String(parts[2])
             trigramsByPair[contextPair, default: [:]][next] = count
+        }
+    }
+
+    private mutating func upsertFoldedIndex(word: String, count: Int) {
+        let folded = Spelling.lookupKey(word)
+        let bytes = Array(folded.utf8)
+        guard !bytes.isEmpty else { return }
+        let entry = IndexedUnigram(word: word, foldedBytes: bytes, count: count)
+        var list = unigramsByFolded[folded] ?? []
+        if let idx = list.firstIndex(where: { $0.word == word }) {
+            list[idx] = entry
+        } else {
+            list.append(entry)
+        }
+        unigramsByFolded[folded] = list
+
+        if bytes.count >= 2, let f = bytes.first, let l = bytes.last {
+            let key = (UInt16(f) << 8) | UInt16(l)
+            var epList = unigramsByEndpoints[key] ?? []
+            if let idx = epList.firstIndex(where: { $0.word == word }) {
+                epList[idx] = entry
+            } else {
+                epList.append(entry)
+            }
+            unigramsByEndpoints[key] = epList
         }
     }
 

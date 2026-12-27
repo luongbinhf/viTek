@@ -149,9 +149,15 @@ public enum SemanticRanker {
         guard candidates.count > 1 else { return candidates }
         let before = String(sentenceContext.dropLast(min(prefix.count, sentenceContext.count)))
         let foldedTokens = extractFoldedSentenceTokens(from: before, limit: 20)
-        // Require broader context beyond a single preceding word so standard bigrams remain unchanged.
-        guard foldedTokens.count >= 3 else { return candidates }
-        let widerTokens = Array(foldedTokens.dropLast())
+        return rerank(candidates, foldedBeforeTokens: foldedTokens)
+    }
+
+    static func rerank(
+        _ candidates: [WordCandidate],
+        foldedBeforeTokens: [String]
+    ) -> [WordCandidate] {
+        guard candidates.count > 1, foldedBeforeTokens.count >= 3 else { return candidates }
+        let widerTokens = foldedBeforeTokens.dropLast()
 
         var topicScores: [Topic: Int] = [:]
         for profile in profiles {
@@ -190,7 +196,10 @@ public enum SemanticRanker {
 
     /// Infers the dominant `VocabularyDomain` from broader sentence tokens when no external ANE model is active.
     public static func inferDomain(from context: String) -> VocabularyDomain? {
-        let tokens = extractFoldedSentenceTokens(from: context, limit: 20)
+        inferDomain(fromFoldedTokens: extractFoldedSentenceTokens(from: context, limit: 20))
+    }
+
+    static func inferDomain(fromFoldedTokens tokens: [String]) -> VocabularyDomain? {
         guard tokens.count >= 2 else { return nil }
         var bestTopic: Topic?
         var bestHits = 1
@@ -267,7 +276,7 @@ public enum SemanticRanker {
         return false
     }
 
-    private static func extractFoldedSentenceTokens(from text: String, limit: Int) -> [String] {
+    static func extractFoldedSentenceTokens(from text: String, limit: Int) -> [String] {
         var boundary = text.endIndex
         while boundary > text.startIndex {
             let prev = text.index(before: boundary)
@@ -279,9 +288,7 @@ public enum SemanticRanker {
         }
         let clause = text[boundary...]
         let rawWords = clause.split { !$0.isLetter && !$0.isNumber }
-        return rawWords.suffix(limit).map {
-            TextConverter.stripVietnameseAccents(String($0).lowercased())
-        }
+        return rawWords.suffix(limit).map { Spelling.lookupKey(String($0)) }
     }
 
     private static func hasAccountDigits(in text: String) -> Bool {
@@ -298,7 +305,6 @@ public enum SemanticRanker {
     }
 
     private static func contains(_ haystack: String, _ needle: String) -> Bool {
-        guard !needle.isEmpty else { return true }
-        return haystack.indices.contains { haystack[$0...].starts(with: needle) }
+        needle.isEmpty || haystack.contains(needle)
     }
 }

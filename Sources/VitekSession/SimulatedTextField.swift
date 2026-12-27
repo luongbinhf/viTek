@@ -5,15 +5,21 @@ public struct SimulatedTextField: Sendable {
     public static let backspace: Character = "⌫"
 
     public var session: InputSession
+    /// Committed text before the caret.
     public private(set) var committed = ""
+    /// Committed text after the caret (non-empty when `{{cursor}}` backtracked the caret).
+    public private(set) var trailing = ""
     public private(set) var marked = ""
 
     public init(session: InputSession = InputSession()) {
         self.session = session
     }
 
-    /// What the field shows: committed text followed by the marked text.
-    public var text: String { committed + marked }
+    /// What the field shows: committed prefix, marked text, and any committed suffix after the caret.
+    public var text: String { committed + marked + trailing }
+
+    /// Character offset of the insertion point (after `committed + marked`).
+    public var caretCharacterOffset: Int { committed.count + marked.count }
 
     /// Types a script of keys. `⌫` is Backspace; every other character is typed as is, and keys
     /// the session lets through land in the field the way the app would insert them.
@@ -44,6 +50,13 @@ public struct SimulatedTextField: Sendable {
                 committed += text
             case .mark(let text):
                 marked = text
+            case .moveCaretLeft(_, let characters):
+                let shift = min(max(0, characters), committed.count)
+                if shift > 0 {
+                    let split = committed.index(committed.endIndex, offsetBy: -shift)
+                    trailing = String(committed[split...]) + trailing
+                    committed.removeSubrange(split...)
+                }
             }
         }
     }

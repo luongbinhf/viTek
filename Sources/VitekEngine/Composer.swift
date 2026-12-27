@@ -159,7 +159,7 @@ struct Composer: Sendable {
             Letter(form: Form(pair.0), isUppercase: upper),
             Letter(form: Form(pair.1), isUppercase: upper),
         ]
-        guard Orthography.isPlausiblePrefix(candidate.map(\.form), tone: tone) else { return false }
+        guard Orthography.isPlausiblePrefix(candidate, tone: tone) else { return false }
         letters = candidate
         keys.append(key)
         return true
@@ -268,7 +268,6 @@ struct Composer: Sendable {
 
     private mutating func applyHornOrBreve(horn: Bool, breve: Bool, key: Character) -> Bool {
         let run = vowels
-        var candidates: [[Letter]] = []
         // uo (and uô when switching marks) takes both horns at once: ươ.
         if horn, let u = run.dropLast().first(where: { letters[$0].form.base == ASCII.u && letters[$0 + 1].form.base == ASCII.o }) {
             let marks = (letters[u].form.mark, letters[u + 1].form.mark)
@@ -276,7 +275,7 @@ struct Composer: Sendable {
                 var candidate = letters
                 candidate[u].form.mark = .horn
                 candidate[u + 1].form.mark = .horn
-                candidates.append(candidate)
+                if accept(candidate, tone, key: key) { return true }
             }
         }
         for index in run.reversed() {
@@ -290,9 +289,6 @@ struct Composer: Sendable {
             guard form.mark != mark else { continue }
             var candidate = letters
             candidate[index].form.mark = mark
-            candidates.append(candidate)
-        }
-        for candidate in candidates {
             if accept(candidate, tone, key: key) { return true }
         }
 
@@ -334,7 +330,7 @@ struct Composer: Sendable {
 
     /// Takes the candidate spelling when it can still be Vietnamese.
     private mutating func accept(_ candidate: [Letter], _ candidateTone: Tone, key: Character) -> Bool {
-        if options.spellCheck, !Orthography.isPlausiblePrefix(candidate.map(\.form), tone: candidateTone) {
+        if options.spellCheck, !Orthography.isPlausiblePrefix(candidate, tone: candidateTone) {
             return false
         }
         letters = candidate
@@ -368,7 +364,7 @@ struct Composer: Sendable {
         letters.append(letter)
         if glyphTone != .level, tone == .level { tone = glyphTone }
         keys.append(key)
-        guard options.spellCheck, !Orthography.isPlausiblePrefix(letters.map(\.form), tone: tone) else { return }
+        guard options.spellCheck, !Orthography.isPlausiblePrefix(letters, tone: tone) else { return }
         let shown = render(letters, tone)
         // A changed word with a vowel goes back to its keys (`sẻv` → `serv`). Consonants alone keep
         // their đ, which chat shorthand uses (`đc`, `đt`).
@@ -457,7 +453,7 @@ struct Composer: Sendable {
             guard hasDiacritic else { continue }
             var checkLetters = probe.letters
             Self.writeOpenUo(&checkLetters)
-            guard Orthography.isComplete(checkLetters.map(\.form), tone: probe.tone) else { continue }
+            guard Orthography.isComplete(checkLetters, tone: probe.tone) else { continue }
 
             mode = .vietnamese
             letters = probe.letters
@@ -547,7 +543,7 @@ struct Composer: Sendable {
             Self.writeOpenUo(&final)
             let rendered = render(final, tone)
             let typed = String(keys)
-            let isWord = Orthography.isComplete(final.map(\.form), tone: tone)
+            let isWord = Orthography.isComplete(final, tone: tone)
             let keep = isWord || rendered == typed || !final.contains(where: \.isVowel)
             let restore = options.spellCheck && options.restoreInvalidWords && !keep
             return FinishedWord(text: restore ? typed : rendered, keys: typed, vietnamese: isWord ? rendered : nil)

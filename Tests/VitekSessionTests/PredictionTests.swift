@@ -17,7 +17,7 @@ import VitekSession
     @Test func phraseContinuationsRespectContextAndAccents() {
         #expect(Terminology.candidates(context: "cơ sở d", prefix: "d") == ["dữ"])
         #expect(Terminology.candidates(context: "cơ sở dữ ", prefix: "") == ["liệu"])
-        #expect(Terminology.candidates(context: "kiểm thử ", prefix: "") == ["hồi", "tích", "đơn"])
+        #expect(Terminology.candidates(context: "kiểm thử ", prefix: "") == ["hồi", "tích", "đơn", "chấp", "tự"])
         #expect(Terminology.candidates(context: "cơ sở dá", prefix: "dá").isEmpty)
         #expect(Terminology.candidates(context: "xin chào ", prefix: "").isEmpty)
     }

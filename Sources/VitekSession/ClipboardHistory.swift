@@ -531,7 +531,7 @@ public struct ClipboardHistory: Sendable, Equatable {
 
         if let recent {
             for entry in recent {
-                guard let text = entry["text"], Self.isValidText(text) else { continue }
+                guard let text = entry["text"], Self.isValidText(text), !Self.looksLikeSecret(text) else { continue }
                 let alias = ClipboardItem.sanitizeAlias(entry["alias"] ?? "")
                 let ts = entry["ts"].flatMap(Int.init) ?? 0
                 if var existing = byText[text] {
@@ -555,6 +555,63 @@ public struct ClipboardHistory: Sendable, Equatable {
             return lhs.order < rhs.order
         }.map(\.item)
         items = Self.normalize(sorted)
+    }
+
+    /// Pure-Swift, zero-regex credential/secret filter shared by macOS `ClipboardMonitor` and
+    /// cloud-merged unpinned history. Catches PEM private keys, JWTs, `Bearer` headers,
+    /// `KEY=value` / JSON secret assignments, and known API token prefixes on token boundaries.
+    public static func looksLikeSecret(_ text: String) -> Bool {
+        let trimmed = String(text.drop(while: { $0.isWhitespace || $0.isNewline })
+            .reversed().drop(while: { $0.isWhitespace || $0.isNewline }).reversed())
+        guard !trimmed.isEmpty, trimmed.count <= 8192 else { return false }
+        if trimmed.contains("-----BEGIN ") && trimmed.contains("PRIVATE KEY") { return true }
+
+        let secretPrefixes = [
+            "sk-", "sk_live_", "sk_test_", "rk_live_", "rk_test_",
+            "ghp_", "gho_", "ghu_", "ghs_", "github_pat_",
+            "AIza", "AKIA", "ASIA", "xoxb-", "xoxp-", "xoxa-", "xoxr-",
+            "glpat-", "npm_", "pypi-", "hf_",
+        ]
+        // Token-boundary scan catches `Bearer sk-...`, `export API_KEY="sk-..."`, JSON `"token":"sk-..."`.
+        let tokens = trimmed.split(whereSeparator: {
+            $0.isWhitespace || $0.isNewline || $0 == "\"" || $0 == "'" || $0 == "=" || $0 == ":" || $0 == "," || $0 == ";" || $0 == "{" || $0 == "}"
+        })
+        for rawToken in tokens {
+            let tok = String(rawToken)
+            if tok.count >= 20, secretPrefixes.contains(where: { tok.hasPrefix($0) }) {
+                return true
+            }
+            // JWT: `eyJ<header>.eyJ<payload>.<sig>` (3 dot-separated base64url segments)
+            if tok.hasPrefix("eyJ"), tok.count >= 40 {
+                let parts = tok.split(separator: ".", omittingEmptySubsequences: false)
+                if parts.count == 3, parts[0].count >= 8, parts[1].count >= 8, parts[2].count >= 8 {
+                    return true
+                }
+            }
+        }
+
+        // `Authorization: Bearer <long-token>`
+        let lower = trimmed.lowercased()
+        if let bearerRange = lower.firstRange(of: "bearer ") {
+            let rest = trimmed[bearerRange.upperBound...].prefix(while: { !$0.isWhitespace && !$0.isNewline && $0 != "\"" && $0 != "'" })
+            if rest.count >= 16 { return true }
+        }
+
+        // Single-line env/key assignments (`API_SECRET=...`, `PASSWORD=...`, `ACCESS_TOKEN=...`)
+        if !trimmed.contains(where: \.isNewline) {
+            let upper = trimmed.uppercased()
+            let keyMarkers = ["_SECRET", "_TOKEN", "_PASSWORD", "_API_KEY", "SECRETKEY", "API_SECRET", "ACCESS_TOKEN", "PRIVATE_KEY"]
+            if !trimmed.contains(" ") {
+                if keyMarkers.contains(where: { upper.hasSuffix($0) || upper.contains($0) }) {
+                    return true
+                }
+            } else if trimmed.contains("=") || trimmed.contains(":") {
+                if keyMarkers.contains(where: { upper.contains($0) }) {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     private static func serializeEntry(_ item: ClipboardItem) -> [String: String] {
@@ -589,7 +646,14 @@ public struct ClipboardHistory: Sendable, Equatable {
     }
 
     private static func trimWhitespace(_ s: String) -> String {
-        String(s.drop(while: \.isWhitespace).reversed().drop(while: \.isWhitespace).reversed())
+        var start = s.startIndex
+        var end = s.endIndex
+        while start < end, s[start].isWhitespace { start = s.index(after: start) }
+        while end > start {
+            let prev = s.index(before: end)
+            if s[prev].isWhitespace { end = prev } else { break }
+        }
+        return start == s.startIndex && end == s.endIndex ? s : String(s[start..<end])
     }
 
     private static func matchesQuery(_ source: String, lowerQuery: String, foldedQuery: String) -> Bool {
@@ -600,7 +664,6 @@ public struct ClipboardHistory: Sendable, Equatable {
     }
 
     private static func containsSubstring(_ haystack: String, _ needle: String) -> Bool {
-        guard !needle.isEmpty else { return true }
-        return haystack.indices.contains { haystack[$0...].starts(with: needle) }
+        needle.isEmpty || haystack.contains(needle)
     }
 }

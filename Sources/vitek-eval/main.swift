@@ -5,7 +5,7 @@ import VitekSession
 // Reproducible accuracy & quality evaluation suite for viTek (`swift run -c release vitek-eval`).
 // Evaluates three core pillars without external network or platform dependencies:
 //   1. Vietnamese Telex/VNI orthography, delayed marks, Quick Telex (`viw`/`yw`/`uyw`), and `uô ↔ ươ` switching.
-//   2. Bilingual Vietnamese-English code-switching, technical tokens, and ANE `LanguageContextHint` disambiguation.
+//   2. Bilingual Vietnamese-English code-switching, technical tokens, and oracle `ContextLanguageHint` disambiguation.
 //   3. Long-range semantic domain reranking (`SemanticRanker` + `WordPrediction`) and smart shortcut mining.
 
 struct TypingCase {
@@ -24,13 +24,11 @@ func typeSequence(_ input: String, options: EngineOptions = EngineOptions(), con
     var marked: String?
 
     for ch in input {
-        let isBoundary = ch == " " || ch == "." || ch == "," || ch == ":" || ch == "/" || ch == "-" || ch == "_"
-        let output = session.handle(isBoundary ? .boundary : .character(ch))
-        if isBoundary {
+        let isWordSep = ch == " " || ch == "." || ch == "," || ch == ":" || ch == "/" || ch == "-" || ch == "_"
+        let output = session.handle(.character(ch))
+        if isWordSep, contextHint != .automatic {
             // Re-apply test-level contextHint across word boundaries when explicitly specified
-            if contextHint != .automatic {
-                session.engine.contextHint = contextHint
-            }
+            session.engine.contextHint = contextHint
         }
         for cmd in output.commands {
             switch cmd {
@@ -39,6 +37,8 @@ func typeSequence(_ input: String, options: EngineOptions = EngineOptions(), con
                 buffer += text
             case .mark(let text):
                 marked = text
+            case .moveCaretLeft:
+                break
             }
         }
         if output.passThrough {
@@ -49,8 +49,8 @@ func typeSequence(_ input: String, options: EngineOptions = EngineOptions(), con
             buffer.append(ch)
         }
     }
-    let tail = session.handle(.boundary)
-    for cmd in tail.commands {
+    let tail = session.flush()
+    for cmd in tail {
         if case .insert(let text) = cmd {
             marked = nil
             buffer += text
@@ -236,7 +236,93 @@ func runRankingSuite() -> (report: SuiteReport, top1Count: Int) {
 let orthographyReport = runTypingSuite(name: "orthography_telex_vni", cases: orthographyCases)
 let bilingualReport = runTypingSuite(name: "bilingual_codeswitch", cases: bilingualCases)
 let (rankingReport, top1Hits) = runRankingSuite()
-let allReports = [orthographyReport, bilingualReport, rankingReport]
+
+func runTransformSuite(name: String, checks: [(name: String, actual: String, expected: String)], threshold: Double = 100.0) -> (SuiteReport, Bool) {
+    var passed = 0
+    var failures: [String] = []
+    for item in checks {
+        if item.actual == item.expected {
+            passed += 1
+        } else {
+            failures.append("\(item.name): expected '\(item.expected)', got '\(item.actual)'")
+        }
+    }
+    let pct = checks.isEmpty ? 100.0 : (Double(passed) / Double(checks.count)) * 100.0
+    return (SuiteReport(suite: name, passed: passed, total: checks.count, accuracyPercent: pct, failures: failures), pct >= threshold)
+}
+
+func runBoolSuite(name: String, checks: [(name: String, ok: Bool, detail: String)], threshold: Double = 100.0) -> (SuiteReport, Bool) {
+    var passed = 0
+    var failures: [String] = []
+    for item in checks {
+        if item.ok {
+            passed += 1
+        } else {
+            failures.append("\(item.name): \(item.detail)")
+        }
+    }
+    let pct = checks.isEmpty ? 100.0 : (Double(passed) / Double(checks.count)) * 100.0
+    return (SuiteReport(suite: name, passed: passed, total: checks.count, accuracyPercent: pct, failures: failures), pct >= threshold)
+}
+
+let diacriticChecks: [(String, String, String)] = [
+    ("co_so_du_lieu", DiacriticRestorer.restore("co so du lieu"), "cơ sở dữ liệu"),
+    ("so_tai_khoan", DiacriticRestorer.restore("so tai khoan"), "số tài khoản"),
+    ("bao_cao_tai_chinh", DiacriticRestorer.restore("bao cao tai chinh"), "báo cáo tài chính"),
+    ("chuc_mung_sinh_nhat", DiacriticRestorer.restore("chuc mung sinh nhat"), "chúc mừng sinh nhật"),
+    ("toi_yeu_tieng_viet", DiacriticRestorer.restore("toi yeu tieng viet"), "tôi yêu tiếng việt"),
+    ("hom_nay_troi_dep", DiacriticRestorer.restore("hom nay troi rat dep"), "hôm nay trời rất đẹp"),
+    ("xin_chao_moi_nguoi", DiacriticRestorer.restore("xin chao moi nguoi"), "xin chào mọi người"),
+    ("hop_dong_lao_dong", DiacriticRestorer.restore("hop dong lao dong"), "hợp đồng lao động"),
+    ("pure_english_preserved", DiacriticRestorer.restore("please check the server status"), "please check the server status"),
+    ("url_and_camel_preserved", DiacriticRestorer.restore("xem tai https://github.com/luongbinhf/viTek parseData"), "xem tại https://github.com/luongbinhf/viTek parseData"),
+]
+let (diacriticReport, diacriticOK) = runTransformSuite(name: "diacritic_restoration", checks: diacriticChecks, threshold: 90.0)
+
+let teencodeChecks: [(String, String, String)] = [
+    ("passage_core", TeencodeNormalizer.normalize("mng ơi hnay ko đi học"), "mọi người ơi hôm nay không đi học"),
+    ("passage_elongation", TeencodeNormalizer.normalize("đẹpppp quáaaaa"), "đẹp quá"),
+    ("passage_morphology_f", TeencodeNormalizer.normalize("mìh fải đi"), "mình phải đi"),
+    ("passage_contextual_dk", TeencodeNormalizer.normalize("đk tài khoản mới"), "đăng ký tài khoản mới"),
+    ("passage_contextual_dc", TeencodeNormalizer.normalize("gửi dc nhà cho mình"), "gửi địa chỉ nhà cho mình"),
+    ("live_skips_ambiguous_dk", TeencodeNormalizer.normalizeWord("dk", options: .live) ?? "dk", "dk"),
+    ("live_skips_valid_syllable_ban", TeencodeNormalizer.normalizeWord("ban", options: .live) ?? "ban", "ban"),
+    ("english_safe_keep", TeencodeNormalizer.normalize("check server and pull request"), "check server and pull request"),
+]
+let (teencodeReport, teencodeOK) = runTransformSuite(name: "teencode_normalization", checks: teencodeChecks, threshold: 100.0)
+
+let punctuationChecks: [(String, Bool, String)] = [
+    ("question_khong", SmartPunctuation.isLikelyVietnameseQuestion("bạn khỏe không"), "expected question"),
+    ("question_bao_nhieu", SmartPunctuation.isLikelyVietnameseQuestion("cái này giá bao nhiêu"), "expected question"),
+    ("non_question_khong_sao", !SmartPunctuation.isLikelyVietnameseQuestion("không sao"), "expected statement"),
+    ("non_question_khong_co_gi", !SmartPunctuation.isLikelyVietnameseQuestion("không có gì"), "expected statement"),
+    ("cap_after_period", SmartPunctuation.shouldCapitalizeNext(before: "Xin chào. "), "expected capitalize"),
+    ("no_cap_after_tp", !SmartPunctuation.shouldCapitalizeNext(before: "Tại TP. "), "expected no capitalize"),
+    ("no_cap_after_vv", !SmartPunctuation.shouldCapitalizeNext(before: "sách, vở v.v. "), "expected no capitalize"),
+    ("snap_comma_left", SmartPunctuation.shouldSnapPunctuationLeft(",", contextBeforeCaret: "chào bạn "), "expected snap left"),
+    ("passage_punct", SmartPunctuation.autoPunctuatePassage("hôm nay trời đẹp nhưng tôi bận") == "Hôm nay trời đẹp, nhưng tôi bận.", "got \(SmartPunctuation.autoPunctuatePassage("hôm nay trời đẹp nhưng tôi bận"))"),
+]
+let (punctuationReport, punctuationOK) = runBoolSuite(name: "smart_punctuation", checks: punctuationChecks, threshold: 100.0)
+
+let glideChao = GlideDecoder.decode(sampledKeys: Array("chao"), limit: 3).map(\.text)
+let glideViet = GlideDecoder.decode(sampledKeys: Array("viet"), previousWords: ["tiếng"], limit: 3).map(\.text)
+let glideNam = GlideDecoder.decode(sampledKeys: Array("nam"), previousWords: ["việt"], limit: 3).map(\.text)
+let calcDual = WordPrediction.suggest(context: "=45k*12", prefix: "", limit: 3).map(\.text)
+let homophoneFix = WordPrediction.suggest(context: "chỉnh chu ", prefix: "", limit: 3).first?.text
+let homophoneShare = WordPrediction.suggest(context: "chia sẽ ", prefix: "", limit: 3).first?.text
+let utilityChecks: [(String, Bool, String)] = [
+    ("glide_chao", glideChao.contains("chào"), "got \(glideChao)"),
+    ("glide_viet_ctx", glideViet.contains("việt"), "got \(glideViet)"),
+    ("glide_nam_ctx", glideNam.contains("nam"), "got \(glideNam)"),
+    ("calc_numeric", calcDual.first == "540.000", "got \(calcDual)"),
+    ("calc_spelled", calcDual.contains("Năm trăm bốn mươi nghìn"), "got \(calcDual)"),
+    ("number_spellout_currency", VietnameseNumbers.spellOut("1.250.000đ") == "Một triệu hai trăm năm mươi nghìn đồng", "spellOut mismatch"),
+    ("homophone_chin_chu", homophoneFix == "chỉn chu", "got \(String(describing: homophoneFix))"),
+    ("homophone_chia_se", homophoneShare == "chia sẻ", "got \(String(describing: homophoneShare))"),
+]
+let (utilityReport, utilityOK) = runBoolSuite(name: "glide_and_utilities", checks: utilityChecks, threshold: 100.0)
+
+let allReports = [orthographyReport, bilingualReport, rankingReport, diacriticReport, teencodeReport, punctuationReport, utilityReport]
 
 if CommandLine.arguments.contains("--json") {
     let encoder = JSONEncoder()
@@ -260,6 +346,10 @@ if CommandLine.arguments.contains("--json") {
 let allPassed = orthographyReport.accuracyPercent == 100.0
     && bilingualReport.accuracyPercent >= 98.0
     && rankingReport.accuracyPercent >= 90.0
+    && diacriticOK
+    && teencodeOK
+    && punctuationOK
+    && utilityOK
 
 if !allPassed {
     Foundation.exit(1)

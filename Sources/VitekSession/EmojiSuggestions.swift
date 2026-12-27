@@ -153,33 +153,109 @@ public enum EmojiSuggestions {
             ("⚙️", "cai dat tuy chinh settings"),
             ("📊", "bieu do bao cao chart"),
             ("📈", "tang truong chung khoan"),
+            ("🇻🇳", "vn vietnam viet nam flag"),
         ]
         for (emoji, tags) in extraTags { register(emoji, tags) }
         return orderedEmojis.map { ($0, Array(keywordsByEmoji[$0] ?? [])) }
     }()
 
+    /// Precomputed prefix index mapping 1..8-character folded keyword prefixes to ordered unique emojis,
+    /// keeping per-keystroke `:shortcode` suggestions O(1) instead of scanning every emoji twice.
+    private static let prefixIndex: [String: [String]] = {
+        var index: [String: [String]] = [:]
+        var seenPerPrefix: [String: Set<String>] = [:]
+        for entry in searchableIndex {
+            for kw in entry.keywords where !kw.isEmpty {
+                var prefix = ""
+                var len = 0
+                for ch in kw {
+                    prefix.append(ch)
+                    len += 1
+                    if len > 8 { break }
+                    if seenPerPrefix[prefix, default: []].insert(entry.emoji).inserted {
+                        index[prefix, default: []].append(entry.emoji)
+                    }
+                }
+            }
+        }
+        return index
+    }()
+
     /// Searches emojis by accented or unaccented Vietnamese/English keyword prefix or substring.
     public static func search(_ query: String, limit: Int = 18) -> [String] {
+        guard limit > 0 else { return [] }
         let trimmed = String(query.drop(while: \.isWhitespace).reversed().drop(while: \.isWhitespace).reversed())
         guard !trimmed.isEmpty else { return [] }
         let lower = trimmed.lowercased()
         let folded = TextConverter.stripVietnameseAccents(lower)
         guard !folded.isEmpty else { return [] }
 
-        var exactMatches: [String] = []
+        var results: [String] = []
+        results.reserveCapacity(limit)
+        var seen = Set<String>()
+
         if let primary = twoWord[lower] ?? twoWord[folded] ?? singleWord[lower] ?? singleWord[folded] {
-            exactMatches.append(primary)
+            seen.insert(primary)
+            results.append(primary)
+            if results.count == limit { return results }
         }
 
-        var prefixMatches: [String] = []
-        var substringMatches: [String] = []
-        for entry in searchableIndex where !exactMatches.contains(entry.emoji) {
-            if entry.keywords.contains(where: { $0.hasPrefix(folded) }) {
-                prefixMatches.append(entry.emoji)
-            } else if entry.keywords.contains(where: { $0.contains(folded) }) {
-                substringMatches.append(entry.emoji)
+        if folded.count <= 8 {
+            if let indexed = prefixIndex[folded] {
+                for emoji in indexed where seen.insert(emoji).inserted {
+                    results.append(emoji)
+                    if results.count == limit { return results }
+                }
+            }
+        } else {
+            for entry in searchableIndex where !seen.contains(entry.emoji) {
+                if entry.keywords.contains(where: { $0.hasPrefix(folded) }) {
+                    seen.insert(entry.emoji)
+                    results.append(entry.emoji)
+                    if results.count == limit { return results }
+                }
             }
         }
-        return Array((exactMatches + prefixMatches + substringMatches).prefix(limit))
+
+        // Only pay substring fallback scan when prefix matches did not fill the requested limit.
+        if results.count < limit {
+            for entry in searchableIndex where !seen.contains(entry.emoji) {
+                if entry.keywords.contains(where: { $0.contains(folded) }) {
+                    seen.insert(entry.emoji)
+                    results.append(entry.emoji)
+                    if results.count == limit { return results }
+                }
+            }
+        }
+        return results
+    }
+
+    /// Matches Slack/Discord-style colon emoji shortcodes (`:cuoi`, `:tim`, `:check`, `:vn`).
+    /// Uses the O(1) prefix index directly to stay well under per-keystroke latency budgets.
+    public static func shortcodeMatches(for token: String, limit: Int = 5) -> [String] {
+        guard limit > 0, token.hasPrefix(":"), token.count >= 3, token.count <= 24 else { return [] }
+        var query = String(token.dropFirst())
+        if query.hasSuffix(":") { query.removeLast() }
+        guard query.count >= 2, query.allSatisfy({ $0.isLetter || $0 == "_" }) else { return [] }
+        let lower = query.replacing("_", with: " ").lowercased()
+        let folded = TextConverter.stripVietnameseAccents(lower)
+        guard !folded.isEmpty else { return [] }
+
+        var results: [String] = []
+        results.reserveCapacity(limit)
+        var seen = Set<String>()
+        if let primary = twoWord[lower] ?? twoWord[folded] ?? singleWord[lower] ?? singleWord[folded] {
+            seen.insert(primary)
+            results.append(primary)
+            if results.count == limit { return results }
+        }
+        if folded.count <= 8, let indexed = prefixIndex[folded] {
+            for emoji in indexed where seen.insert(emoji).inserted {
+                results.append(emoji)
+                if results.count == limit { return results }
+            }
+            return results
+        }
+        return search(lower, limit: limit)
     }
 }

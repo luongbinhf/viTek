@@ -29,11 +29,13 @@ public struct PredictionLexicon: Sendable {
 
     private struct Word: Sendable {
         let text: String
+        let lowercased: String
         let domain: VocabularyDomain
         let priority: Int
     }
     private struct Edge: Sendable {
         let before: [String]
+        let lastBeforeLower: String
         let next: Word
     }
     struct Match {
@@ -54,11 +56,13 @@ public struct PredictionLexicon: Sendable {
                   parts.allSatisfy(Suggestions.isToken) else { continue }
             accepted += 1
             for (index, part) in parts.enumerated() {
-                let word = Word(text: part, domain: entry.domain, priority: entry.priority)
-                let identity = entry.domain.rawValue + ":" + part.lowercased()
+                let lower = part.lowercased()
+                let word = Word(text: part, lowercased: lower, domain: entry.domain, priority: entry.priority)
+                let identity = entry.domain.rawValue + ":" + lower
                 if unique[identity].map({ $0.priority < word.priority }) ?? true { unique[identity] = word }
                 if index > 0 {
-                    let edge = Edge(before: Array(parts[..<index].suffix(5)), next: word)
+                    let prevSlice = parts[..<index].suffix(5).map { $0.lowercased() }
+                    let edge = Edge(before: prevSlice, lastBeforeLower: prevSlice[prevSlice.count - 1], next: word)
                     edges[Spelling.lookupKey(parts[index - 1]), default: []].append(edge)
                 }
             }
@@ -90,7 +94,7 @@ public struct PredictionLexicon: Sendable {
                 if prefix.isEmpty, edge.before.count == 1 {
                     // A complete preceding word has stronger evidence than an unaccented
                     // prefix. In running prose a lone specialist syllable is ambiguous.
-                    guard last == edge.before[0].lowercased(),
+                    guard last == edge.lastBeforeLower,
                           before.count == 1 || edge.next.domain == .general || edge.next.domain == domain
                     else { continue }
                 }

@@ -1,3 +1,5 @@
+import VitekEngine
+
 /// Pure-Swift Vietnamese character set and diacritic conversions.
 ///
 /// Uses only the Swift standard library (`Unicode.Scalar` tables) so it runs identically inside
@@ -12,6 +14,15 @@ public enum TextConverter {
         case uppercase
         case lowercase
         case titleCase
+        case normalizeTeencode
+        case autoPunctuate
+        case restoreDiacriticsOffline
+        case retroConvertTelexVNI
+        case cleanFormatting
+        case modernToneStyle
+        case traditionalToneStyle
+        case urlSlug
+        case numberToVietnameseWords
     }
 
     public static func convert(_ text: String, mode: LegacyEncoding) -> String {
@@ -24,6 +35,15 @@ public enum TextConverter {
         case .uppercase: uppercaseVietnamese(text)
         case .lowercase: lowercaseVietnamese(text)
         case .titleCase: titleCaseVietnamese(text)
+        case .normalizeTeencode: TeencodeNormalizer.normalize(text)
+        case .autoPunctuate: SmartPunctuation.autoPunctuatePassage(text)
+        case .restoreDiacriticsOffline: DiacriticRestorer.restore(text)
+        case .retroConvertTelexVNI: retroConvertToVietnamese(text)
+        case .cleanFormatting: cleanDocumentFormatting(text)
+        case .modernToneStyle: normalizeToneStyle(text, style: .modern)
+        case .traditionalToneStyle: normalizeToneStyle(text, style: .traditional)
+        case .urlSlug: makeURLSlug(text)
+        case .numberToVietnameseWords: VietnameseNumbers.convertNumbersInText(text)
         }
     }
 
@@ -96,6 +116,7 @@ public enum TextConverter {
     /// precomposed Unicode NFC scalars. Leaves all non-Vietnamese characters and Emoji untouched.
     public static func normalizeNFC(_ text: String) -> String {
         guard !text.isEmpty else { return "" }
+        if text.utf8.allSatisfy({ $0 < 128 }) { return text }
         let scalars = text.unicodeScalars
         var out = String.UnicodeScalarView()
         out.reserveCapacity(scalars.count)
@@ -175,6 +196,7 @@ public enum TextConverter {
     /// Removes all Vietnamese vowel marks, tone marks, and `đ`/`Đ` strokes while preserving case.
     public static func stripVietnameseAccents(_ text: String) -> String {
         guard !text.isEmpty else { return "" }
+        if text.utf8.allSatisfy({ $0 < 128 }) { return text }
         let normalized = normalizeNFC(text)
         var out = String.UnicodeScalarView()
         out.reserveCapacity(normalized.unicodeScalars.count)
@@ -298,9 +320,69 @@ public enum TextConverter {
     // MARK: - Auto-Detect Legacy Encoding -> Unicode NFC
 
     /// Automatically detects VNI-Windows, TCVN3 (`.VnTime`), or decomposed Unicode NFD/CP1258
-    /// and converts the text to clean precomposed Unicode NFC.
+    /// and converts the text to clean precomposed Unicode NFC, including mixed legacy + Unicode text.
     public static func autoConvertToUnicode(_ text: String) -> String {
         guard !text.isEmpty else { return "" }
+        let hasUnicodeVietnamese = text.unicodeScalars.contains { scalar in
+            scalar.value > 0xFF && (
+                decodeTable[scalar] != nil || scalar == "đ" || scalar == "Đ"
+                    || combiningShape(scalar) != nil || combiningTone(scalar) != nil
+            )
+        }
+        if hasUnicodeVietnamese {
+            // Convert only isolated legacy VNI/TCVN3 tokens (all scalars <= 0xFF) while preserving
+            // Unicode tokens untouched so characters like `hòa` (`0xF2`) are never misread as VNI.
+            return convertMixedLegacyAndUnicode(text)
+        }
+        let (vniScore, tcvnScore) = scoreLegacyEncodings(text)
+        if vniScore > 0 && vniScore >= tcvnScore {
+            return convertVNIWindowsToUnicode(text)
+        }
+        if tcvnScore > 0 {
+            return convertTCVN3ToUnicode(text)
+        }
+        return normalizeNFC(text)
+    }
+
+    private static func convertMixedLegacyAndUnicode(_ text: String) -> String {
+        var out = ""
+        out.reserveCapacity(text.utf8.count)
+        var idx = text.startIndex
+        while idx < text.endIndex {
+            let ch = text[idx]
+            if ch.isWhitespace || ch.isNewline {
+                out.append(ch)
+                idx = text.index(after: idx)
+                continue
+            }
+            var end = idx
+            var hasHighScalar = false
+            while end < text.endIndex && !text[end].isWhitespace && !text[end].isNewline {
+                if text[end].unicodeScalars.contains(where: { $0.value > 0xFF }) {
+                    hasHighScalar = true
+                }
+                end = text.index(after: end)
+            }
+            let token = String(text[idx..<end])
+            if hasHighScalar || Spelling.isValidVietnameseSyllable(token) {
+                out += normalizeNFC(token)
+            } else {
+                let (vni, tcvn) = scoreLegacyEncodings(token)
+                // Require an unambiguous legacy signature inside mixed text (e.g. `Coäng`, `Vieät`, `Ñoäc`, `Céng`)
+                if vni >= 3 && vni >= tcvn {
+                    out += convertVNIWindowsToUnicode(token)
+                } else if tcvn >= 3 {
+                    out += convertTCVN3ToUnicode(token)
+                } else {
+                    out += normalizeNFC(token)
+                }
+            }
+            idx = end
+        }
+        return out
+    }
+
+    private static func scoreLegacyEncodings(_ text: String) -> (vni: Int, tcvn: Int) {
         var vniScore = 0
         var tcvnScore = 0
         var prevCode: UInt32 = 0
@@ -320,14 +402,7 @@ public enum TextConverter {
             }
             prevCode = code
         }
-
-        if vniScore > 0 && vniScore >= tcvnScore {
-            return convertVNIWindowsToUnicode(text)
-        }
-        if tcvnScore > 0 {
-            return convertTCVN3ToUnicode(text)
-        }
-        return normalizeNFC(text)
+        return (vniScore, tcvnScore)
     }
 
     private static func isASCIIConsonant(_ code: UInt32) -> Bool {
@@ -341,6 +416,19 @@ public enum TextConverter {
     /// Converts all ASCII and Vietnamese letters (including `ă`, `â`, `đ`, `ê`, `ô`, `ơ`, `ư` and tones) to uppercase NFC.
     public static func uppercaseVietnamese(_ text: String) -> String {
         guard !text.isEmpty else { return "" }
+        let utf8 = text.utf8
+        if utf8.allSatisfy({ $0 < 128 }) {
+            if !utf8.contains(where: { $0 >= 0x61 && $0 <= 0x7A }) { return text }
+            let count = utf8.count
+            return withUnsafeTemporaryAllocation(of: UInt8.self, capacity: count) { buffer in
+                var i = 0
+                for byte in utf8 {
+                    buffer[i] = (byte >= 0x61 && byte <= 0x7A) ? (byte & ~0x20) : byte
+                    i += 1
+                }
+                return String(decoding: UnsafeBufferPointer(start: buffer.baseAddress, count: count), as: UTF8.self)
+            }
+        }
         let normalized = normalizeNFC(text)
         var out = String.UnicodeScalarView()
         out.reserveCapacity(normalized.unicodeScalars.count)
@@ -353,6 +441,19 @@ public enum TextConverter {
     /// Converts all ASCII and Vietnamese letters to lowercase NFC.
     public static func lowercaseVietnamese(_ text: String) -> String {
         guard !text.isEmpty else { return "" }
+        let utf8 = text.utf8
+        if utf8.allSatisfy({ $0 < 128 }) {
+            if !utf8.contains(where: { $0 >= 0x41 && $0 <= 0x5A }) { return text }
+            let count = utf8.count
+            return withUnsafeTemporaryAllocation(of: UInt8.self, capacity: count) { buffer in
+                var i = 0
+                for byte in utf8 {
+                    buffer[i] = (byte >= 0x41 && byte <= 0x5A) ? (byte | 0x20) : byte
+                    i += 1
+                }
+                return String(decoding: UnsafeBufferPointer(start: buffer.baseAddress, count: count), as: UTF8.self)
+            }
+        }
         let normalized = normalizeNFC(text)
         var out = String.UnicodeScalarView()
         out.reserveCapacity(normalized.unicodeScalars.count)
@@ -411,5 +512,326 @@ public enum TextConverter {
             return composed.lower[vowel.tone.rawValue]
         }
         return scalar
+    }
+
+    // MARK: - Retro-Convert Telex/VNI (Forgotten VI Mode) -> Vietnamese NFC
+
+    /// Replays raw Telex/VNI keystrokes that were accidentally typed in English mode back into
+    /// accented Vietnamese, while leaving already-accented words, English words, URLs, emails,
+    /// `snake_case`, and `camelCase` identifiers intact.
+    public static func retroConvertToVietnamese(
+        _ text: String,
+        options: EngineOptions = EngineOptions(automaticallyDetectsMethod: true)
+    ) -> String {
+        guard !text.isEmpty else { return "" }
+        let normalized = normalizeNFC(text)
+        var session = InputSession(engine: VitekEngine(options: options))
+        var out = ""
+        out.reserveCapacity(normalized.utf8.count)
+
+        func applyCommands(_ commands: [HostCommand]) {
+            for command in commands {
+                if case .insert(let inserted) = command {
+                    out += inserted
+                }
+            }
+        }
+
+        // Split into runs of (non-whitespace technical/word chunks vs whitespace) so already-accented
+        // words pass through untouched without losing session context across spaces.
+        var idx = normalized.startIndex
+        while idx < normalized.endIndex {
+            let ch = normalized[idx]
+            if ch.isWhitespace || ch.isNewline {
+                let output = session.handle(.character(ch))
+                applyCommands(output.commands)
+                if output.passThrough { out.append(ch) }
+                idx = normalized.index(after: idx)
+                continue
+            }
+            var end = idx
+            var hasNonASCII = false
+            while end < normalized.endIndex {
+                let c = normalized[end]
+                if c.isWhitespace || c.isNewline { break }
+                if c.unicodeScalars.contains(where: { $0.value > 127 }) {
+                    hasNonASCII = true
+                }
+                end = normalized.index(after: end)
+            }
+            let token = normalized[idx..<end]
+            if hasNonASCII {
+                applyCommands(session.flush())
+                out += token
+            } else {
+                // Separate leading/trailing punctuation so common English words (`was`, `if`, `six`,
+                // `reference`...) are protected before replaying keystrokes, and reject partial
+                // conversions (`reference` → `rẻence`) where the engine stopped mid-word.
+                let tokenStr = String(token)
+                let leadingPunct = tokenStr.prefix(while: { !$0.isLetter && !$0.isNumber })
+                let rest = tokenStr.dropFirst(leadingPunct.count)
+                let core = rest.reversed().drop(while: { !$0.isLetter && !$0.isNumber }).reversed()
+                let trailingPunct = rest.dropFirst(core.count)
+                let coreStr = String(core)
+                let isPureAlphaCore = !coreStr.isEmpty && coreStr.allSatisfy(\.isLetter)
+
+                if isPureAlphaCore && CommonEnglishWords.contains(coreStr.lowercased()) {
+                    applyCommands(session.flush())
+                    out += tokenStr
+                } else if isPureAlphaCore {
+                    applyCommands(session.flush())
+                    var probeSession = InputSession(engine: VitekEngine(options: options))
+                    var converted = ""
+                    var hadEarlyFlush = false
+                    for (pos, c) in coreStr.enumerated() {
+                        let res = probeSession.handle(.character(c))
+                        for cmd in res.commands {
+                            if case .insert(let s) = cmd {
+                                converted += s
+                                if pos < coreStr.count { hadEarlyFlush = true }
+                            }
+                        }
+                        if res.passThrough {
+                            converted.append(c)
+                            hadEarlyFlush = true
+                        }
+                    }
+                    for cmd in probeSession.flush() {
+                        if case .insert(let s) = cmd { converted += s }
+                    }
+                    // Reject partial mid-word conversion (`reference` -> `rẻence`) or non-syllable output.
+                    let accept = !hadEarlyFlush && (converted == coreStr || Spelling.isValidVietnameseSyllable(converted))
+                    out += leadingPunct
+                    out += accept ? converted : coreStr
+                    out += trailingPunct
+                } else {
+                    for c in token {
+                        let output = session.handle(.character(c))
+                        applyCommands(output.commands)
+                        if output.passThrough { out.append(c) }
+                    }
+                }
+            }
+            idx = end
+        }
+        applyCommands(session.flush())
+        return out
+    }
+
+    // MARK: - Consistent Tone Placement Style (`hoà` <-> `hòa`)
+
+    /// Normalizes every Vietnamese syllable in `text` to use a consistent tone placement style
+    /// (`.modern`: `hoà, khoẻ, thuý` vs `.traditional`: `hòa, khỏe, thúy`), leaving all other text intact.
+    public static func normalizeToneStyle(_ text: String, style: ToneStyle) -> String {
+        guard !text.isEmpty else { return "" }
+        let normalized = normalizeNFC(text)
+        var out = ""
+        out.reserveCapacity(normalized.utf8.count)
+        var word = ""
+
+        func flushWord() {
+            guard !word.isEmpty else { return }
+            out += Spelling.normalizeToneStyle(word, style: style)
+            word.removeAll(keepingCapacity: true)
+        }
+
+        for ch in normalized {
+            if ch.isLetter {
+                word.append(ch)
+            } else {
+                flushWord()
+                out.append(ch)
+            }
+        }
+        flushWord()
+        return out
+    }
+
+    // MARK: - Document Formatting Cleanup (PDF / Web Copy Hygiene)
+
+    /// Cleans messy text copied from PDFs or web pages:
+    /// 1. Auto-fixes legacy VNI/TCVN3/NFD encodings into Unicode NFC.
+    /// 2. Joins accidental mid-sentence single line wraps while preserving blank-line paragraphs and lists.
+    /// 3. Collapses repeated spaces/tabs and fixes stray whitespace around Vietnamese punctuation.
+    public static func cleanDocumentFormatting(_ text: String) -> String {
+        guard !text.isEmpty else { return "" }
+        // 1. Normalize encoding and line endings (`\r\n` / `\r` -> `\n`)
+        var normalized = autoConvertToUnicode(text)
+        normalized = normalized.replacing("\r\n", with: "\n").replacing("\r", with: "\n")
+
+        // 2. Join accidental single-newline PDF wraps while preserving paragraph breaks and tight list items.
+        let rawLines = normalized.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        var blocks: [(text: String, isList: Bool)] = []
+        var current = ""
+        var currentIsList = false
+
+        func flushCurrent() {
+            guard !current.isEmpty else { return }
+            blocks.append((cleanPunctuationSpacing(current), currentIsList))
+            current = ""
+            currentIsList = false
+        }
+
+        for line in rawLines {
+            let trimmed = trimHorizontalWhitespace(line)
+            if trimmed.isEmpty {
+                flushCurrent()
+                continue
+            }
+            let lineIsList = isListLine(trimmed)
+            if current.isEmpty {
+                current = trimmed
+                currentIsList = lineIsList
+            } else if lineIsList || endsWithSentenceBreak(current) {
+                flushCurrent()
+                current = trimmed
+                currentIsList = lineIsList
+            } else {
+                current += " " + trimmed
+            }
+        }
+        flushCurrent()
+
+        guard !blocks.isEmpty else { return "" }
+        var result = blocks[0].text
+        for idx in 1..<blocks.count {
+            // Keep consecutive list items separated by a single newline instead of injecting blank lines.
+            let separator = (blocks[idx - 1].isList && blocks[idx].isList) ? "\n" : "\n\n"
+            result += separator + blocks[idx].text
+        }
+        return result
+    }
+
+    /// Generates an ASCII lowercase kebab-case URL slug from Vietnamese text
+    /// (`"Bộ gõ tiếng Việt 2026!"` -> `"bo-go-tieng-viet-2026"`).
+    public static func makeURLSlug(_ text: String) -> String {
+        guard !text.isEmpty else { return "" }
+        let stripped = stripVietnameseAccents(text).lowercased()
+        var out = ""
+        out.reserveCapacity(stripped.utf8.count)
+        var lastWasHyphen = true
+        for scalar in stripped.unicodeScalars {
+            let v = scalar.value
+            if (0x61...0x7A).contains(v) || (0x30...0x39).contains(v) {
+                out.unicodeScalars.append(scalar)
+                lastWasHyphen = false
+            } else if !lastWasHyphen {
+                out.append("-")
+                lastWasHyphen = true
+            }
+        }
+        if out.hasSuffix("-") { out.removeLast() }
+        return out
+    }
+
+    private static func trimHorizontalWhitespace(_ line: String) -> String {
+        var start = line.startIndex
+        var end = line.endIndex
+        while start < end && (line[start] == " " || line[start] == "\t") {
+            start = line.index(after: start)
+        }
+        while end > start {
+            let prev = line.index(before: end)
+            if line[prev] == " " || line[prev] == "\t" {
+                end = prev
+            } else {
+                break
+            }
+        }
+        return String(line[start..<end])
+    }
+
+    private static func isListLine(_ trimmed: String) -> Bool {
+        if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") || trimmed.hasPrefix("• ") || trimmed.hasPrefix("– ") {
+            return true
+        }
+        // Numbered list: `1. `, `2) `
+        var idx = trimmed.startIndex
+        var digits = 0
+        while idx < trimmed.endIndex, trimmed[idx].isASCII, trimmed[idx].isNumber {
+            digits += 1
+            idx = trimmed.index(after: idx)
+        }
+        if digits > 0 && digits <= 3 && idx < trimmed.endIndex {
+            let marker = trimmed[idx]
+            let after = trimmed.index(after: idx)
+            if (marker == "." || marker == ")"), after < trimmed.endIndex, trimmed[after] == " " {
+                return true
+            }
+        }
+        return false
+    }
+
+    private static func endsWithSentenceBreak(_ line: String) -> Bool {
+        guard let last = line.last else { return false }
+        return last == "." || last == "!" || last == "?" || last == ":" || last == "…"
+    }
+
+    private static func cleanPunctuationSpacing(_ line: String) -> String {
+        // Protect URLs and emails so `?`, `:`, `,` inside them are never spaced.
+        let rawTokens = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
+        var protectedTokens: [String] = []
+        protectedTokens.reserveCapacity(rawTokens.count)
+        var chunk = ""
+
+        func flushChunk() {
+            guard !chunk.isEmpty else { return }
+            protectedTokens.append(cleanProsePunctuationSpacing(chunk))
+            chunk = ""
+        }
+
+        for raw in rawTokens {
+            let token = String(raw)
+            if token.contains("://") || token.contains("@") || token.lowercased().hasPrefix("www.") {
+                flushChunk()
+                protectedTokens.append(token)
+            } else {
+                if !chunk.isEmpty { chunk.append(" ") }
+                chunk += token
+            }
+        }
+        flushChunk()
+        return protectedTokens.joined(separator: " ")
+    }
+
+    private static func cleanProsePunctuationSpacing(_ line: String) -> String {
+        let chars = Array(line)
+        var out: [Character] = []
+        out.reserveCapacity(chars.count)
+        let closingPunct: Set<Character> = [",", ".", "!", "?", ";", ":"]
+        let openingBrackets: Set<Character> = ["(", "[", "{", "“", "‘"]
+        let closingBrackets: Set<Character> = [")", "]", "}", "”", "’"]
+
+        var i = 0
+        while i < chars.count {
+            let ch = chars[i]
+            // Collapse spaces/tabs into a single space.
+            if ch == " " || ch == "\t" {
+                if let last = out.last, last != " " && !openingBrackets.contains(last) {
+                    out.append(" ")
+                }
+                i += 1
+                continue
+            }
+            // Remove stray spaces immediately before closing punctuation or closing brackets.
+            if closingPunct.contains(ch) || closingBrackets.contains(ch) {
+                while out.last == " " {
+                    out.removeLast()
+                }
+                out.append(ch)
+                // Ensure a space after `, ; ! ?` when immediately followed by a letter (never inside URLs/numbers/times).
+                if (ch == "," || ch == ";" || ch == "!" || ch == "?"),
+                   i + 1 < chars.count,
+                   chars[i + 1].isLetter {
+                    out.append(" ")
+                }
+                i += 1
+                continue
+            }
+            out.append(ch)
+            i += 1
+        }
+        if out.last == " " { out.removeLast() }
+        return String(out)
     }
 }

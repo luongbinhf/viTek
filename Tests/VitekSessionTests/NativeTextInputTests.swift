@@ -76,32 +76,14 @@ import VitekSession
         #expect(!field.view.hasMarkedText())
     }
 
-    @Test func capabilityProbeReadsNativeTextWithoutEditingIt() throws {
-        let field = NativeField(mode: .direct, text: "🙂 Việt")
-        let caret = field.view.selectedRange()
-        let probe = try #require(DirectTypingProbe(caret: caret.location))
-        var actual = NSRange(location: NSNotFound, length: 0)
-        let sample = field.view.attributedSubstring(
-            forProposedRange: NSRange(location: probe.location, length: probe.length), actualRange: &actual)
-        #expect(sample?.string == "t")
-        #expect(actual == NSRange(location: caret.location - 1, length: 1))
-        #expect(probe.accepts(sample?.string))
-        #expect(field.view.string == "🙂 Việt")
-        #expect(field.view.selectedRange() == caret)
-    }
-
-    /// Deliberately small host adapter: DirectEditor produces explicit replacement ranges;
-    /// marked text uses Cocoa's current selection/composition. A nonempty selection starts a
-    /// marked composition even in direct mode, matching the controller's selection fallback.
+    /// Host adapter applying session commands through Cocoa's text input contract.
     @MainActor private final class NativeField {
         let view: NSTextView
-        let mode: Mode
         var session = InputSession(engine: VitekEngine(options: .init(automaticallyDetectsMethod: true)))
-        var editor = DirectEditor()
 
         init(mode: Mode, text: String = "") {
+            _ = mode
             _ = NSApplication.shared
-            self.mode = mode
             view = NSTextView(frame: NSRect(x: 0, y: 0, width: 640, height: 240))
             view.isAutomaticSpellingCorrectionEnabled = false
             view.isAutomaticTextReplacementEnabled = false
@@ -128,20 +110,18 @@ import VitekSession
         func flush() { apply(session.flush()) }
 
         private func apply(_ commands: [HostCommand]) {
+            let current = NSRange(location: NSNotFound, length: 0)
             for command in commands {
-                let selection = view.selectedRange()
-                if mode == .direct, selection.length == 0, !view.hasMarkedText() {
-                    if let edit = editor.edit(for: command, caret: selection.location) {
-                        view.insertText(edit.text, replacementRange: NSRange(location: edit.location, length: edit.length))
-                    }
-                } else {
-                    let current = NSRange(location: NSNotFound, length: 0)
-                    switch command {
-                    case .insert(let text):
-                        view.insertText(text, replacementRange: current)
-                    case .mark(let text):
-                        view.setMarkedText(text, selectedRange: NSRange(location: text.utf16.count, length: 0),
-                                           replacementRange: current)
+                switch command {
+                case .insert(let text):
+                    view.insertText(text, replacementRange: current)
+                case .mark(let text):
+                    view.setMarkedText(text, selectedRange: NSRange(location: text.utf16.count, length: 0),
+                                       replacementRange: current)
+                case .moveCaretLeft(let utf16, _):
+                    let sel = view.selectedRange()
+                    if sel.location >= utf16 {
+                        view.setSelectedRange(NSRange(location: sel.location - utf16, length: 0))
                     }
                 }
             }

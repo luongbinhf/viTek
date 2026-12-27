@@ -85,6 +85,21 @@ enum Orthography {
         return Array(result)
     }()
 
+    @inline(__always)
+    private static func packForm(_ form: Form) -> UInt64 {
+        (UInt64(form.base) << 8) | UInt64(form.mark.rawValue)
+    }
+
+    private static func packForms(_ list: [Form]) -> UInt64 {
+        var packed: UInt64 = 0
+        for form in list {
+            packed = (packed << 16) | packForm(form)
+        }
+        return packed
+    }
+
+    private static let packedOnsets: Set<UInt64> = Set(onsets.map(packForms))
+
     private static let onsetPrefixes: Set<[Form]> = {
         var result: Set<[Form]> = [[]]
         for onset in onsets {
@@ -93,12 +108,16 @@ enum Orthography {
         return result
     }()
 
+    private static let packedOnsetPrefixes: Set<UInt64> = Set(onsetPrefixes.map(packForms))
+
     private struct RhymeIndex: Sendable {
         let complete: Set<[Form]>
+        let completePacked: Set<UInt64>
         let byFirstBase: [UInt8: [[Form]]]
 
         init(_ list: [[Form]]) {
             complete = Set(list)
+            completePacked = Set(list.compactMap { $0.count <= 4 ? Orthography.packForms($0) : nil })
             var buckets: [UInt8: [[Form]]] = [:]
             for rhyme in list where !rhyme.isEmpty {
                 buckets[rhyme[0].base, default: []].append(rhyme)
@@ -119,6 +138,22 @@ enum Orthography {
         case 2:
             let first = onset[onset.startIndex]
             let second = onset[onset.index(after: onset.startIndex)]
+            if first == Form("q") && second == Form("u") { return indexAfterQu }
+            if first == Form("g") && second == Form("i") { return indexAfterGi }
+            return indexAfterConsonant
+        default:
+            return indexAfterConsonant
+        }
+    }
+
+    @inline(__always)
+    private static func rhymeIndex(after letters: [Letter], onsetEnd: Int) -> RhymeIndex {
+        switch onsetEnd {
+        case 0:
+            return indexAfterNothing
+        case 2:
+            let first = letters[0].form
+            let second = letters[1].form
             if first == Form("q") && second == Form("u") { return indexAfterQu }
             if first == Form("g") && second == Form("i") { return indexAfterGi }
             return indexAfterConsonant
@@ -179,9 +214,19 @@ enum Orthography {
     static func isPlausiblePrefix(_ forms: [Form], tone: Tone) -> Bool {
         let parts = segments(forms)
         guard parts.isSingleSyllable else { return false }
-        guard parts.hasVowel else { return tone == .level && onsetPrefixes.contains(forms) }
+        guard parts.hasVowel else {
+            guard tone == .level, forms.count <= 3 else { return false }
+            var packed: UInt64 = 0
+            for form in forms { packed = (packed << 16) | packForm(form) }
+            return packedOnsetPrefixes.contains(packed)
+        }
         let onsetSlice = forms[..<parts.onsetEnd]
-        if !onsetSlice.isEmpty, !onsets.contains(Array(onsetSlice)) { return false }
+        if parts.onsetEnd > 0 {
+            guard parts.onsetEnd <= 3 else { return false }
+            var packedOnset: UInt64 = 0
+            for i in 0..<parts.onsetEnd { packedOnset = (packedOnset << 16) | packForm(forms[i]) }
+            guard packedOnsets.contains(packedOnset) else { return false }
+        }
         let rhyme = forms[parts.onsetEnd...]
         let firstForm = rhyme[rhyme.startIndex]
         guard spellingAllows(onset: onsetSlice, rhymeStart: firstForm) else { return false }
@@ -206,19 +251,89 @@ enum Orthography {
         }
     }
 
+    /// Zero-allocation `isPlausiblePrefix` directly over `[Letter]`.
+    static func isPlausiblePrefix(_ letters: [Letter], tone: Tone) -> Bool {
+        let parts = segments(letters)
+        guard parts.isSingleSyllable else { return false }
+        guard parts.hasVowel else {
+            guard tone == .level, letters.count <= 3 else { return false }
+            var packed: UInt64 = 0
+            for letter in letters { packed = (packed << 16) | packForm(letter.form) }
+            return packedOnsetPrefixes.contains(packed)
+        }
+        if parts.onsetEnd > 0 {
+            guard parts.onsetEnd <= 3 else { return false }
+            var packedOnset: UInt64 = 0
+            for i in 0..<parts.onsetEnd { packedOnset = (packedOnset << 16) | packForm(letters[i].form) }
+            guard packedOnsets.contains(packedOnset) else { return false }
+        }
+        let rhymeStartIdx = parts.onsetEnd
+        let rhymeCount = letters.count - rhymeStartIdx
+        let firstForm = letters[rhymeStartIdx].form
+        guard spellingAllows(letters: letters, onsetEnd: parts.onsetEnd, rhymeStart: firstForm) else { return false }
+        if parts.vowelEnd < letters.count, isStop(letters[parts.vowelEnd].form), ![.level, .acute, .dot].contains(tone) {
+            return false
+        }
+        guard let bucket = rhymeIndex(after: letters, onsetEnd: parts.onsetEnd).byFirstBase[firstForm.base] else { return false }
+        return bucket.contains { candidate in
+            guard candidate.count >= rhymeCount else { return false }
+            for offset in 0..<rhymeCount {
+                let typed = letters[rhymeStartIdx + offset].form
+                let target = candidate[offset]
+                if typed != target && !(typed.mark == .none && typed.base == target.base) {
+                    return false
+                }
+            }
+            return true
+        }
+    }
+
     /// Whether the letters and tone spell a complete Vietnamese syllable.
     static func isComplete(_ forms: [Form], tone: Tone) -> Bool {
         let parts = segments(forms)
         guard parts.isSingleSyllable, parts.hasVowel else { return false }
         let onsetSlice = forms[..<parts.onsetEnd]
-        if !onsetSlice.isEmpty, !onsets.contains(Array(onsetSlice)) { return false }
-        let rhyme = Array(forms[parts.onsetEnd...])
-        guard spellingAllows(onset: onsetSlice, rhymeStart: rhyme[0]) else { return false }
+        if parts.onsetEnd > 0 {
+            guard parts.onsetEnd <= 3 else { return false }
+            var packedOnset: UInt64 = 0
+            for i in 0..<parts.onsetEnd { packedOnset = (packedOnset << 16) | packForm(forms[i]) }
+            guard packedOnsets.contains(packedOnset) else { return false }
+        }
+        let rhymeCount = forms.count - parts.onsetEnd
+        guard rhymeCount >= 1, rhymeCount <= 4 else { return false }
+        guard spellingAllows(onset: onsetSlice, rhymeStart: forms[parts.onsetEnd]) else { return false }
         // A syllable closed by c, ch, p or t only takes the rising or the heavy tone.
         if parts.vowelEnd < forms.count, isStop(forms[parts.vowelEnd]), ![.acute, .dot].contains(tone) {
             return false
         }
-        return rhymeIndex(after: onsetSlice).complete.contains(rhyme)
+        var packedRhyme: UInt64 = 0
+        for i in parts.onsetEnd..<forms.count {
+            packedRhyme = (packedRhyme << 16) | packForm(forms[i])
+        }
+        return rhymeIndex(after: onsetSlice).completePacked.contains(packedRhyme)
+    }
+
+    /// Zero-allocation `isComplete` directly over `[Letter]`.
+    static func isComplete(_ letters: [Letter], tone: Tone) -> Bool {
+        let parts = segments(letters)
+        guard parts.isSingleSyllable, parts.hasVowel else { return false }
+        if parts.onsetEnd > 0 {
+            guard parts.onsetEnd <= 3 else { return false }
+            var packedOnset: UInt64 = 0
+            for i in 0..<parts.onsetEnd { packedOnset = (packedOnset << 16) | packForm(letters[i].form) }
+            guard packedOnsets.contains(packedOnset) else { return false }
+        }
+        let rhymeCount = letters.count - parts.onsetEnd
+        guard rhymeCount >= 1, rhymeCount <= 4 else { return false }
+        guard spellingAllows(letters: letters, onsetEnd: parts.onsetEnd, rhymeStart: letters[parts.onsetEnd].form) else { return false }
+        if parts.vowelEnd < letters.count, isStop(letters[parts.vowelEnd].form), ![.acute, .dot].contains(tone) {
+            return false
+        }
+        var packedRhyme: UInt64 = 0
+        for i in parts.onsetEnd..<letters.count {
+            packedRhyme = (packedRhyme << 16) | packForm(letters[i].form)
+        }
+        return rhymeIndex(after: letters, onsetEnd: parts.onsetEnd).completePacked.contains(packedRhyme)
     }
 
     /// c/k, g/gh and ng/ngh are one sound each, spelled by the vowel that follows:
@@ -244,6 +359,31 @@ enum Orthography {
             let i1 = onset.index(after: i0)
             let i2 = onset.index(after: i1)
             if onset[i0] == Form("n") && onset[i1] == Form("g") && onset[i2] == Form("h") { return front }
+            return true
+        default:
+            return true
+        }
+    }
+
+    @inline(__always)
+    private static func spellingAllows(letters: [Letter], onsetEnd: Int, rhymeStart: Form) -> Bool {
+        let front = rhymeStart.base == ASCII.e || rhymeStart.base == ASCII.i || rhymeStart.base == ASCII.y
+        switch onsetEnd {
+        case 1:
+            switch letters[0].form {
+            case Form("k"): return front
+            case Form("c"): return !front
+            case Form("g"): return !front || rhymeStart == Form("i")
+            default: return true
+            }
+        case 2:
+            let a = letters[0].form
+            let b = letters[1].form
+            if a == Form("g") && b == Form("h") { return front }
+            if a == Form("n") && b == Form("g") { return !front }
+            return true
+        case 3:
+            if letters[0].form == Form("n") && letters[1].form == Form("g") && letters[2].form == Form("h") { return front }
             return true
         default:
             return true

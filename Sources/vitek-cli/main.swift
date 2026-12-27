@@ -11,7 +11,7 @@ import VitekSession
 // `⌫` in a script is Backspace. With no script arguments, each line of standard input is a script.
 
 let usage = """
-    usage: vitek [--vni] [--traditional] [--no-spell-check] [--keep-invalid] [--brackets] [--no-english] [script ...]
+    usage: vitek [--telex] [--vni] [--traditional] [--no-spell-check] [--keep-invalid] [--brackets] [--no-english] [script ...]
     """
 
 var options = EngineOptions(automaticallyDetectsMethod: true)
