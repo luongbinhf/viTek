@@ -42,7 +42,7 @@ xcodebuild -project Apps/macOS/viTek.xcodeproj -scheme viTekInstaller \
   GCC_TREAT_WARNINGS_AS_ERRORS=YES build
 ```
 
-Kiểm tra cài đặt nguyên tử và handshake hai tiến trình thật: `Tests/InstallerSmoke/Check.swift` (chạy trong CI macOS; `Installation.update` vào thư mục tạm **không** prune bản cài thật của ngường dùng).
+Kiểm tra cài đặt nguyên tử và handshake hai tiến trình thật: `Tests/InstallerSmoke/Check.swift` (chạy trong CI macOS; `Installation.update` vào thư mục tạm **không** prune bản cài thật của người dùng).
 
 Các bài QA độc lập trong `Tests/macOSCompatibility` (`CommandPressCheck`, `KeyMapCheck`, `DocumentReadbackCheck`, `WritingPreparationCheck`, `AppleIntegrationCheck`, typecheck `AppleSiliconWritingBench`) được biên dịch với `-warnings-as-errors` và chạy bằng:
 

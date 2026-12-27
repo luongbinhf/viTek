@@ -7,6 +7,11 @@ Bộ gõ tiếng Việt **viTek** gốc cho **Windows 11 / 10 (`x64` & `ARM64`)*
 - **Tương thích UWP / WinUI / Chrome / Edge / VS Code / Excel:** đăng ký đầy đủ `GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT`, `GUID_TFCAT_TIPCAP_COMLESS`, `GUID_TFCAT_TIPCAP_SECUREMODE`.
 - **Bảo vệ mật khẩu & tự chuyển `EN` trong Terminal:** kiểm tra `IS_PASSWORD` / `IS_NUMERIC_PASSWORD` (`GUID_PROP_INPUTSCOPE`), `TF_SD_READONLY`, và tự chuyển `EN` cho `WindowsTerminal.exe`, `cmd.exe`, `powershell.exe`, `pwsh.exe`, `alacritty.exe`, `wezterm-gui.exe`.
 
+## Kiểm thử nhanh adapter UTF-16 (trên macOS/Linux/Windows)
+```bash
+scripts/verify_windows_tsf.sh
+```
+
 ## Build từ mã nguồn (Windows MSVC)
 
 ```powershell

@@ -6,19 +6,34 @@ viTek là dự án **mã nguồn mở theo giấy phép [MIT](LICENSE)**. Mọi 
 
 - `VitekEngine` chỉ phụ thuộc thư viện chuẩn Swift.
 - `VitekSession` chỉ phụ thuộc engine; quy tắc chỉnh văn bản và gợi ý có thể kiểm thử ngoài host.
-- Host macOS/iOS chuyển sự kiện và thực thi lệnh của session. Logic vòng đời phải có kiểm thử hồi quy tại lớp dùng chung khi có thể.
-- Duy trì cấu trúc thư mục hiện có; cập nhật XcodeGen khi đổi vị trí nguồn. Không commit `.xcodeproj` sinh tự động.
+- `CVitekCore` (`Sources/CVitekCore*`) chỉ xuất C11 ABI v1 thuần Swift không Foundation làm chuẩn tham chiếu.
+- `CoreRust/vitek-core` chỉ dùng Rust `std` (0 crate bên thứ ba); bảng dữ liệu sinh qua `scripts/generate_rust_data.py` và phải khớp 100% `spec/test-vectors.json` (1.057 vector).
+- Host native (`Apps/macOS`, `Apps/iOS`, `Apps/linux/fcitx5-vitek`, `Apps/windows/vitek-tsf`, `Apps/android`) chỉ chuyển sự kiện và áp lệnh của session; không dùng Backspace/`SendInput` giả.
+- Duy trì cấu trúc thư mục hiện có; cập nhật XcodeGen khi đổi vị trí nguồn Apple. Không commit `.xcodeproj` sinh tự động hay thư mục build.
 
 ## Kiểm trước khi gửi thay đổi
 
 ```sh
+# Kiểm tra chung & Apple
 scripts/version.sh check
 python3 -I scripts/generate_site_data.py --check
 node --test scripts/test_site.mjs
 swift test -Xswiftc -warnings-as-errors
+swift run vitek-spec --check spec/test-vectors.json
+swift run vitek-spec --verify spec/test-vectors.json
 swift run -c release vitek-eval
 swift run -c release vitek-bench
+scripts/verify_c_abi.sh
 scripts/run_macos_compatibility_checks.sh
+
+# Kiểm tra đa nền tảng (Rust Core + Linux / Windows / Android)
+python3 -I scripts/generate_rust_data.py --check
+scripts/verify_rust_c_abi.sh
+scripts/verify_linux_fcitx5.sh
+scripts/verify_windows_tsf.sh
+scripts/verify_android_jni.sh
+
+# Build Xcode macOS
 xcodegen generate --spec Apps/macOS/project.yml
 xcodebuild -project Apps/macOS/viTek.xcodeproj -scheme viTekInstaller \
   -configuration Debug -derivedDataPath build/DerivedData.noindex \
@@ -48,7 +63,7 @@ Mở `Apps/iOS/viTekMobile.xcodeproj`, chọn Simulator hoặc thiết bị. V�
 
 Dùng mẫu issue trong `.github/ISSUE_TEMPLATE`. Luôn ghi:
 
-1. Phiên bản viTek, macOS/iOS, ứng dụng và loại ô nhập.
+1. Phiên bản viTek, nền tảng (macOS / iOS / Linux / Windows / Android), ứng dụng và loại ô nhập.
 2. Chuỗi phím chính xác, vị trí con trỏ/vùng chọn và thao tác đổi focus.
 3. Kết quả mong đợi và thực tế, tần suất tái hiện.
 4. Nguồn nhập đang chọn, gợi ý bật/tắt, quyền Trợ năng nếu lỗi vị trí thanh.

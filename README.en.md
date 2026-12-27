@@ -1,55 +1,77 @@
 <div align="center">
 
 <p>
-  <img src="assets/brand/vitek-logo.png" alt="viTek Logo" width="96" height="96">
+  <img src="assets/brand/vitek-logo.png" alt="viTek Logo" width="92" height="92">
   &nbsp;&nbsp;&nbsp;
-  <img src="assets/brand/vitek-mascot.png" alt="viTek Lac Owl Mascot" width="112" height="112">
+  <img src="assets/brand/vitek-mascot.png" alt="viTek Lac Owl Mascot" width="108" height="108">
 </p>
 
 # viTek
 
-**100% Swift 6 Native Vietnamese Input Method · MIT Open Source for Apple Silicon, iPhone & iPad**
+**Open-Source Cross-Platform Vietnamese Input Method · Spec-Locked Dual-Core (Swift 6 Native for Apple · Zero-Dep Rust for Linux, Windows & Android)**
 
 **[🇻🇳 Tiếng Việt](README.md)** | **🇬🇧 English**
 
-[Website & Live Demo](https://luongbinhf.github.io/viTek/) · [Releases](https://github.com/luongbinhf/viTek/releases) · [Docs](docs/README.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+[Website & Live Demo](https://luongbinhf.github.io/viTek/) · [Releases](https://github.com/luongbinhf/viTek/releases) · [Docs](docs/README.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0B66E4.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-macOS%2014%2B%20%7C%20iOS%20%26%20iPadOS%2026%2B-053A8F.svg)](#getting-started)
-[![Swift](https://img.shields.io/badge/Swift-6.0%20Strict-F05138.svg)](Package.swift)
+[![Apple](https://img.shields.io/badge/Apple-Swift%206%20Native-F05138.svg)](Package.swift)
+[![Cross-Platform](https://img.shields.io/badge/Linux%20%7C%20Windows%20%7C%20Android-Rust%200--dep%20(C11%20ABI%20v1)-DEA584.svg)](CoreRust/vitek-core)
+[![Parity](https://img.shields.io/badge/Golden%20Vectors-1%2C057%2F1%2C057-16A34A.svg)](spec/test-vectors.json)
 [![Release](https://img.shields.io/badge/Release-20261128.1.001-F7B529.svg)](https://github.com/luongbinhf/viTek/releases)
-[![Live Demo](https://img.shields.io/badge/GitHub%20Pages-Try%20Live-16A34A.svg)](https://luongbinhf.github.io/viTek/)
+[![Live Demo](https://img.shields.io/badge/Web%20Playground-Try%20Live-16A34A.svg)](https://luongbinhf.github.io/viTek/)
 
 </div>
 
 ---
 
-**viTek** is a **100% Swift 6 Native** Vietnamese input method built exclusively for **macOS 14+** and **iOS / iPadOS 26+**. The orthography engine (`VitekEngine`) and editing session (`VitekSession`) run completely on-device — zero FFI bridges, zero Accessibility permission required for typing, and zero telemetry.
+**viTek** is a **100% on-device** Vietnamese input method built on a **Spec-Locked Dual-Core, Native Hosts** architecture: **Swift 6 Native (zero FFI)** for Apple (`macOS 14+`, `iOS & iPadOS 26+`) and a **pure `std` Rust core (~814 KB, zero external crates)** exporting **C11 ABI v1** for **Linux, Windows, and Android**. Both cores are locked to 100% behavioral parity by **`spec/test-vectors.json` (1,057 golden vectors)**.
 
-Try typing `vieetj vie65t reset server userName github.com ` → expected result: **`việt việt reset server userName github.com `**.
+Try typing `vieetj vie65t reset server userName github.com ` → **`việt việt reset server userName github.com `**.
 
-## Why viTek? (6 Core Advantages)
+## Platform Matrix
 
-1. **100% Swift 6 Native — Zero FFI Bridges:** One shared pure-Swift core across macOS, iOS, and iPadOS, compiled under `SWIFT_STRICT_CONCURRENCY = complete` with zero warnings.
-2. **Type Without Accessibility (macOS) & Without Full Access (iOS):** Typing runs through standard InputMethodKit with no character-key tap; if Accessibility is already granted, an optional `.listenOnly` `flagsChanged`-only tap counts Command presses without reading text keys. iOS keyboard declares `RequestsOpenAccess = false`.
-3. **Smart English & Code Protection:** Protects **304+ everyday English words**, disambiguates sentence context (`been`, `soon`, `noon`, `lose`, `as`/`á`), and applies **Smart Token Bypass** for `camelCase`, `snake_case`, URLs, emails, and `self.view`.
-4. **Rock-Solid in Browsers & Electron:** `DocumentSession` verifies UTF-16 ranges before replacing text, supports Chrome/Safari/Spotlight inline autocomplete, and avoids synthetic Backspace hacks.
-5. **Microsecond Latency on Apple Silicon:** Measured by `vitek-bench` (CPU thread time, 52,400 keys, real `.character` path) at **~1 µs** p50 and under **20 µs** p99 (CI gate: 50 µs p99; actual numbers vary slightly with machine load).
-6. **MIT Open Source, Clean Data & SHA-256 Updates:** Strict clean-room provenance ([SOURCES.md](SOURCES.md)) and 1-click **SHA-256 verified** updates from GitHub Releases.
+| Platform | Core & Native Host | Status | Guide |
+|---|---|---|---|
+| **macOS 14+** *(Apple Silicon)* | Swift 6 Native (`InputMethodKit`) | Stable (`20261128.1.001`) | [macOS Install](docs/INSTALL.md) |
+| **iOS & iPadOS 26+** | Swift 6 Native (`UIInputViewController`) | Stable | [App Store / TestFlight](docs/APPSTORE.md) |
+| **Linux** *(Wayland / X11)* | Rust `vitek-core` + `fcitx5-vitek` (C++20) | MVP (CI green) | [fcitx5-vitek](Apps/linux/fcitx5-vitek/README.md) |
+| **Windows 10/11** *(`x64` / `ARM64`)* | Rust `vitek-core` + `vitek-tsf` (COM TSF) | MVP (CI green) | [vitek-tsf](Apps/windows/vitek-tsf/README.md) |
+| **Android** *(15/16, 16 KB page)* | Rust `vitek-core` + C11 JNI + Compose M3 | MVP (CI green) | [viTek Android](Apps/android/README.md) |
+| **Web Playground** | JS engine synced to **855** Swift vectors | Live | [Try Online](https://luongbinhf.github.io/viTek/) |
 
-## Key Features
+## Core Capabilities
 
-| Group | Capabilities |
+| Group | Highlights |
 |---|---|
-| **1. Smart Bilingual & ANE Typing** | Per-word **Telex & VNI auto-detection** · Smooth **`uô ↔ ươ`** switching, **`viw` / `yw` / `uyw`** Quick Telex & **100+ WPM transposition recovery** (`tieegns` → `tiếng`) · Off-critical-path **ANE Core ML (`20 KB`)** sentence context disambiguation · Instant **`VI ↔ EN`** toggle & **`Esc`** raw-key undo |
-| **2. Smart Macros, Semantic Ranking & Clipboard v2** | Automatic **collision-free shortcut mining** from repeated phrases (`cob → cảm ơn bạn`), case-preserving macros & **`{{date}}` / `{{time}}` / `{{datetime}}`** · **Trigram + `SemanticRanker`** prediction (`⌥ Space` / `⌥ 1–5`) · **Swift 27 Liquid Glass Clipboard** (`⌃⌥V` macOS & iOS **`📋`** / Smart Paste, URL/OTP/Phone/Hex/Code badges, concept-aware accent-insensitive search, **iCloud sync**) |
-| **3. Cursor Quick Actions (`⌃⌥A`) & Apple Intelligence** | Floating **`⌃⌥A`** Liquid Glass palette replacing selected text in-place · **5 on-device `@Generable` Apple Intelligence modes** (*Restore Vietnamese Diacritics*, *Homophone Proofreader*, *Professional*, *Friendly*, *Clipboard Analyzer*) · Pure-Swift `TextConverter` (**`VNI` / `TCVN3` → `Unicode NFC`**) & **Apple Shortcuts** |
-| **4. 120Hz iOS & iPadOS 26 Liquid Glass Keyboard** | Zero-Auto-Layout **`< 0.5 ms`** frame renderer, **`0 ms`** touch response, **Vietnamese Glide / Swipe typing (`GlideDecoder`)** & **`UIGlassEffect`** callouts · **Full-Size iPad Pro Layout** (`Tab`, `;/:`, `, / !`, `. / ?`, auto-collapsing in Floating Keyboard) · One-Handed, Split, 3-mode Duo Bridge & **Magic Keyboard** |
+| **Bilingual Engine** | Per-word **Telex & VNI auto-detection** · smooth **`uô ↔ ươ`**, **`viw`/`yw`/`uyw`** Quick Telex, **>100 WPM** transposition recovery (`tieegns` → `tiếng`) · protects **306 English words** (`EnglishWords.all`), context disambiguation & **Smart Token Bypass** (`camelCase`, `snake_case`, URLs, emails) · auto-`EN` in Terminals/password fields & per-app **`VI/EN`** |
+| **1-Key Suggestions & Shortcuts** | Default **`Tab`** accept *(optional **`Tab or Space`** / **`⌥Space`**)*, cycle via `⌥Tab` / `⌃N` / `⌃P`, direct pick `⌥1–5`, `Esc` dismiss or undo raw keys · customizable **`VI ↔ EN`** toggle (double `⌥`/`⌃`/`⇧`), **Clipboard** (`⌃⌥V`) & **Quick Actions** (`⌃⌥A`) |
+| **Offline Tools & Macros** | **`=45k*12`** dual-output calculator (number + Vietnamese words) · **`:emoji`** shortcodes · **50 homophone pairs** · offline `DiacriticRestorer`, `TeencodeNormalizer`, `VietnameseNumbers`, **`VNI`/`TCVN3` → `Unicode NFC`** · dynamic macros (`{{date}}`, `{{time}}`, `{{clipboard}}`, `{{uuid}}`, `{{cursor}}`) |
+| **Privacy & Performance** | **100% on-device** — macOS needs zero Accessibility for typing, iOS `RequestsOpenAccess = false`, Android **0 `INTERNET` permission** & no GMS, iCloud Sync off by default · Apple Silicon Swift p99 **`< 8 µs`** (CI gate `< 50 µs`), stripped Rust core **~814 KB** (0 external crates), clean-room provenance ([SOURCES.md](SOURCES.md)) |
 
-## Getting Started
+## Architecture
+
+```text
+   Sources/VitekEngine  ·  Sources/VitekSession  ·  spec/test-vectors.json (1,057 vectors)
+                │                                              │
+                │ Swift 6 Native (0 FFI)                       │ generate_rust_data.py +
+                ▼                                              │ 100% golden parity
+     Apple (macOS · iOS · iPadOS)                              ▼
+   IMKInputController / UIInputView             CoreRust/vitek-core (0 dep, ~814 KB)
+                                                      C11 ABI v1 (vitek_core.h)
+                                                 ┌─────────────┼─────────────┐
+                                                 ▼             ▼             ▼
+                                               Linux        Windows       Android
+                                           fcitx5-vitek    vitek-tsf     C11 JNI +
+                                             (C++20)      (COM TSF)     Compose M3
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/MULTIPLATFORM-ROADMAP.md](docs/MULTIPLATFORM-ROADMAP.md) for full details.
+
+## Quick Install & Build
 
 <div align="center">
-  <img src="assets/brand/dmg-background@2x.png" alt="viTek Visual macOS DMG Installer" width="600">
+  <img src="assets/brand/dmg-background@2x.png" alt="viTek Visual macOS DMG Installer" width="560">
 </div>
 
 - **macOS (Homebrew Cask):**
@@ -57,42 +79,55 @@ Try typing `vieetj vie65t reset server userName github.com ` → expected result
   brew tap luongbinhf/vitek https://github.com/luongbinhf/viTek
   brew install --cask luongbinhf/vitek/vitek
   ```
-- **macOS (Visual .DMG):** Download `viTek-20261128.1.001.dmg` from [GitHub Releases](https://github.com/luongbinhf/viTek/releases), drag **Cài viTek** to `Applications`, and open it once to register **viTek** (`🌐` or `⌃ Space`). See [macOS Install Guide](docs/INSTALL.md).
-- **Build from Source (macOS):** Run `CONFIGURATION=Release scripts/install_dev.sh` (Apple Silicon, Xcode with macOS 26+ SDK, XcodeGen).
-- **iPhone & iPad:** Run `xcodegen generate --spec Apps/iOS/project.yml`, build or follow [App Store / TestFlight Guide](docs/APPSTORE.md), and enable **viTek** in **Settings → General → Keyboard → Keyboards**.
+- **macOS (.DMG / Source):** Download `viTek-20261128.1.001.dmg` from [GitHub Releases](https://github.com/luongbinhf/viTek/releases) or run `CONFIGURATION=Release scripts/install_dev.sh`. See [docs/INSTALL.md](docs/INSTALL.md).
+- **iOS & iPadOS:** Run `xcodegen generate --spec Apps/iOS/project.yml`, build to device, or follow the [App Store / TestFlight Guide](docs/APPSTORE.md).
+- **Linux · Windows · Android:** Build the shared Rust core:
+  ```sh
+  cargo build --release --manifest-path CoreRust/Cargo.toml -p vitek-core
+  ```
+  Then follow the host-specific guide: [Linux (`fcitx5-vitek`)](Apps/linux/fcitx5-vitek/README.md) · [Windows (`vitek-tsf`)](Apps/windows/vitek-tsf/README.md) · [Android (`viTek Keyboard`)](Apps/android/README.md).
 
-## Versioning (`YYYYMMDD.X.YYY`) & Verification
+## Verification & Versioning (`YYYYMMDD.X.YYY`)
 
-- **Format:** `YYYYMMDD` (release date) · `X` (major release counter) · `YYY` (3-digit padded build for macOS/GitHub Releases, e.g. **`20261128.1.001`**; unpadded **`20261128.1.1`** for iOS App Store Connect).
+`VERSION` is the single source of truth (e.g. **`20261128.1.001`** on macOS/GitHub Releases; unpadded **`20261128.1.1`** for iOS App Store Connect).
 
 ```sh
-scripts/version.sh check                  # Verify macOS, iOS & Casks/vitek.rb versions match
-swift test -Xswiftc -warnings-as-errors   # Engine/Session/Repository unit tests (warnings as errors)
-python3 -I scripts/generate_site_data.py --check # Verify website data & vectors match Swift engine
-node --test scripts/test_site.mjs         # Check 849 Swift vectors against web playground engine
-swift run -c release vitek-eval           # Orthography, bilingual (oracle hint) & semantic ranking
-swift run -c release vitek-bench          # CPU-thread-time bench (CI gate p99 < 50 µs, exits 1 on breach)
-swift run -c release vitek-prediction-bench # Local word lookup bench (excludes Emoji/UI/NSSpellChecker)
-scripts/release.sh --local                # Build local test DMG
+# Apple & shared spec
+scripts/version.sh check                                 # Sync VERSION, xcconfigs & Casks/vitek.rb
+swift test -Xswiftc -warnings-as-errors                  # Engine, Session, CVitekCore & Repository tests
+swift run vitek-spec --check spec/test-vectors.json      # Verify 1,057 cross-platform golden vectors
+swift run -c release vitek-eval                          # Evaluate 7 orthography, bilingual & tool suites
+swift run -c release vitek-bench                         # CPU-thread-time bench (CI gate p99 < 50 µs)
+
+# Cross-platform (Rust Core + Linux / Windows / Android)
+scripts/verify_rust_c_abi.sh                             # Rust 1,057 vectors + C11 ABI smoke test
+scripts/verify_linux_fcitx5.sh                           # C++20 Linux Fcitx5 adapter (13/13 scenarios)
+scripts/verify_windows_tsf.sh                            # C++20 UTF-16 Windows TSF adapter (13/13 scenarios)
+scripts/verify_android_jni.sh                            # C11 JNI bridge in JVM (10/10 scenarios)
+
+# Website & Web Playground
+python3 -I scripts/generate_site_data.py --check         # Verify site data matches Swift engine
+node --test scripts/test_site.mjs                        # Verify 855 Swift vectors against JS engine
 ```
 
 ## Repository Structure
 
 | Path | Responsibility |
 |---|---|
-| `Sources/VitekEngine` | Vietnamese orthography, Telex/VNI, bilingual disambiguation & Smart Bypass (pure Swift) |
-| `Sources/VitekSession` | `DocumentSession`, `InputSession`, macros, predictions, `EmojiSuggestions`, `PersonalFrequency`, `TextConverter` |
-| `Sources/vitek-*` | CLI (`vitek`), keystroke & prediction benchmarks, wordlist generator |
-| `Apps/macOS` | InputMethodKit host (`viTek`), `VI ↔ EN` Liquid Glass HUD, Settings window, SHA-256 updater & `viTekInstaller` |
-| `Apps/iOS` | `viTekMobile` host app, `viTekKeyboard` (`Aa` tools, hardware keyboard, Split/One-Handed UI), `viTekWidgets`, `UITests` |
-| `Apps/Shared` | Apple Intelligence (`WritingView`), `AppIntents`, `CloudSettingsSync`, `IOSKeyboardSettings`, `BrandMascot`, Privacy Manifest |
-| `Tests` | Engine/Session/Repository tests, Cocoa harness, Installer smoke test & macOS compatibility tests |
-| `Casks` & `site` | Homebrew Cask (`Casks/vitek.rb`) & interactive GitHub Pages landing site (`site/`) |
-| `assets/brand` & `scripts` | Lac Owl mascot, squircle logos, Retina DMG background & build/release/versioning scripts |
-| `docs` | Architecture, engine spec, UX, install, App Store guide, roadmap & compatibility matrix |
+| `Sources/VitekEngine` | Orthography, Telex/VNI, bilingual disambiguation & Smart Bypass (pure Swift) |
+| `Sources/VitekSession` | `DocumentSession`, `InputSession`, macros, predictions, `EmojiSuggestions`, `TextConverter`, `DiacriticRestorer` |
+| `Sources/CVitekCore*`, `Sources/vitek-*` | C11 ABI v1 headers, reference `CVitekCore`, CLI (`vitek`), `vitek-spec`, benchmarks & `vitek-eval` |
+| `CoreRust/vitek-core` | Pure `std` Rust core (0 dependencies, ~814 KB) exporting C11 ABI v1 for Linux, Windows & Android |
+| `spec/` | `test-vectors.json` (**1,057 golden vectors**) locking Swift ↔ Rust parity |
+| `Apps/macOS`, `Apps/iOS`, `Apps/Shared` | Apple hosts: InputMethodKit, 120Hz iOS/iPadOS keyboard, Widgets, Apple Intelligence & Privacy Manifest |
+| `Apps/linux`, `Apps/windows`, `Apps/android` | `fcitx5-vitek` (C++20), `vitek-tsf` (COM TSF UTF-16) & Android IME (C11 JNI, 0 `INTERNET`) |
+| `Tests/` | Swift unit tests, `CVitekCoreSmoke` (C11), `InstallerSmoke` & macOS compatibility QA |
+| `Casks/`, `site/` | Homebrew Cask (`Casks/vitek.rb`) & interactive GitHub Pages site (`site/`) |
+| `assets/brand/`, `scripts/` | Lac Owl mascot, Retina DMG background & build/release/verification scripts |
+| `docs/` | Architecture, engine spec, UX, install, App Store guide, multi-platform roadmap & compatibility |
 
 ## Contributing & License
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md), and [Documentation Index](docs/README.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md), [SOURCES.md](SOURCES.md), and the [Documentation Index](docs/README.md).
 
 **viTek** is released under the **[MIT License](LICENSE)** (`Copyright © 2026 Binh Luong / viTek Contributors`).

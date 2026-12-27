@@ -6,7 +6,7 @@ about: Báo lỗi có các bước tái hiện bằng dữ liệu thử
 ## Môi trường
 
 - viTek:
-- macOS/iOS:
+- Hệ điều hành (macOS / iOS / Linux / Windows / Android):
 - Ứng dụng và phiên bản:
 - Loại ô nhập:
 - Gợi ý bật/tắt; quyền Trợ năng nếu liên quan:

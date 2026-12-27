@@ -1,57 +1,77 @@
 <div align="center">
 
 <p>
-  <img src="assets/brand/vitek-logo.png" alt="Logo viTek" width="96" height="96">
+  <img src="assets/brand/vitek-logo.png" alt="Logo viTek" width="92" height="92">
   &nbsp;&nbsp;&nbsp;
-  <img src="assets/brand/vitek-mascot.png" alt="Linh vật viTek (Cú Lạc)" width="112" height="112">
+  <img src="assets/brand/vitek-mascot.png" alt="Linh vật viTek (Cú Lạc)" width="108" height="108">
 </p>
 
 # viTek
 
-**Bộ gõ tiếng Việt 100% Swift 6 Native · Mã nguồn mở cho hệ sinh thái Apple**
+**Bộ gõ tiếng Việt mã nguồn mở đa nền tảng · Spec-Locked Dual-Core (Swift 6 Native cho Apple · Rust thuần `std` cho Linux, Windows & Android)**
 
 **🇻🇳 Tiếng Việt** | **[🇬🇧 English](README.en.md)**
 
-[Trang chủ & Gõ thử](https://luongbinhf.github.io/viTek/) · [Tải về](https://github.com/luongbinhf/viTek/releases) · [Tài liệu](docs/README.md) · [Bảo mật](SECURITY.md) · [Changelog](CHANGELOG.md)
+[Trang chủ & Gõ thử](https://luongbinhf.github.io/viTek/) · [Tải về](https://github.com/luongbinhf/viTek/releases) · [Tài liệu](docs/README.md) · [Quyền riêng tư](PRIVACY.md) · [Bảo mật](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0B66E4.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-macOS%2014%2B%20%7C%20iOS%20%26%20iPadOS%2026%2B-053A8F.svg)](#cài-đặt-nhanh)
-[![Swift](https://img.shields.io/badge/Swift-6.0%20Strict-F05138.svg)](Package.swift)
+[![Apple](https://img.shields.io/badge/Apple-Swift%206%20Native-F05138.svg)](Package.swift)
+[![Cross-Platform](https://img.shields.io/badge/Linux%20%7C%20Windows%20%7C%20Android-Rust%200--dep%20(C11%20ABI%20v1)-DEA584.svg)](CoreRust/vitek-core)
+[![Parity](https://img.shields.io/badge/Golden%20Vectors-1%2C057%2F1%2C057-16A34A.svg)](spec/test-vectors.json)
 [![Release](https://img.shields.io/badge/Release-20261128.1.001-F7B529.svg)](https://github.com/luongbinhf/viTek/releases)
-[![Live Demo](https://img.shields.io/badge/GitHub%20Pages-Gõ%20thử%20trực%20tuyến-16A34A.svg)](https://luongbinhf.github.io/viTek/)
+[![Live Demo](https://img.shields.io/badge/Web%20Playground-Gõ%20thử%20trực%20tuyến-16A34A.svg)](https://luongbinhf.github.io/viTek/)
 
 </div>
 
 ---
 
-**viTek** là bộ gõ tiếng Việt **100% Swift 6 Native** dành riêng cho **macOS 14+** và **iOS / iPadOS 26+**. Lõi xử lý (`VitekEngine`) và phiên soạn thảo (`VitekSession`) dùng chung hoàn toàn trên thiết bị — không cầu nối FFI, không cần quyền Trợ năng để gõ, không thu thập hay gửi văn bản đang gõ ra ngoài.
+**viTek** là bộ gõ tiếng Việt **100% xử lý trên thiết bị**, thiết kế theo kiến trúc **Spec-Locked Dual-Core, Native Hosts**: **Swift 6 Native (0 FFI)** cho hệ sinh thái Apple (`macOS 14+`, `iOS & iPadOS 26+`) và lõi **Rust thuần `std` (~814 KB, 0 crate bên thứ ba)** xuất **C11 ABI v1** cho **Linux, Windows và Android**. Cả hai lõi khoá tương đương 100% qua bộ kiểm thử vàng **`spec/test-vectors.json` (1.057 vector)**.
 
-Gõ thử chuỗi `vieetj vie65t reset server userName github.com ` → kết quả mong đợi: **`việt việt reset server userName github.com `**.
+Gõ thử `vieetj vie65t reset server userName github.com ` → **`việt việt reset server userName github.com `**.
 
-## Vì sao chọn viTek? (6 Ưu điểm cốt lõi)
+## Nền tảng hỗ trợ
 
-1. **100% Swift 6 Native — Không cầu nối FFI:** Một lõi thuần Swift duy nhất cho macOS, iOS và iPadOS; kiểm tra nghiêm ngặt `SWIFT_STRICT_CONCURRENCY = complete` với 0 cảnh báo.
-2. **Gõ không cần quyền Trợ năng (macOS) & Không cần Full Access (iOS):** Gõ tiếng Việt đi qua InputMethodKit chuẩn, không cài tap đọc phím chữ; khi đã có quyền Trợ năng chỉ có thể chạy thêm tap `.listenOnly` chỉ nhận `flagsChanged` (đếm nhấn Command, trả nguyên sự kiện). Bàn phím iOS khai báo `RequestsOpenAccess = false`.
-3. **Bảo vệ Tiếng Anh & Code thông minh:** Giữ nguyên hơn **304 từ tiếng Anh** thông dụng, khử mơ hồ theo ngữ cảnh (`been`, `soon`, `noon`, `lose`, `as`/`á`) và **Smart Token Bypass** cho `camelCase`, `snake_case`, URL, email, `self.view`.
-4. **Ổn định trên Web, Chrome & Electron:** Giao thức `DocumentSession` xác minh vùng UTF-16 trước khi sửa chữ, tương thích inline autocomplete trên Chrome/Safari/Spotlight và không dùng Backspace giả.
-5. **Hiệu năng micro-giây trên Apple Silicon:** Lõi gõ phím đo qua `vitek-bench` (CPU thread time, 52.400 phím, đường `.character` thật) đạt p50 **~1 µs** và p99 dưới **20 µs** (ngân sách cổng CI 50 µs; số thực tế thay đổi nhẹ theo tải máy).
-6. **Mã nguồn mở MIT, Dữ liệu sạch & Cập nhật SHA-256:** Không sao chép mã hay từ điển của bộ gõ khác ([SOURCES.md](SOURCES.md)); hỗ trợ cập nhật 1 chạm có xác minh mã băm **SHA-256**.
+| Nền tảng | Lõi & Tích hợp | Trạng thái | Hướng dẫn |
+|---|---|---|---|
+| **macOS 14+** *(Apple Silicon)* | Swift 6 Native (`InputMethodKit`) | Ổn định (`20261128.1.001`) | [Cài đặt macOS](docs/INSTALL.md) |
+| **iOS & iPadOS 26+** | Swift 6 Native (`UIInputViewController`) | Ổn định | [App Store / TestFlight](docs/APPSTORE.md) |
+| **Linux** *(Wayland / X11)* | Rust `vitek-core` + `fcitx5-vitek` (C++20) | MVP (CI xanh) | [fcitx5-vitek](Apps/linux/fcitx5-vitek/README.md) |
+| **Windows 10/11** *(`x64` / `ARM64`)* | Rust `vitek-core` + `vitek-tsf` (COM TSF) | MVP (CI xanh) | [vitek-tsf](Apps/windows/vitek-tsf/README.md) |
+| **Android** *(15/16, 16 KB page)* | Rust `vitek-core` + C11 JNI + Compose M3 | MVP (CI xanh) | [viTek Android](Apps/android/README.md) |
+| **Web Playground** | JS engine đồng bộ **855 vector** Swift | Trực tuyến | [Gõ thử ngay](https://luongbinhf.github.io/viTek/) |
 
-## Tính năng chính
+## Tính năng cốt lõi
 
-| Nhóm | Tính năng & Hành vi nổi bật |
+| Nhóm | Điểm nổi bật |
 |---|---|
-| **1. Bộ gõ Song ngữ & ANE Thông minh** | Tự nhận **Telex & VNI** từng từ · Đổi mượt **`uô ↔ ươ`**, gõ nhanh **`viw` / `yw` / `uyw`** & **chống đảo phím >100 WPM** (`tieegns` → `tiếng`, `mihnf` → `mình`) · Mô hình **ANE Core ML (`20 KB`)** nhận diện ngữ cảnh câu song ngữ ngoài luồng phím nóng · Chuyển nhanh **`VI ↔ EN`** 0 ms (`⌥⌥` HUD Liquid Glass) · **`Esc`** hoàn tác phím gốc & **Apple Focus Filter** |
-| **2. Gõ tắt Thông minh, Gợi ý Ngữ nghĩa & Clipboard v2** | Tự động **gợi ý tạo gõ tắt** từ cụm 2–3 từ hay gõ (`cob → cảm ơn bạn`), giữ kiểu chữ hoa, biến **`{{date}}` / `{{time}}` / `{{datetime}}`** · Dự đoán **Trigram 3-từ** kết hợp `SemanticRanker`, chọn nhanh **`⌥ Space` / `⌥ 1–5`** · **Clipboard Liquid Glass Swift 27** (`⌃⌥V` macOS & nút **`📋`** / Smart Paste iOS, phân loại URL/OTP/SĐT/Mã màu/Code, tìm kiếm ngữ nghĩa không dấu, ghim & đồng bộ **iCloud**) |
-| **3. Thanh Tác vụ Nhanh `⌃⌥A` & Apple Intelligence** | Bảng nổi **`⌃⌥A`** tại con trỏ thay thế trực tiếp văn bản đang chọn · **5 chế độ Apple Intelligence `@Generable` trên thiết bị** (*Khôi phục dấu câu không dấu*, *Sửa chính tả đồng âm*, *Lịch sự công sở*, *Thân thiện*, *Phân tích mẫu Clipboard*) · `TextConverter` sửa lỗi font (**`VNI` / `TCVN3` → `Unicode NFC`**), bỏ dấu, đổi hoa/thường & **Apple Shortcuts** |
-| **4. Bàn phím iOS & iPadOS 26 Liquid Glass 120Hz** | Render trực tiếp **`< 0,5 ms`** không Auto Layout, phản hồi chạm **`0 ms`**, **gõ lướt nối chữ (`GlideDecoder`)** kèm vệt sáng Liquid Glass & bóng phóng đại **`UIGlassEffect`** · **Bố cục iPad Pro đầy đủ** (`Tab`, `;/:`, `, / !`, `. / ?`, tự thu gọn khi mở Floating Keyboard) · Hỗ trợ Một tay, Split Keyboard, Cầu nối Duo 3 chế độ & **Magic Keyboard** |
+| **Bộ gõ Song ngữ** | Tự nhận **Telex & VNI** từng từ · đổi mượt **`uô ↔ ươ`**, gõ nhanh **`viw`/`yw`/`uyw`**, khôi phục đảo phím **>100 WPM** (`tieegns` → `tiếng`) · bảo vệ **306 từ tiếng Anh** (`EnglishWords.all`), khử mơ hồ ngữ cảnh & **Smart Token Bypass** (`camelCase`, `snake_case`, URL, email) · tự tắt dấu ở Terminal/ô mật khẩu và nhớ **`VI/EN` theo từng ứng dụng** |
+| **Gợi ý 1 phím & Phím tắt** | Nhận gợi ý mặc định bằng **`Tab`** *(tuỳ chọn **`Tab hoặc Space`** / **`⌥Space`**)*, chuyển bằng `⌥Tab` / `⌃N` / `⌃P`, chọn nhanh `⌥1–5`, `Esc` ẩn thanh hoặc hoàn tác phím thô · tuỳ chỉnh phím đổi **`VI ↔ EN`** (đúp `⌥`/`⌃`/`⇧`), **Clipboard** (`⌃⌥V`) & **Công cụ chữ/AI** (`⌃⌥A`) |
+| **Tiện ích Offline & Macro** | Máy tính nhanh **`=45k*12`** trả **2 đầu ra** (số + chữ tiếng Việt) · shortcode **`:emoji`** · **50 cặp sửa đồng âm** · khôi phục dấu `DiacriticRestorer`, `TeencodeNormalizer`, `VietnameseNumbers`, chuyển mã **`VNI`/`TCVN3` → `Unicode NFC`** · macro động `{{date}}`, `{{time}}`, `{{clipboard}}`, `{{uuid}}`, `{{cursor}}` |
+| **Riêng tư & Hiệu năng** | **100% cục bộ** — macOS không cần quyền Trợ năng để gõ, iOS `RequestsOpenAccess = false`, Android **0 quyền `INTERNET`** & không GMS, iCloud Sync mặc định tắt · Swift trên Apple Silicon đạt p99 **`< 8 µs`** (ngưỡng CI `< 50 µs`), lõi Rust stripped **~814 KB** (0 dependency ngoài), dữ liệu sạch ([SOURCES.md](SOURCES.md)) |
 
-> **Ghi chú quyền Trợ năng (macOS):** Gõ tiếng Việt, sửa từ vừa chốt và tự tắt tiếng Việt theo ứng dụng **không cần** quyền Trợ năng. Nếu bạn đã cấp quyền Trợ năng (ví dụ để hiện thanh gợi ý trong Chrome/Electron), `CommandModifierMonitor` sẽ chạy thêm một `.listenOnly` session tap chỉ lắng nghe `flagsChanged` để nhận diện phím Command cho việc chốt từ trước phím tắt `⌘`. Tap này không nhận phím chữ và trả nguyên sự kiện.
+## Kiến trúc
 
-## Cài đặt nhanh
+```text
+   Sources/VitekEngine  ·  Sources/VitekSession  ·  spec/test-vectors.json (1.057 vector)
+                │                                              │
+                │ Swift 6 Native (0 FFI)                       │ generate_rust_data.py +
+                ▼                                              │ 100% golden parity
+     Apple (macOS · iOS · iPadOS)                              ▼
+   IMKInputController / UIInputView             CoreRust/vitek-core (0 dep, ~814 KB)
+                                                      C11 ABI v1 (vitek_core.h)
+                                                 ┌─────────────┼─────────────┐
+                                                 ▼             ▼             ▼
+                                               Linux        Windows       Android
+                                           fcitx5-vitek    vitek-tsf     C11 JNI +
+                                             (C++20)      (COM TSF)     Compose M3
+```
+
+Chi tiết kiến trúc & lộ trình: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/MULTIPLATFORM-ROADMAP.md](docs/MULTIPLATFORM-ROADMAP.md).
+
+## Cài đặt & Build nhanh
 
 <div align="center">
-  <img src="assets/brand/dmg-background@2x.png" alt="Khung cài đặt DMG trực quan của viTek" width="600">
+  <img src="assets/brand/dmg-background@2x.png" alt="Khung cài đặt DMG trực quan của viTek" width="560">
 </div>
 
 - **macOS (Homebrew Cask):**
@@ -59,42 +79,55 @@ Gõ thử chuỗi `vieetj vie65t reset server userName github.com ` → kết qu
   brew tap luongbinhf/vitek https://github.com/luongbinhf/viTek
   brew install --cask luongbinhf/vitek/vitek
   ```
-- **macOS (.DMG trực quan):** Tải `viTek-20261128.1.001.dmg` tại [GitHub Releases](https://github.com/luongbinhf/viTek/releases), kéo **Cài viTek** vào `Applications` rồi mở một lần để bật nguồn nhập **viTek** (`🌐` hoặc `⌃ Space`). Xem thêm [hướng dẫn macOS](docs/INSTALL.md).
-- **Build từ mã nguồn (macOS):** `CONFIGURATION=Release scripts/install_dev.sh` (yêu cầu Apple Silicon, Xcode SDK macOS 26+ và XcodeGen).
-- **iPhone & iPad:** Tạo project Xcode bằng `xcodegen generate --spec Apps/iOS/project.yml`, build lên thiết bị hoặc xem [hướng dẫn App Store / TestFlight](docs/APPSTORE.md), sau đó bật **viTek** trong **Cài đặt → Cài đặt chung → Bàn phím → Bàn phím**.
+- **macOS (.DMG / Mã nguồn):** Tải `viTek-20261128.1.001.dmg` từ [GitHub Releases](https://github.com/luongbinhf/viTek/releases) hoặc chạy `CONFIGURATION=Release scripts/install_dev.sh`. Chi tiết tại [docs/INSTALL.md](docs/INSTALL.md).
+- **iOS & iPadOS:** Chạy `xcodegen generate --spec Apps/iOS/project.yml`, build lên máy hoặc xem [hướng dẫn App Store / TestFlight](docs/APPSTORE.md).
+- **Linux · Windows · Android:** Build lõi Rust dùng chung bằng:
+  ```sh
+  cargo build --release --manifest-path CoreRust/Cargo.toml -p vitek-core
+  ```
+  Sau đó làm theo hướng dẫn riêng từng host: [Linux (`fcitx5-vitek`)](Apps/linux/fcitx5-vitek/README.md) · [Windows (`vitek-tsf`)](Apps/windows/vitek-tsf/README.md) · [Android (`viTek Keyboard`)](Apps/android/README.md).
 
-## Quy tắc phiên bản (`YYYYMMDD.X.YYY`) & Hiệu năng
+## Kiểm thử & Phiên bản (`YYYYMMDD.X.YYY`)
 
-- **Định dạng phát hành:** `YYYYMMDD` (ngày phát hành) · `X` (đợt phát hành trong ngày) · `YYY` (số build 3 chữ số trên macOS/GitHub Releases, vd. **`20261128.1.001`**; tự động bỏ số `0` đệm đầu trên iOS App Store Connect: **`20261128.1.1`**).
+Số phiên bản quản lý tại tệp `VERSION` (vd. **`20261128.1.001`** trên macOS/GitHub Releases; tự bỏ số `0` đệm đầu thành **`20261128.1.1`** trên App Store Connect).
 
 ```sh
-scripts/version.sh check                  # Kiểm tra đồng bộ macOS, iOS và Casks/vitek.rb
-swift test -Xswiftc -warnings-as-errors   # Unit tests Engine/Session/Repository (coi warning là lỗi)
-python3 -I scripts/generate_site_data.py --check # Kiểm dữ liệu + test vectors website khớp Swift engine
-node --test scripts/test_site.mjs         # Đối chiếu 849 vector Swift với engine JS trên website
-swift run -c release vitek-eval           # Đánh giá chính tả, song ngữ (oracle hint) & xếp hạng
-swift run -c release vitek-bench          # Benchmark CPU-thread time (ngưỡng CI p99 < 50 µs, exit 1 nếu vượt)
-swift run -c release vitek-prediction-bench # Benchmark tra gợi ý từ cục bộ (không gồm Emoji/UI/NSSpellChecker)
-scripts/release.sh --local                # Đóng gói DMG local kiểm thử
+# Apple & đặc tả chung
+scripts/version.sh check                                 # Đồng bộ VERSION, xcconfig & Casks/vitek.rb
+swift test -Xswiftc -warnings-as-errors                  # Engine, Session, CVitekCore & Repository tests
+swift run vitek-spec --check spec/test-vectors.json      # Kiểm định 1.057 vector vàng đa nền tảng
+swift run -c release vitek-eval                          # Đánh giá 7 suite chính tả, song ngữ & tiện ích
+swift run -c release vitek-bench                         # Benchmark CPU thread time (cổng CI p99 < 50 µs)
+
+# Đa nền tảng (Rust Core + Linux / Windows / Android)
+scripts/verify_rust_c_abi.sh                             # Rust 1.057 vector + C11 ABI smoke test
+scripts/verify_linux_fcitx5.sh                           # Adapter C++20 Linux Fcitx5 (13/13 kịch bản)
+scripts/verify_windows_tsf.sh                            # Adapter C++20 UTF-16 Windows TSF (13/13 kịch bản)
+scripts/verify_android_jni.sh                            # Cầu nối C11 JNI trên JVM (10/10 kịch bản)
+
+# Trang chủ & Web Playground
+python3 -I scripts/generate_site_data.py --check         # Kiểm dữ liệu site khớp Swift engine
+node --test scripts/test_site.mjs                        # Đối chiếu 855 vector Swift với JS engine
 ```
 
 ## Cấu trúc dự án
 
-| Đường dẫn | Trách nhiệm |
+| Đường dẫn | Vai trò |
 |---|---|
-| `Sources/VitekEngine` | Chính tả tiếng Việt, Telex/VNI, khử mơ hồ Anh–Việt & Smart Bypass (Swift thuần, không Foundation) |
-| `Sources/VitekSession` | `DocumentSession`, `InputSession`, gõ tắt động, gợi ý từ, `EmojiSuggestions`, `PersonalFrequency` & `TextConverter` |
-| `Sources/vitek-*` | CLI (`vitek`), benchmark phím (`vitek-bench`), benchmark gợi ý (`vitek-prediction-bench`) & công cụ từ vựng |
-| `Apps/macOS` | Host InputMethodKit (`viTek`), HUD `VI ↔ EN`, cửa sổ Cài đặt Liquid Glass, `UpdateChecker` SHA-256 & `viTekInstaller` |
-| `Apps/iOS` | App `viTekMobile`, bàn phím `viTekKeyboard` (công cụ `Aa`, bàn phím cứng, Split/1 tay), `viTekWidgets` & `UITests` |
-| `Apps/Shared` | Apple Intelligence (`WritingView`), `AppIntents`, `CloudSettingsSync`, `IOSKeyboardSettings`, `BrandMascot`, `PrivacyInfo.xcprivacy` |
-| `Tests` | Unit tests Engine/Session/Repository, Cocoa harness, Installer smoke test & kiểm thử tương thích macOS |
-| `Casks` & `site` | Homebrew Cask (`Casks/vitek.rb`) & trang chủ GitHub Pages tương tác (`site/`) |
-| `assets/brand` & `scripts` | Bộ nhận diện Cú Lạc + Logo + nền DMG Retina (`assets/brand/`) & script build/đóng gói/kiểm tra phiên bản |
-| `docs` | Kiến trúc, đặc tả engine, UX, cài đặt, hướng dẫn App Store, lộ trình & ma trận tương thích |
+| `Sources/VitekEngine` | Engine chính tả, Telex/VNI, khử mơ hồ Anh–Việt & Smart Bypass (Swift thuần) |
+| `Sources/VitekSession` | `DocumentSession`, `InputSession`, gõ tắt, gợi ý, `EmojiSuggestions`, `TextConverter`, `DiacriticRestorer` |
+| `Sources/CVitekCore*`, `Sources/vitek-*` | Header C11 ABI v1, `CVitekCore` tham chiếu, CLI (`vitek`), `vitek-spec`, benchmark & `vitek-eval` |
+| `CoreRust/vitek-core` | Lõi Rust thuần `std` (0 dependency, ~814 KB) xuất C11 ABI v1 cho Linux, Windows & Android |
+| `spec/` | Bộ kiểm thử vàng `test-vectors.json` (**1.057 vector**) khoá tương đương Swift ↔ Rust |
+| `Apps/macOS`, `Apps/iOS`, `Apps/Shared` | Host Apple: InputMethodKit, bàn phím iOS/iPadOS 120Hz, Widgets, Apple Intelligence & `PrivacyInfo.xcprivacy` |
+| `Apps/linux`, `Apps/windows`, `Apps/android` | Addon `fcitx5-vitek` (C++20), `vitek-tsf` (COM TSF UTF-16) & Android IME (C11 JNI, 0 `INTERNET`) |
+| `Tests/` | Unit tests Swift, `CVitekCoreSmoke` (C11), `InstallerSmoke` & QA tương thích macOS |
+| `Casks/`, `site/` | Homebrew Cask (`Casks/vitek.rb`) & trang chủ GitHub Pages tương tác (`site/`) |
+| `assets/brand/`, `scripts/` | Bộ nhận diện Cú Lạc, nền DMG Retina & script build/phát hành/kiểm thử |
+| `docs/` | Kiến trúc, đặc tả engine, UX, cài đặt, App Store, lộ trình đa nền tảng & tương thích |
 
 ## Đóng góp & Giấy phép
 
-Hoan nghênh mọi đóng góp và báo lỗi — xem [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md) và [mục lục tài liệu](docs/README.md).
+Xem [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md), [SOURCES.md](SOURCES.md) và [mục lục tài liệu](docs/README.md).
 
-**viTek** được phát hành mã nguồn mở theo **[Giấy phép MIT](LICENSE)** (`Copyright © 2026 Binh Luong / viTek Contributors`).
+**viTek** phát hành theo **[Giấy phép MIT](LICENSE)** (`Copyright © 2026 Binh Luong / viTek Contributors`).

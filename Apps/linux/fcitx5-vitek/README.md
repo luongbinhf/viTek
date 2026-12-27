@@ -9,6 +9,11 @@
 - **Chọn gợi ý 1 phím `Tab`** (tuỳ chọn `Tab hoặc Space` / `⌥Space`), chuyển chọn `Alt+Tab` / `Ctrl+N` / `Ctrl+P`, chọn nhanh `Alt+1..5`, `Esc` ẩn thanh hoặc khôi phục phím thô.
 - **Tiện ích tích hợp:** máy tính nhanh (`=45k*12`), shortcode Emoji (`:cuoi`), sửa đồng âm (`chỉnh chu` → `chỉn chu`), dấu câu thông minh & `{{cursor}}` trong gõ tắt.
 
+## Kiểm thử nhanh adapter (không cần cài Fcitx5)
+```bash
+scripts/verify_linux_fcitx5.sh
+```
+
 ## Build từ mã nguồn
 
 ```bash

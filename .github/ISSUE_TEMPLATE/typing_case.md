@@ -7,8 +7,8 @@ assignees: ''
 ---
 
 **1. Nền tảng & Phiên bản viTek**
-- Hệ điều hành: (vd. macOS 26.1 / iOS 26.2 / iPadOS)
-- Phiên bản viTek: (vd. `20261125.1.002`)
+- Hệ điều hành: (vd. macOS 26.1 / iOS 26.2 / Linux Wayland / Windows 11 / Android 16)
+- Phiên bản viTek: (vd. `20261128.1.001`)
 - Ứng dụng đang gõ: (vd. TextEdit, Chrome, VS Code, Safari, Tin nhắn)
 
 **2. Chuỗi phím đã gõ (chính xác từng phím)**

@@ -1,5 +1,7 @@
 # Cài viTek trên macOS
 
+> **Nền tảng khác:** [iOS / iPadOS (App Store / TestFlight)](APPSTORE.md) · [Linux (`fcitx5-vitek`)](../Apps/linux/fcitx5-vitek/README.md) · [Windows (`vitek-tsf`)](../Apps/windows/vitek-tsf/README.md) · [Android (`viTek Keyboard`)](../Apps/android/README.md).
+
 Bản build hiện tại dành cho máy Mac dùng chip **Apple Silicon**, chạy **macOS 14.0 (Sonoma)** trở lên. Để build từ mã nguồn, máy build cần Xcode SDK macOS 26+ và XcodeGen.
 
 ## Cách 1 — Cài từ DMG kéo thả trực quan
