@@ -9,3 +9,5 @@ DerivedData/
 /dist/
 /reports/
 .vscode/
+__pycache__/
+/CoreRust/target/

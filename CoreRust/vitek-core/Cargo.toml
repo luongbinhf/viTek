@@ -1,0 +1,15 @@
+[package]
+name = "vitek-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.80"
+description = "Pure-Rust, zero-dependency Vietnamese input method core exporting the viTek C11 ABI for Linux, Windows, and Android."
+
+[lib]
+name = "vitek_core"
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+
+[dev-dependencies]
