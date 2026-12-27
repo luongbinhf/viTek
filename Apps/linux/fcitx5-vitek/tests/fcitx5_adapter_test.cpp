@@ -128,8 +128,20 @@ void test_shortcuts_file_and_cursor_marker() {
     assert(trigger.move_caret_left_chars == 7);
 }
 
-void test_tab_accept_and_shift_tab_passthrough() {
+void test_suggestions_off_by_default() {
     VitekFcitx5Adapter adapter;
+    assert(!adapter.config().show_suggestions);
+    FocusContext focus{.program = "gedit", .supports_surrounding = true};
+    SurroundingSnapshot snap{.valid = true, .text_utf8 = "cơ sở dữ ", .cursor_cp = 9, .anchor_cp = 9};
+    auto resp = adapter.handle_key(char_key(' '), focus, snap);
+    assert(resp.pass_through);
+    assert(!adapter.has_candidates());
+}
+
+void test_tab_accept_and_shift_tab_passthrough() {
+    auto cfg = AdapterConfig::with_defaults();
+    cfg.show_suggestions = true;
+    VitekFcitx5Adapter adapter(cfg);
     FocusContext focus{.program = "gedit"};
     SurroundingSnapshot snap;
     snap.valid = true;
@@ -161,7 +173,9 @@ void test_tab_accept_and_shift_tab_passthrough() {
 }
 
 void test_cycling_ctrl_n_and_return_accept() {
-    VitekFcitx5Adapter adapter;
+    auto cfg = AdapterConfig::with_defaults();
+    cfg.show_suggestions = true;
+    VitekFcitx5Adapter adapter(cfg);
     FocusContext focus{.program = "gedit", .supports_surrounding = true};
     SurroundingSnapshot snap{.valid = true, .text_utf8 = "=45k*12", .cursor_cp = 7, .anchor_cp = 7};
 
@@ -196,6 +210,7 @@ void test_cycling_ctrl_n_and_return_accept() {
 
 void test_tab_or_space_policy() {
     auto cfg = AdapterConfig::with_defaults();
+    cfg.show_suggestions = true;
     cfg.suggestion_accept_mode = SuggestionAcceptMode::TabOrSpace;
     VitekFcitx5Adapter adapter(cfg);
     FocusContext focus{.program = "gedit", .supports_surrounding = true};
@@ -228,7 +243,9 @@ void test_tab_or_space_policy() {
 }
 
 void test_inline_emoji_shortcode_replace() {
-    VitekFcitx5Adapter adapter;
+    auto cfg = AdapterConfig::with_defaults();
+    cfg.show_suggestions = true;
+    VitekFcitx5Adapter adapter(cfg);
     FocusContext focus{.program = "discord", .supports_surrounding = true};
     SurroundingSnapshot empty;
     for (char ch : std::string(":cuoi")) {
@@ -246,7 +263,9 @@ void test_inline_emoji_shortcode_replace() {
 }
 
 void test_homophone_correction_surrounding_replace() {
-    VitekFcitx5Adapter adapter;
+    auto cfg = AdapterConfig::with_defaults();
+    cfg.show_suggestions = true;
+    VitekFcitx5Adapter adapter(cfg);
     FocusContext focus{.program = "libreoffice", .supports_surrounding = true};
     const std::string text = "chỉnh chu ";
     SurroundingSnapshot snap{
@@ -323,6 +342,7 @@ void test_word_list_file_parser() {
 
 int main() {
     test_telex_and_vni_auto_detect();
+    test_suggestions_off_by_default();
     test_password_field_passthrough();
     test_terminal_auto_en_and_per_app_memory();
     test_escape_restores_raw_keys();
@@ -336,6 +356,6 @@ int main() {
     test_edit_previous_word_and_english_safety();
     test_word_list_file_parser();
 
-    std::cout << "PASS fcitx5_adapter_test (13/13 scenarios)\n";
+    std::cout << "PASS fcitx5_adapter_test (14/14 scenarios)\n";
     return 0;
 }

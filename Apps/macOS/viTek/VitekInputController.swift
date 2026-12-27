@@ -542,11 +542,12 @@ final class VitekInputController: IMKInputController {
     }
 
     /// IMK transports the clause highlight separately from the AppKit underline.
+    /// Zero underline whenever `underlineComposition` is off — including Chromium/Electron.
     private func markedText(_ text: String) -> NSAttributedString {
         if !underlines {
             return NSAttributedString(string: text, attributes: [
                 .markedClauseSegment: kTSMHiliteNoHilite,
-                .underlineStyle: caretHidden ? NSUnderlineStyle.single.rawValue : 0,
+                .underlineStyle: 0,
                 .underlineColor: NSColor.clear
             ])
         }
@@ -557,12 +558,18 @@ final class VitekInputController: IMKInputController {
 
     // MARK: Suggestions
 
-    /// Only the latest key may publish a bar. IMK and panel access stay on the main thread,
-    /// while the two workers receive only values and never hold an IMK client.
+    /// Debounced, flicker-free lookup: cancels only the superseded pending request and keeps any
+    /// already-visible bar steady until fresh candidates arrive (or return empty).
     private func scheduleSuggestions() {
-        hideSuggestions()
-        guard settings.effectiveShowSuggestions, session.isVietnamese else { return }
-        perform(#selector(startSuggestionTask), with: nil, afterDelay: caretHidden ? 0.12 : 0)
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(startSuggestionTask), object: nil)
+        suggestionTask?.cancel()
+        suggestionTask = nil
+        suggestionRequests.invalidate()
+        guard settings.effectiveShowSuggestions, session.isVietnamese else {
+            hideSuggestions()
+            return
+        }
+        perform(#selector(startSuggestionTask), with: nil, afterDelay: caretHidden ? 0.13 : 0.065)
     }
 
     // IMK schedules this selector on its main run loop after the key reaches the client.
@@ -608,7 +615,11 @@ final class VitekInputController: IMKInputController {
         await Diagnostics.delaySuggestionDelivery()
         #endif
         Diagnostics.log("suggest: completed candidates=\(words.count) cancelled=\(Task.isCancelled)")
-        guard !Task.isCancelled, !words.isEmpty else { return }
+        guard !Task.isCancelled else { return }
+        guard !words.isEmpty else {
+            hideSuggestions()
+            return
+        }
         let line: NSRect
         if caretHidden {
             let bundleID = client.bundleIdentifier()

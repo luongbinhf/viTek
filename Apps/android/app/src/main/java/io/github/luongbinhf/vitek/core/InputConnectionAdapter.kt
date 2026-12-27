@@ -5,10 +5,21 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 
 /**
- * Verified InputConnection adapter guarding password/incognito/structured ASCII fields
- * and checking surrounding text before deleting any suffix.
+ * Verified zero-underline InputConnection adapter:
+ * - Guards password, incognito (`IME_FLAG_NO_PERSONALIZED_LEARNING`), and structured ASCII fields.
+ * - Uses minimal UTF-16 diff (`deleteSurroundingText` + `commitText`) instead of `setComposingText`,
+ *   avoiding Android's composing underline and Chrome/WebView duplication glitches.
  */
 object InputConnectionAdapter {
+    class DirectCommittedState {
+        var displayed: String = ""
+            internal set
+
+        fun reset() {
+            displayed = ""
+        }
+    }
+
     fun shouldForceEnglish(info: EditorInfo?): Boolean {
         if (info == null) return false
         val klass = info.inputType and InputType.TYPE_MASK_CLASS
@@ -42,35 +53,42 @@ object InputConnectionAdapter {
         return ic?.getTextBeforeCursor(maxChars, 0)?.toString() ?: ""
     }
 
-    fun applyCommands(ic: InputConnection?, commands: List<VitekCoreBridge.Command>) {
-        if (ic == null) return
+    /**
+     * Applies engine commands directly as committed text using minimal UTF-16 prefix diff.
+     * Never calls `setComposingText`, guaranteeing zero composing underline on Android.
+     */
+    fun applyDirectCommands(
+        ic: InputConnection?,
+        state: DirectCommittedState,
+        commands: List<VitekCoreBridge.Command>
+    ) {
+        if (ic == null || commands.isEmpty()) return
+        if (state.displayed.isNotEmpty()) {
+            val before = textBeforeCaret(ic, maxChars = state.displayed.length + 4)
+            if (before.isNotEmpty() && !before.endsWith(state.displayed)) {
+                state.reset()
+            }
+        }
         ic.beginBatchEdit()
         try {
             for (cmd in commands) {
                 when (cmd.kind) {
                     VitekCoreBridge.Command.Kind.MARK -> {
-                        if (cmd.text.isEmpty()) {
-                            ic.finishComposingText()
-                        } else {
-                            ic.setComposingText(cmd.text, 1)
-                        }
+                        applyMinimalDiff(ic, state.displayed, cmd.text)
+                        state.displayed = cmd.text
                     }
                     VitekCoreBridge.Command.Kind.INSERT -> {
-                        ic.commitText(cmd.text, 1)
+                        applyMinimalDiff(ic, state.displayed, cmd.text)
+                        state.displayed = ""
                     }
                     VitekCoreBridge.Command.Kind.MOVE_CARET_LEFT -> {
-                        val before = textBeforeCaret(ic, maxChars = cmd.backUtf16 + 16)
-                        if (before.length >= cmd.backUtf16) {
-                            val target = before.length - cmd.backUtf16
+                        if (cmd.backUtf16 > 0) {
                             val extracted = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
                             if (extracted != null) {
                                 val caret = extracted.selectionStart - cmd.backUtf16
                                 if (caret >= 0) {
                                     ic.setSelection(caret, caret)
                                 }
-                            } else {
-                                @Suppress("UNUSED_VARIABLE")
-                                val unused = target
                             }
                         }
                     }
@@ -82,30 +100,41 @@ object InputConnectionAdapter {
         }
     }
 
+    private fun applyMinimalDiff(ic: InputConnection, current: String, target: String) {
+        val maxCommon = minOf(current.length, target.length)
+        var common = 0
+        while (common < maxCommon && current[common] == target[common]) {
+            common += 1
+        }
+        // Keep UTF-16 surrogate pairs intact.
+        if (common > 0 && Character.isHighSurrogate(current[common - 1])) {
+            common -= 1
+        }
+        val deleteLen = current.length - common
+        if (deleteLen > 0) {
+            ic.deleteSurroundingText(deleteLen, 0)
+        }
+        if (common < target.length) {
+            ic.commitText(target.substring(common), 1)
+        }
+    }
+
     fun replaceVerifiedSuffix(
         ic: InputConnection?,
+        state: DirectCommittedState,
         expectedSuffix: String,
-        replacement: String,
-        composingText: String
+        replacement: String
     ): Boolean {
         if (ic == null) return false
-        val before = textBeforeCaret(ic, maxChars = expectedSuffix.length + composingText.length + 16)
-        val combined = if (composingText.isEmpty()) before else before + composingText
-        if (!combined.endsWith(expectedSuffix)) {
+        val before = textBeforeCaret(ic, maxChars = expectedSuffix.length + state.displayed.length + 16)
+        if (!before.endsWith(expectedSuffix)) {
             return false
         }
         ic.beginBatchEdit()
         try {
-            if (composingText.isNotEmpty()) {
-                ic.setComposingText("", 1)
-                val extraDelete = expectedSuffix.length - composingText.length
-                if (extraDelete > 0) {
-                    ic.deleteSurroundingText(extraDelete, 0)
-                }
-            } else {
-                ic.deleteSurroundingText(expectedSuffix.length, 0)
-            }
+            ic.deleteSurroundingText(expectedSuffix.length, 0)
             ic.commitText(replacement, 1)
+            state.reset()
         } finally {
             ic.endBatchEdit()
         }

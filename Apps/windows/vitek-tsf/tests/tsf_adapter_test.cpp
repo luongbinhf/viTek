@@ -88,14 +88,52 @@ void test_escape_restores_raw_keys() {
     for (char ch : std::string("vieetj")) {
         auto p = adapter.handle_key(char_key(static_cast<unsigned char>(ch)), focus, TsfSurroundingSnapshot{});
         assert(p.eat_key);
+        assert(!p.update_composition_utf16.has_value());
     }
     assert(adapter.current_composition_utf8() == "việt");
 
     TsfKeyInput esc;
     esc.special = TsfSpecialKey::Escape;
     auto p = adapter.handle_key(esc, focus, TsfSurroundingSnapshot{});
-    assert(p.eat_key && p.end_composition);
-    assert(utf16_to_utf8(p.commit_utf16) == "vieetj");
+    assert(p.eat_key && !p.update_composition_utf16.has_value());
+    // Minimal diff: "việt" -> "vieetj" preserves common prefix "vi" (2 UTF-16 units).
+    assert(p.delete_before_caret_utf16 == 2);
+    assert(utf16_to_utf8(p.commit_utf16) == "eetj");
+}
+
+void test_default_zero_underline_and_no_suggestions() {
+    VitekTsfAdapter adapter;
+    assert(!adapter.config().use_composition_underline);
+    assert(!adapter.config().show_suggestions);
+    WindowsFocusContext focus{.exe_name = "notepad.exe"};
+    std::u16string doc;
+    for (unsigned char ch : std::string("Tooi yeeu tieengs Vieetj ")) {
+        const auto plan = adapter.handle_key(char_key(ch), focus, TsfSurroundingSnapshot{});
+        assert(!plan.update_composition_utf16.has_value());
+        assert(!plan.end_composition);
+        assert(!adapter.has_candidates());
+        if (plan.delete_before_caret_utf16 > 0 && plan.delete_before_caret_utf16 <= doc.size()) {
+            doc.erase(doc.size() - plan.delete_before_caret_utf16);
+        }
+        doc.append(plan.commit_utf16);
+        if (!plan.eat_key) {
+            doc.push_back(static_cast<char16_t>(ch));
+        }
+    }
+    assert(utf16_to_utf8(doc) == "Tôi yêu tiếng Việt ");
+}
+
+void test_direct_committed_external_caret_move_safety() {
+    VitekTsfAdapter adapter;
+    WindowsFocusContext focus{.exe_name = "notepad.exe"};
+    (void)adapter.handle_key(char_key('v'), focus, TsfSurroundingSnapshot{});
+    (void)adapter.handle_key(char_key('i'), focus, TsfSurroundingSnapshot{});
+    assert(adapter.is_composing());
+    // Caret moved elsewhere: surrounding no longer ends with "vi"
+    TsfSurroundingSnapshot moved{.valid = true, .before_caret_utf16 = utf8_to_utf16("other ")};
+    auto p = adapter.handle_key(char_key('e'), focus, moved);
+    assert(p.delete_before_caret_utf16 == 0);
+    assert(utf16_to_utf8(p.commit_utf16) == "e");
 }
 
 void test_shortcut_cursor_utf16_backtrack() {
@@ -111,7 +149,9 @@ void test_shortcut_cursor_utf16_backtrack() {
 }
 
 void test_tab_accept_and_shift_tab_passthrough() {
-    VitekTsfAdapter adapter;
+    auto cfg = TsfConfig::with_defaults();
+    cfg.show_suggestions = true;
+    VitekTsfAdapter adapter(cfg);
     WindowsFocusContext focus{.exe_name = "winword.exe"};
     TsfSurroundingSnapshot snap{.valid = true, .before_caret_utf16 = utf8_to_utf16("cơ sở dữ ")};
 
@@ -134,7 +174,9 @@ void test_tab_accept_and_shift_tab_passthrough() {
 }
 
 void test_inline_calculator_dual_output_and_cycle() {
-    VitekTsfAdapter adapter;
+    auto cfg = TsfConfig::with_defaults();
+    cfg.show_suggestions = true;
+    VitekTsfAdapter adapter(cfg);
     WindowsFocusContext focus{.exe_name = "excel.exe"};
     for (char ch : std::string("=45k*1")) {
         (void)adapter.handle_key(char_key(static_cast<unsigned char>(ch)), focus, TsfSurroundingSnapshot{});
@@ -159,6 +201,7 @@ void test_inline_calculator_dual_output_and_cycle() {
 
 void test_tab_or_space_policy() {
     auto cfg = TsfConfig::with_defaults();
+    cfg.show_suggestions = true;
     cfg.suggestion_accept_mode = SuggestionAcceptMode::TabOrSpace;
     VitekTsfAdapter adapter(cfg);
     WindowsFocusContext focus{.exe_name = "notepad.exe"};
@@ -177,7 +220,9 @@ void test_tab_or_space_policy() {
 }
 
 void test_inline_emoji_utf16_surrogate_replace() {
-    VitekTsfAdapter adapter;
+    auto cfg = TsfConfig::with_defaults();
+    cfg.show_suggestions = true;
+    VitekTsfAdapter adapter(cfg);
     WindowsFocusContext focus{.exe_name = "discord.exe"};
     for (char ch : std::string(":cuoi")) {
         (void)adapter.handle_key(char_key(static_cast<unsigned char>(ch)), focus, TsfSurroundingSnapshot{});
@@ -192,7 +237,9 @@ void test_inline_emoji_utf16_surrogate_replace() {
 }
 
 void test_homophone_correction_utf16_replace() {
-    VitekTsfAdapter adapter;
+    auto cfg = TsfConfig::with_defaults();
+    cfg.show_suggestions = true;
+    VitekTsfAdapter adapter(cfg);
     WindowsFocusContext focus{.exe_name = "winword.exe"};
     const std::u16string before = utf8_to_utf16("chỉnh chu ");
     TsfSurroundingSnapshot snap{.valid = true, .before_caret_utf16 = before};
@@ -217,8 +264,10 @@ void test_smart_punctuation_and_edit_previous_word() {
     adapter.reset();
     TsfSurroundingSnapshot s_vi{.valid = true, .before_caret_utf16 = utf8_to_utf16("viêt")};
     auto r_vi = adapter.handle_key(char_key('j'), focus, s_vi);
-    assert(r_vi.eat_key && r_vi.delete_before_caret_utf16 == 4);
-    assert(r_vi.update_composition_utf16.has_value() && utf16_to_utf8(*r_vi.update_composition_utf16) == "việt");
+    assert(r_vi.eat_key && !r_vi.update_composition_utf16.has_value());
+    // Minimal diff: "viêt" -> "việt" keeps "vi", replaces only "êt" (2 UTF-16 units) with "ệt".
+    assert(r_vi.delete_before_caret_utf16 == 2);
+    assert(utf16_to_utf8(r_vi.commit_utf16) == "ệt");
 
     adapter.reset();
     TsfSurroundingSnapshot s_en{.valid = true, .before_caret_utf16 = utf8_to_utf16("test")};
@@ -241,6 +290,8 @@ void test_composition_terminated_cleanup() {
 
 int main() {
     test_utf16_surrogate_pair_roundtrip();
+    test_default_zero_underline_and_no_suggestions();
+    test_direct_committed_external_caret_move_safety();
     test_telex_and_vni_auto_detect();
     test_password_and_readonly_bypass();
     test_terminal_auto_en_and_per_app_memory();
@@ -254,6 +305,6 @@ int main() {
     test_smart_punctuation_and_edit_previous_word();
     test_composition_terminated_cleanup();
 
-    std::cout << "PASS tsf_adapter_test (13/13 scenarios)\n";
+    std::cout << "PASS tsf_adapter_test (15/15 scenarios)\n";
     return 0;
 }

@@ -15,10 +15,12 @@ import io.github.luongbinhf.vitek.core.VitekCoreBridge
  */
 class VitekInputMethodService : InputMethodService(), KeyPlaneView.KeyListener {
     private var bridge: VitekCoreBridge? = null
+    private val directState = InputConnectionAdapter.DirectCommittedState()
     private lateinit var stripView: SuggestionStripView
     private lateinit var keyPlane: KeyPlaneView
     private var currentCandidates: List<VitekCoreBridge.Candidate> = emptyList()
     private var vietnameseEnabled = true
+    private var showSuggestions = false
     private var incognitoOrSensitive = false
 
     override fun onCreate() {
@@ -37,6 +39,7 @@ class VitekInputMethodService : InputMethodService(), KeyPlaneView.KeyListener {
             orientation = LinearLayout.VERTICAL
         }
         stripView = SuggestionStripView(this) { _, cand -> acceptCandidate(cand) }
+        stripView.visibility = if (showSuggestions) View.VISIBLE else View.GONE
         keyPlane = KeyPlaneView(this, this)
         root.addView(stripView)
         root.addView(keyPlane)
@@ -45,6 +48,7 @@ class VitekInputMethodService : InputMethodService(), KeyPlaneView.KeyListener {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        directState.reset()
         val b = bridge ?: return
         incognitoOrSensitive = InputConnectionAdapter.isIncognitoOrSensitive(info)
         val forceEnglish = InputConnectionAdapter.shouldForceEnglish(info)
@@ -59,8 +63,9 @@ class VitekInputMethodService : InputMethodService(), KeyPlaneView.KeyListener {
     override fun onFinishInputView(finishingInput: Boolean) {
         val b = bridge
         if (b != null) {
-            InputConnectionAdapter.applyCommands(currentInputConnection, b.flush())
+            InputConnectionAdapter.applyDirectCommands(currentInputConnection, directState, b.flush())
         }
+        directState.reset()
         clearSuggestions()
         super.onFinishInputView(finishingInput)
     }
@@ -69,8 +74,9 @@ class VitekInputMethodService : InputMethodService(), KeyPlaneView.KeyListener {
         val b = bridge ?: return
         val ic = currentInputConnection ?: return
         val res = b.handleKey(ch.code, VitekCoreBridge.EVENT_CHARACTER)
-        InputConnectionAdapter.applyCommands(ic, res.commands)
+        InputConnectionAdapter.applyDirectCommands(ic, directState, res.commands)
         if (res.passThrough) {
+            directState.reset()
             ic.commitText(ch.toString(), 1)
         }
         updateSuggestions()
@@ -80,8 +86,9 @@ class VitekInputMethodService : InputMethodService(), KeyPlaneView.KeyListener {
         val b = bridge ?: return
         val ic = currentInputConnection ?: return
         val res = b.handleKey(0, VitekCoreBridge.EVENT_BACKSPACE)
-        InputConnectionAdapter.applyCommands(ic, res.commands)
+        InputConnectionAdapter.applyDirectCommands(ic, directState, res.commands)
         if (res.passThrough) {
+            directState.reset()
             ic.deleteSurroundingText(1, 0)
         }
         updateSuggestions()
@@ -91,7 +98,8 @@ class VitekInputMethodService : InputMethodService(), KeyPlaneView.KeyListener {
         val b = bridge ?: return
         val ic = currentInputConnection ?: return
         val res = b.handleKey(0, VitekCoreBridge.EVENT_BOUNDARY)
-        InputConnectionAdapter.applyCommands(ic, res.commands)
+        InputConnectionAdapter.applyDirectCommands(ic, directState, res.commands)
+        directState.reset()
         ic.commitText("\n", 1)
         clearSuggestions()
     }
@@ -99,7 +107,8 @@ class VitekInputMethodService : InputMethodService(), KeyPlaneView.KeyListener {
     override fun onToggleLanguage() {
         val b = bridge ?: return
         vietnameseEnabled = !vietnameseEnabled
-        InputConnectionAdapter.applyCommands(currentInputConnection, b.setVietnamese(vietnameseEnabled))
+        InputConnectionAdapter.applyDirectCommands(currentInputConnection, directState, b.setVietnamese(vietnameseEnabled))
+        directState.reset()
         keyPlane.setVietnamese(vietnameseEnabled)
         clearSuggestions()
     }
@@ -130,7 +139,8 @@ class VitekInputMethodService : InputMethodService(), KeyPlaneView.KeyListener {
             }
         }
         if (keyCode == KeyEvent.KEYCODE_ESCAPE && b.isComposing) {
-            InputConnectionAdapter.applyCommands(currentInputConnection, b.restoreRawKeys())
+            InputConnectionAdapter.applyDirectCommands(currentInputConnection, directState, b.restoreRawKeys())
+            directState.reset()
             clearSuggestions()
             return true
         }
@@ -142,20 +152,33 @@ class VitekInputMethodService : InputMethodService(), KeyPlaneView.KeyListener {
         val ic = currentInputConnection ?: return
         val insertion = if (cand.appendsSpace) "${cand.text} " else cand.text
         if (cand.expectedSuffix.isNotEmpty() && cand.replacementUtf16Len >= 0) {
-            if (InputConnectionAdapter.replaceVerifiedSuffix(ic, cand.expectedSuffix, insertion, b.composition())) {
+            if (InputConnectionAdapter.replaceVerifiedSuffix(ic, directState, cand.expectedSuffix, insertion)) {
                 b.discard()
             }
         } else {
+            val prevLen = directState.displayed.length
             b.discard()
-            ic.commitText(insertion, 1)
+            directState.reset()
+            ic.beginBatchEdit()
+            try {
+                if (prevLen > 0) {
+                    ic.deleteSurroundingText(prevLen, 0)
+                }
+                ic.commitText(insertion, 1)
+            } finally {
+                ic.endBatchEdit()
+            }
         }
         clearSuggestions()
     }
 
     private fun updateSuggestions() {
         val b = bridge ?: return
-        if (incognitoOrSensitive || !b.isVietnamese) {
+        if (!showSuggestions || incognitoOrSensitive || !b.isVietnamese) {
             clearSuggestions()
+            if (::stripView.isInitialized) {
+                stripView.visibility = View.GONE
+            }
             return
         }
         val before = InputConnectionAdapter.textBeforeCaret(currentInputConnection, 512)
@@ -163,6 +186,7 @@ class VitekInputMethodService : InputMethodService(), KeyPlaneView.KeyListener {
         val context = if (prefix.isEmpty() || before.endsWith(prefix)) before else before + prefix
         currentCandidates = b.suggest(context, prefix, 5)
         if (::stripView.isInitialized) {
+            stripView.visibility = if (currentCandidates.isEmpty()) View.GONE else View.VISIBLE
             stripView.render(currentCandidates)
         }
     }

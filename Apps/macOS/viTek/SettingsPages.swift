@@ -90,7 +90,7 @@ struct TypingPage: View {
                 Toggle("Tự học từ tiếng Anh khi nhấn Esc hoàn tác 2 lần",
                        isOn: $settings.autoLearnEnglishOnEscape)
                 Toggle("Sửa dấu từ vừa gõ (viêt| + j → việt)", isOn: $settings.editPreviousWord)
-                Toggle("Gạch chân chữ đang gõ", isOn: $settings.underlineComposition)
+                Toggle("Gạch chân chữ đang gõ (tuỳ chọn kiểu bộ gõ truyền thống)", isOn: $settings.underlineComposition)
             }
 
             Section("Dấu câu thông minh & Teencode") {

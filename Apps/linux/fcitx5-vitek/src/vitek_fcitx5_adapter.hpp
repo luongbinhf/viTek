@@ -40,7 +40,7 @@ struct AdapterConfig {
 
     bool vietnamese_enabled = true;
     bool remember_app_mode = true;
-    bool show_suggestions = true;
+    bool show_suggestions = false;
     SuggestionAcceptMode suggestion_accept_mode = SuggestionAcceptMode::Tab;
     bool edit_previous_word = true;
     bool smart_punctuation = true;

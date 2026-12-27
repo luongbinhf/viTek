@@ -363,24 +363,52 @@ TsfEditPlan VitekTsfAdapter::toggle_vietnamese(const WindowsFocusContext &focus)
 
 void VitekTsfAdapter::apply_commands(const VitekCommand *cmds, std::int32_t count, TsfEditPlan &plan) {
     const std::int32_t safe = std::min<std::int32_t>(count, 8);
+    auto append_minimal_diff = [&](const std::u16string &target_u16) {
+        std::size_t common = 0;
+        const std::size_t max_common = std::min(displayed_utf16_.size(), target_u16.size());
+        while (common < max_common && displayed_utf16_[common] == target_u16[common]) {
+            ++common;
+        }
+        if (common < displayed_utf16_.size()) {
+            plan.delete_before_caret_utf16 += static_cast<std::uint32_t>(displayed_utf16_.size() - common);
+        }
+        if (common < target_u16.size()) {
+            plan.commit_utf16.append(target_u16.substr(common));
+        }
+    };
     for (std::int32_t i = 0; i < safe; ++i) {
         const VitekCommand &cmd = cmds[i];
         if (cmd.kind == VITEK_CMD_MARK) {
             composition_utf8_.assign(cmd.text_utf8 != nullptr ? cmd.text_utf8 : "", cmd.text_len);
-            if (composition_utf8_.empty()) {
+            if (!config_.use_composition_underline) {
+                const std::u16string target_u16 = utf8_to_utf16(composition_utf8_);
+                append_minimal_diff(target_u16);
+                displayed_utf16_ = target_u16;
+            } else if (composition_utf8_.empty()) {
                 plan.end_composition = true;
             } else {
                 plan.update_composition_utf16 = utf8_to_utf16(composition_utf8_);
             }
         } else if (cmd.kind == VITEK_CMD_INSERT) {
-            if (!composition_utf8_.empty()) {
+            const std::string_view text(cmd.text_utf8 != nullptr ? cmd.text_utf8 : "", cmd.text_len);
+            if (!config_.use_composition_underline) {
+                if (!displayed_utf16_.empty() || !text.empty()) {
+                    append_minimal_diff(utf8_to_utf16(text));
+                }
+                displayed_utf16_.clear();
                 composition_utf8_.clear();
-                plan.end_composition = true;
-            }
-            if (cmd.text_utf8 != nullptr && cmd.text_len > 0) {
-                const std::string_view text(cmd.text_utf8, cmd.text_len);
-                plan.commit_utf16.append(utf8_to_utf16(text));
-                append_context(text);
+                if (!text.empty()) {
+                    append_context(text);
+                }
+            } else {
+                if (!composition_utf8_.empty()) {
+                    composition_utf8_.clear();
+                    plan.end_composition = true;
+                }
+                if (!text.empty()) {
+                    plan.commit_utf16.append(utf8_to_utf16(text));
+                    append_context(text);
+                }
             }
         } else if (cmd.kind == VITEK_CMD_MOVE_CARET_LEFT) {
             plan.move_caret_left_utf16 += cmd.back_utf16;
@@ -541,12 +569,29 @@ TsfEditPlan VitekTsfAdapter::handle_key(
     if (focus.is_password || focus.is_read_only) {
         vitek_session_discard(handle_.get());
         composition_utf8_.clear();
+        displayed_utf16_.clear();
         typed_context_utf8_.clear();
         last_was_space_ = false;
         clear_candidates(plan);
         sync_core_mode(false, plan);
         plan.eat_key = false;
         return plan;
+    }
+
+    if (!config_.use_composition_underline && !displayed_utf16_.empty() && surrounding.valid) {
+        const bool mismatch = surrounding.has_selection ||
+            surrounding.before_caret_utf16.size() < displayed_utf16_.size() ||
+            surrounding.before_caret_utf16.compare(
+                surrounding.before_caret_utf16.size() - displayed_utf16_.size(),
+                displayed_utf16_.size(),
+                displayed_utf16_
+            ) != 0;
+        if (mismatch) {
+            vitek_session_discard(handle_.get());
+            composition_utf8_.clear();
+            displayed_utf16_.clear();
+            clear_candidates(plan);
+        }
     }
 
     apply_focus_mode(focus, plan);
@@ -568,7 +613,10 @@ TsfEditPlan VitekTsfAdapter::handle_key(
         if (n > 0) {
             apply_commands(cmds.data(), n, plan);
             composition_utf8_.clear();
-            plan.end_composition = true;
+            displayed_utf16_.clear();
+            if (config_.use_composition_underline) {
+                plan.end_composition = true;
+            }
             clear_candidates(plan);
             plan.eat_key = true;
             last_was_space_ = false;
@@ -681,6 +729,10 @@ TsfEditPlan VitekTsfAdapter::handle_key(
         const std::string word = extract_trailing_word_utf8(before_utf8);
         if (!word.empty() && vitek_session_resume(handle_.get(), word.c_str())) {
             composition_utf8_ = word;
+            const std::u16string word_u16 = utf8_to_utf16(word);
+            if (!config_.use_composition_underline) {
+                displayed_utf16_ = word_u16;
+            }
             std::array<VitekCommand, 8> cmds{};
             bool pass = true;
             const std::int32_t n = vitek_session_handle_key(
@@ -695,7 +747,9 @@ TsfEditPlan VitekTsfAdapter::handle_key(
             apply_commands(cmds.data(), n, resumed);
             const bool changed = !pass && !composition_utf8_.empty() && composition_utf8_ != word;
             if (changed) {
-                resumed.delete_before_caret_utf16 = utf16_code_unit_count(word);
+                if (config_.use_composition_underline) {
+                    resumed.delete_before_caret_utf16 = static_cast<std::uint32_t>(word_u16.size());
+                }
                 resumed.eat_key = true;
                 last_was_space_ = false;
                 const std::uint32_t del_cp = utf8_cp_count(word);
@@ -707,6 +761,7 @@ TsfEditPlan VitekTsfAdapter::handle_key(
             }
             vitek_session_discard(handle_.get());
             composition_utf8_.clear();
+            displayed_utf16_.clear();
         }
     }
 
@@ -812,7 +867,12 @@ TsfEditPlan VitekTsfAdapter::accept_candidate(
             return plan;
         }
         const std::uint32_t suf_u16 = utf16_code_unit_count(cand.expected_suffix_utf8);
-        if (!composition_utf8_.empty()) {
+        if (!config_.use_composition_underline) {
+            plan.delete_before_caret_utf16 = suf_u16;
+            displayed_utf16_.clear();
+            composition_utf8_.clear();
+            vitek_session_discard(handle_.get());
+        } else if (!composition_utf8_.empty()) {
             const std::uint32_t comp_u16 = utf16_code_unit_count(composition_utf8_);
             if (suf_u16 > comp_u16) {
                 plan.delete_before_caret_utf16 = suf_u16 - comp_u16;
@@ -836,7 +896,13 @@ TsfEditPlan VitekTsfAdapter::accept_candidate(
     }
 
     vitek_session_discard(handle_.get());
-    if (!composition_utf8_.empty()) {
+    if (!config_.use_composition_underline) {
+        if (!displayed_utf16_.empty()) {
+            plan.delete_before_caret_utf16 = static_cast<std::uint32_t>(displayed_utf16_.size());
+            displayed_utf16_.clear();
+        }
+        composition_utf8_.clear();
+    } else if (!composition_utf8_.empty()) {
         composition_utf8_.clear();
         plan.end_composition = true;
     }
@@ -857,10 +923,11 @@ TsfEditPlan VitekTsfAdapter::flush() {
         static_cast<std::int32_t>(cmds.size())
     );
     apply_commands(cmds.data(), n, plan);
-    if (!composition_utf8_.empty()) {
-        composition_utf8_.clear();
+    if (config_.use_composition_underline && !composition_utf8_.empty()) {
         plan.end_composition = true;
     }
+    composition_utf8_.clear();
+    displayed_utf16_.clear();
     clear_candidates(plan);
     last_was_space_ = false;
     return plan;
@@ -869,6 +936,7 @@ TsfEditPlan VitekTsfAdapter::flush() {
 void VitekTsfAdapter::on_composition_terminated() {
     vitek_session_discard(handle_.get());
     composition_utf8_.clear();
+    displayed_utf16_.clear();
     candidates_.clear();
     selected_candidate_ = 0;
     did_cycle_selection_ = false;

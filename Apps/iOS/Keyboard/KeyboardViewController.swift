@@ -3484,7 +3484,8 @@ final class KeyboardViewController: UIInputViewController {
             domain: cachedANEDomain,
             personal: settings.personalFrequency,
             shortcuts: settings.shortcutTable,
-            rawPrefix: rawPrefix
+            rawPrefix: rawPrefix,
+            completePhrases: true
         ).prefix(3))
         candidates = next
         renderSuggestionsInPlace()

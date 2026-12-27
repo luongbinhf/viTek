@@ -109,5 +109,7 @@ private fun SettingsTab() {
     Text("Quyền riêng tư & Kiến trúc", style = MaterialTheme.typography.titleLarge)
     Text("• Lõi Rust thuần std (CoreRust/vitek-core) qua C11 ABI v1.")
     Text("• Không có GMS, Firebase hay analytics.")
+    Text("• Gõ trực tiếp không gạch chân (không dùng setComposingText).")
+    Text("• Thanh gợi ý mặc định tắt để gõ tập trung, không gây rối mắt.")
     Text("• Tự tắt học từ trên ô mật khẩu và chế độ ẩn danh trình duyệt.")
 }

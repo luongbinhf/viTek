@@ -99,7 +99,7 @@ FCITX_CONFIGURATION(
         this,
         "ShowSuggestions",
         _("Show Word Suggestions"),
-        true
+        false
     };
     Option<VitekSuggestionAcceptOption> suggestionAcceptMode{
         this,

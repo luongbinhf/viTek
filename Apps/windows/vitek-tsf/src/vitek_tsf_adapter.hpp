@@ -40,7 +40,8 @@ struct TsfConfig {
 
     bool vietnamese_enabled = true;
     bool remember_app_mode = true;
-    bool show_suggestions = true;
+    bool use_composition_underline = false;
+    bool show_suggestions = false;
     SuggestionAcceptMode suggestion_accept_mode = SuggestionAcceptMode::Tab;
     bool edit_previous_word = true;
     bool smart_punctuation = true;
@@ -186,6 +187,7 @@ private:
     std::unordered_map<std::string, bool> per_app_modes_;
     std::string last_exe_;
     std::string composition_utf8_;
+    std::u16string displayed_utf16_;
     std::string typed_context_utf8_;
     std::vector<TsfCandidate> candidates_;
     std::size_t selected_candidate_ = 0;
