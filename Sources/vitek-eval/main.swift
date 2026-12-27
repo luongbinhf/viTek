@@ -294,8 +294,16 @@ let (teencodeReport, teencodeOK) = runTransformSuite(name: "teencode_normalizati
 let punctuationChecks: [(String, Bool, String)] = [
     ("question_khong", SmartPunctuation.isLikelyVietnameseQuestion("bạn khỏe không"), "expected question"),
     ("question_bao_nhieu", SmartPunctuation.isLikelyVietnameseQuestion("cái này giá bao nhiêu"), "expected question"),
+    ("question_vocative", SmartPunctuation.isLikelyVietnameseQuestion("Bạn ăn cơm chưa anh"), "expected question"),
+    ("question_polite_hoi", SmartPunctuation.isLikelyVietnameseQuestion("Cho mình hỏi lịch họp chiều nay"), "expected question"),
+    ("question_choice_hay", SmartPunctuation.isLikelyVietnameseQuestion("Bạn uống trà hay cà phê"), "expected question"),
     ("non_question_khong_sao", !SmartPunctuation.isLikelyVietnameseQuestion("không sao"), "expected statement"),
     ("non_question_khong_co_gi", !SmartPunctuation.isLikelyVietnameseQuestion("không có gì"), "expected statement"),
+    ("non_question_di_dau_cung", !SmartPunctuation.isLikelyVietnameseQuestion("Đi đâu cũng được"), "expected statement"),
+    ("non_question_khong_biet", !SmartPunctuation.isLikelyVietnameseQuestion("Tôi không biết anh ấy đi đâu"), "expected statement"),
+    ("non_question_may_hom_nay", !SmartPunctuation.isLikelyVietnameseQuestion("Mấy hôm nay trời đẹp"), "expected statement"),
+    ("non_question_hay_qua", !SmartPunctuation.isLikelyVietnameseQuestion("Bài này hay quá"), "expected statement"),
+    ("non_question_hay_lam_di", !SmartPunctuation.isLikelyVietnameseQuestion("Bạn hãy làm đi"), "expected statement"),
     ("cap_after_period", SmartPunctuation.shouldCapitalizeNext(before: "Xin chào. "), "expected capitalize"),
     ("no_cap_after_tp", !SmartPunctuation.shouldCapitalizeNext(before: "Tại TP. "), "expected no capitalize"),
     ("no_cap_after_vv", !SmartPunctuation.shouldCapitalizeNext(before: "sách, vở v.v. "), "expected no capitalize"),
@@ -310,6 +318,8 @@ let glideNam = GlideDecoder.decode(sampledKeys: Array("nam"), previousWords: ["v
 let calcDual = WordPrediction.suggest(context: "=45k*12", prefix: "", limit: 3).map(\.text)
 let homophoneFix = WordPrediction.suggest(context: "chỉnh chu ", prefix: "", limit: 3).first?.text
 let homophoneShare = WordPrediction.suggest(context: "chia sẽ ", prefix: "", limit: 3).first?.text
+let homophone3Word = WordPrediction.suggest(context: "vô hình chung ", prefix: "", limit: 3).first?.text
+let completePhrase = WordPrediction.suggest(context: "cơ sở ", prefix: "", limit: 5, completePhrases: true).map(\.text)
 let utilityChecks: [(String, Bool, String)] = [
     ("glide_chao", glideChao.contains("chào"), "got \(glideChao)"),
     ("glide_viet_ctx", glideViet.contains("việt"), "got \(glideViet)"),
@@ -319,6 +329,8 @@ let utilityChecks: [(String, Bool, String)] = [
     ("number_spellout_currency", VietnameseNumbers.spellOut("1.250.000đ") == "Một triệu hai trăm năm mươi nghìn đồng", "spellOut mismatch"),
     ("homophone_chin_chu", homophoneFix == "chỉn chu", "got \(String(describing: homophoneFix))"),
     ("homophone_chia_se", homophoneShare == "chia sẻ", "got \(String(describing: homophoneShare))"),
+    ("homophone_3word_vo_hinh_chung", homophone3Word == "vô hình trung", "got \(String(describing: homophone3Word))"),
+    ("complete_phrase_du_lieu", completePhrase.contains("dữ liệu"), "got \(completePhrase)"),
 ]
 let (utilityReport, utilityOK) = runBoolSuite(name: "glide_and_utilities", checks: utilityChecks, threshold: 100.0)
 

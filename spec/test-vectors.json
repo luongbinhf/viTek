@@ -256,6 +256,24 @@
       "prefix" : ""
     },
     {
+      "context" : "vô hình chung ",
+      "expectedTop" : [
+        "vô hình trung"
+      ],
+      "limit" : 3,
+      "name" : "homophone.3word_vo_hinh_chung",
+      "prefix" : ""
+    },
+    {
+      "context" : "lổi chính tả ",
+      "expectedTop" : [
+        "lỗi chính tả"
+      ],
+      "limit" : 3,
+      "name" : "homophone.3word_loi_chinh_ta",
+      "prefix" : ""
+    },
+    {
       "context" : "JSON.par",
       "expectedTop" : [
         "parse"
@@ -379,6 +397,168 @@
       "expectedString" : ". ",
       "kind" : "doubleSpace",
       "name" : "double.statement_khong_co_gi"
+    },
+    {
+      "context" : "Bạn ăn cơm chưa anh",
+      "expectedString" : "? ",
+      "kind" : "doubleSpace",
+      "name" : "double.vocative_chua_anh"
+    },
+    {
+      "context" : "Cái này bao nhiêu ạ",
+      "expectedString" : "? ",
+      "kind" : "doubleSpace",
+      "name" : "double.vocative_bao_nhieu_a"
+    },
+    {
+      "context" : "Anh có rảnh không em",
+      "expectedString" : "? ",
+      "kind" : "doubleSpace",
+      "name" : "double.vocative_khong_em"
+    },
+    {
+      "context" : "Hôm nay trời đẹp nhỉ bạn",
+      "expectedString" : "? ",
+      "kind" : "doubleSpace",
+      "name" : "double.vocative_nhi_ban"
+    },
+    {
+      "context" : "Cho mình hỏi lịch họp chiều nay",
+      "expectedString" : "? ",
+      "kind" : "doubleSpace",
+      "name" : "double.polite_cho_minh_hoi"
+    },
+    {
+      "context" : "Xin hỏi đường ra bến xe",
+      "expectedString" : "? ",
+      "kind" : "doubleSpace",
+      "name" : "double.polite_xin_hoi"
+    },
+    {
+      "context" : "Bạn uống trà hay cà phê",
+      "expectedString" : "? ",
+      "kind" : "doubleSpace",
+      "name" : "double.choice_tra_ca_phe"
+    },
+    {
+      "context" : "Dùng Mac hay Windows",
+      "expectedString" : "? ",
+      "kind" : "doubleSpace",
+      "name" : "double.choice_mac_windows"
+    },
+    {
+      "context" : "Chọn cái này hay là cái kia",
+      "expectedString" : "? ",
+      "kind" : "doubleSpace",
+      "name" : "double.choice_hay_la"
+    },
+    {
+      "context" : "Đúng chứ",
+      "expectedString" : "? ",
+      "kind" : "doubleSpace",
+      "name" : "double.tag_dung_chu"
+    },
+    {
+      "context" : "Thật à",
+      "expectedString" : "? ",
+      "kind" : "doubleSpace",
+      "name" : "double.tag_that_a"
+    },
+    {
+      "context" : "Sao cơ",
+      "expectedString" : "? ",
+      "kind" : "doubleSpace",
+      "name" : "double.tag_sao_co"
+    },
+    {
+      "context" : "Đi đâu cũng được",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_di_dau_cung_duoc"
+    },
+    {
+      "context" : "Ai cũng biết điều đó",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_ai_cung_biet"
+    },
+    {
+      "context" : "Sao cũng được",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_sao_cung_duoc"
+    },
+    {
+      "context" : "Dù thế nào cũng ổn",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_du_the_nao"
+    },
+    {
+      "context" : "Khi nào xong thì báo mình nhé",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_khi_nao_thi"
+    },
+    {
+      "context" : "Bao giờ rảnh thì ghé chơi",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_bao_gio_thi"
+    },
+    {
+      "context" : "Tôi không biết anh ấy đi đâu",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_khong_biet_dau"
+    },
+    {
+      "context" : "Chưa rõ khi nào có kết quả",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_chua_ro"
+    },
+    {
+      "context" : "Mấy hôm nay trời đẹp",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_may_hom_nay"
+    },
+    {
+      "context" : "Mấy bạn này làm tốt lắm",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_may_ban_nay"
+    },
+    {
+      "context" : "Đẹp biết bao",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_dep_biet_bao"
+    },
+    {
+      "context" : "Bài này hay quá",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_hay_qua"
+    },
+    {
+      "context" : "Tôi thường hay đi bộ",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_thuong_hay"
+    },
+    {
+      "context" : "Bạn hãy làm đi",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_hay_lam_di"
+    },
+    {
+      "context" : "Có gì đâu",
+      "expectedString" : ". ",
+      "kind" : "doubleSpace",
+      "name" : "double.guard_co_gi_dau"
     },
     {
       "context" : "chào bạn ",

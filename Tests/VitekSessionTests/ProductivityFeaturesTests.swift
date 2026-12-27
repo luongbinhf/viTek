@@ -138,9 +138,26 @@ import VitekSession
         #expect(WordPrediction.suggest(context: ":cuoi", prefix: "", mode: .code).isEmpty)
 
         // Every entry in HomophoneHints must map to a strictly different target
+        #expect(HomophoneHints.allPairs.count >= 180)
         for (wrong, right) in HomophoneHints.allPairs {
             #expect(wrong != right, "identity homophone entry: \(wrong)")
         }
+
+        // 3-word homophone & spelling corrections
+        let voHinh = WordPrediction.suggest(context: "vô hình chung ", prefix: "")
+        #expect(voHinh.first?.text == "vô hình trung")
+        #expect(voHinh.first?.expectedReplacedSuffix == "vô hình chung ")
+        let loiChinhTa = WordPrediction.suggest(context: "lổi chính tả ", prefix: "")
+        #expect(loiChinhTa.first?.text == "lỗi chính tả")
+        let dutKinhNghiem = WordPrediction.suggest(context: "dút kinh nghiệm ", prefix: "")
+        #expect(dutKinhNghiem.first?.text == "rút kinh nghiệm")
+
+        // Additional s/x, tr/ch, d/gi/r, hỏi/ngã, c/t coverage
+        #expect(WordPrediction.suggest(context: "tập chung ", prefix: "").first?.text == "tập trung")
+        #expect(WordPrediction.suggest(context: "sữa lỗi ", prefix: "").first?.text == "sửa lỗi")
+        #expect(WordPrediction.suggest(context: "rủi do ", prefix: "").first?.text == "rủi ro")
+        #expect(WordPrediction.suggest(context: "đặt biệt ", prefix: "").first?.text == "đặc biệt")
+        #expect(WordPrediction.suggest(context: "bắc buộc ", prefix: "").first?.text == "bắt buộc")
 
         // Builtin office pack must not hijack the common Vietnamese word `ngay`
         let allPackAbbrs = ShortcutPack.builtinPacks.flatMap { $0.entries.map { $0.abbreviation.lowercased() } }

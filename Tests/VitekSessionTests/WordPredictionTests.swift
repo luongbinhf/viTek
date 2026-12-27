@@ -109,7 +109,24 @@ import VitekSession
             #expect(WordPrediction.words(context: context, prefix: "").first == expected)
         }
         #expect(PredictionLexicon.standard.rejectedEntryCount == 0)
-        #expect(PredictionLexicon.standard.wordCount > 400)
+        #expect(PredictionLexicon.standard.entryCount >= 1_500)
+        #expect(PredictionLexicon.standard.wordCount >= 900)
+    }
+
+    @Test func completePhrasesReturnWholeMultiWordPhrasesAndSuppressNoise() {
+        let coSo = WordPrediction.suggest(context: "cơ sở ", prefix: "", completePhrases: true)
+        #expect(coSo.contains { $0.text == "dữ liệu" && $0.source == .phrase })
+
+        let triTue = WordPrediction.suggest(context: "trí tuệ ", prefix: "", completePhrases: true)
+        #expect(triTue.contains { $0.text == "nhân tạo" && $0.source == .phrase })
+
+        let chucMung = WordPrediction.suggest(context: "chúc mừng ", prefix: "", completePhrases: true)
+        #expect(chucMung.contains { $0.text == "sinh nhật" && $0.source == .phrase })
+
+        // Noise suppression: 2-letter ASCII prefix without context or already-complete word returns []
+        #expect(WordPrediction.suggest(context: "ch", prefix: "ch", completePhrases: true).isEmpty)
+        #expect(WordPrediction.suggest(context: "tr", prefix: "tr", completePhrases: true).isEmpty)
+        #expect(WordPrediction.suggest(context: "người", prefix: "người", completePhrases: true).isEmpty)
     }
 
     @Test func codeKeepsSpellingAndNeverAddsSpace() {

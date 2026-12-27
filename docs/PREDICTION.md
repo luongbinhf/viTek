@@ -6,7 +6,13 @@
 - `PredictionLexicon`: bất biến, `Sendable`, dựng một lần; chỉ mục tiền tố 1–3 ký tự và cạnh tiếp nối cụm. Chuỗi được bỏ dấu chỉ để tra nhóm; kết quả phải thỏa từng dấu/chữ đã gõ. Cho phép truyền bộ `entries` riêng mà không đổi thuật toán.
 - `WordPrediction`: kiểm ranh giới, chọn văn bản/code, xếp hạng và bỏ trùng, trả tối đa 32 ứng viên (host dùng 5). Kết quả có `source`, `score`, `appendsSpace` và `insertion`.
 - `CodeCompletion`: hoàn tất từ vựng có giới hạn, phân biệt chữ hoa và thường, nhận diện identifier ASCII gồm `_`, `$`, chữ số sau ký tự đầu. Không học hoặc lưu lịch sử.
-- `WordCompletions` trên macOS: actor tra lõi cục bộ; chỉ gọi NSSpellChecker khi đang viết văn bản, tiền tố dài ít nhất hai ký tự, có dưới năm ứng viên cục bộ và chưa có cụm khớp.
+- `WordCompletions` trên macOS: actor tra lõi cục bộ siêu nhanh (`completePhrases: true`, **không còn gọi `NSSpellChecker`** để loại bỏ độ trễ 10–50 ms và các gợi ý rời rạc).
+
+## Mặc định yên tĩnh & Cụm từ hoàn chỉnh
+
+- **Tắt gợi ý mặc định trên cả 5 nền tảng** (macOS, iOS/iPadOS, Linux, Windows, Android) để trải nghiệm cài mới sạch 100%, không thanh nổi gây rối mắt.
+- Khi người dùng bật gợi ý (`completePhrases: true`): thanh không nhấp nháy giữa các phím (`debounce` 65 ms native / 130 ms Chromium), ưu tiên **cụm từ hoàn chỉnh 2–3 từ** (`"cơ sở "` → `"dữ liệu"`, `"trí tuệ "` → `"nhân tạo"`, `"chúc mừng "` → `"sinh nhật"`), và ẩn gợi ý vô nghĩa khi tiền tố chỉ dài 2 chữ cái không dấu hoặc đã là từ trọn vẹn trong từ điển.
+- `HomophoneHints` hỗ trợ cả **cụm 2 từ và 3 từ** (**313 cặp** sạch, ví dụ `"vô hình chung"` → `"vô hình trung"`, `"lổi chính tả"` → `"lỗi chính tả"`, `"dút kinh nghiệm"` → `"rút kinh nghiệm"`).
 
 ## Xếp hạng
 

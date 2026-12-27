@@ -41,6 +41,39 @@ import VitekSession
         #expect(SmartPunctuation.doubleSpacePunctuation(for: "Ngoài kia có sao") == ". ")
         #expect(SmartPunctuation.doubleSpacePunctuation(for: "Tôi gặp chú") == ". ")
         #expect(SmartPunctuation.doubleSpacePunctuation(for: "Đây là loa") == ". ")
+
+        // v2: vocative & polite tails
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Bạn ăn cơm chưa anh") == "? ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Cái này bao nhiêu ạ") == "? ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Anh có rảnh không em") == "? ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Hôm nay trời đẹp nhỉ bạn") == "? ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Đi rồi à anh") == "? ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Đúng chứ") == "? ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Thật à") == "? ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Sao cơ") == "? ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Cho mình hỏi lịch họp chiều nay") == "? ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Xin hỏi đường ra bến xe") == "? ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Bạn uống trà hay cà phê") == "? ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Họp sáng hay chiều") == "? ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Dùng Mac hay Windows") == "? ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Chọn cái này hay là cái kia") == "? ")
+
+        // v2: non-question false-positive guards
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Đi đâu cũng được") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Ai cũng biết điều đó") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Sao cũng được") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Dù thế nào cũng ổn") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Khi nào xong thì báo mình nhé") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Bao giờ rảnh thì ghé chơi") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Tôi không biết anh ấy đi đâu") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Chưa rõ khi nào có kết quả") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Mấy hôm nay trời đẹp") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Mấy bạn này làm tốt lắm") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Đẹp biết bao") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Bài này hay quá") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Tôi thường hay đi bộ") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Bạn hãy làm đi") == ". ")
+        #expect(SmartPunctuation.doubleSpacePunctuation(for: "Có gì đâu") == ". ")
     }
 
     @Test func snapsStraySpaceBeforePunctuationSafely() {
