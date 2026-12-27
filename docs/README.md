@@ -29,6 +29,7 @@
 | Nhu cầu | Tài liệu |
 |---|---|
 | Lộ trình tổng thể & các mốc đã hoàn thành | [ROADMAP.md](ROADMAP.md) |
+| Lộ trình cốt lõi (không gạch chân, tiên đoán, vốn từ & câu hỏi) | [CORE-EXPERIENCE-ROADMAP.md](CORE-EXPERIENCE-ROADMAP.md) |
 | Lộ trình & kiến trúc đa nền tảng (Rust Core, Linux, Windows, Android) | [MULTIPLATFORM-ROADMAP.md](MULTIPLATFORM-ROADMAP.md) |
 | Hướng dẫn đóng góp & kiểm thử trước khi gửi PR | [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Chính sách bảo mật & báo cáo lỗ hổng | [SECURITY.md](../SECURITY.md) |
