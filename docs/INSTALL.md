@@ -6,7 +6,7 @@ Bản build hiện tại dành cho máy Mac dùng chip **Apple Silicon**, chạy
 
 1. Tải `viTek-<version>.dmg` mới nhất tại [GitHub Releases](https://github.com/luongbinhf/viTek/releases).
 2. Mở tệp `.dmg`, kéo **Cài viTek** sang **Applications** để lưu trên máy, rồi mở **Cài viTek**.
-3. Bộ cài kiểm tra chữ ký bundle, cài nguyên tử `viTek.app` vào `~/Library/Input Methods/` và bật nguồn nhập **viTek**. Nếu macOS hỏi cho phép dùng nguồn nhập mới, hãy đồng ý.
+3. Bộ cài kiểm tra chữ ký mã của bundle viTek (bắt buộc chữ ký còn nguyên vẹn với bản ký từ bộ cài; cho phép chữ ký ad-hoc từ bộ cài ad-hoc cục bộ/CI), cài nguyên tử `viTek.app` vào `~/Library/Input Methods/` và bật nguồn nhập **viTek**. Nếu macOS hỏi cho phép dùng nguồn nhập mới, hãy đồng ý.
 4. Khi thấy **Đã cài và bật viTek thành công!**, gõ thử `vieetj` hoặc `vie65t` rồi nhấn dấu cách để ra “việt”, sau đó bấm **Hoàn tất**.
 
 > **Lưu ý Gatekeeper (khi dùng bản ad-hoc chưa gắn Developer ID):** Nếu macOS báo tệp tải từ Internet không xác minh được nhà phát triển, kéo **Cài viTek** vào `Applications` rồi chạy lệnh sau một lần trong Terminal trước khi mở:
@@ -32,15 +32,15 @@ Sau khi cài xong, mở **Cài viTek** trong `/Applications` một lần để k
 
 ## Kiểm tra trong TextEdit
 
-Chọn **viTek** trên thanh menu nguồn nhập (`🌐` hoặc `⌃ Space`), mở TextEdit và gõ `vieetj vie65t reset server ` → kết quả mong đợi là **`việt việt reset server `**. Trong **Cài đặt viTek → Thói quen gõ**, bạn có thể xem hoặc xóa điểm ưu tiên Telex/VNI đã học theo từng ứng dụng.
+Chọn **viTek** trên thanh menu nguồn nhập (`🌐` hoặc `⌃ Space`), mở TextEdit và gõ `vieetj vie65t reset server ` → kết quả mong đợi là **`việt việt reset server `**. Trong **Cài đặt viTek → Bộ gõ**, phần *Thói quen & Từ vựng đã học* cho phép bạn xem hoặc xoá điểm ưu tiên Telex/VNI và từ vựng đã học theo ứng dụng.
 
 ## Thanh gợi ý trong Chrome, Slack và VS Code
 
-Để hiện thanh gợi ý từ ngay cạnh con trỏ trong các ứng dụng Chromium/Electron, mở **Cài đặt viTek… → Kiểu gõ**, bật **Gợi ý từ** rồi bấm **Cấp quyền…** (chỉ là tuỳ chọn để đọc vị trí con trỏ qua Trợ năng; gõ tiếng Việt bình thường không cần quyền này).
+Để hiện thanh gợi ý từ ngay cạnh con trỏ trong các ứng dụng Chromium/Electron, mở **Cài đặt viTek… → Bộ gõ**, bật **Gợi ý từ** rồi bấm **Cấp quyền…** ở hàng *Quyền Trợ năng*. Đây là quyền tuỳ chọn (gõ tiếng Việt bình thường không cần): khi đã được cấp, nó dùng để đọc toạ độ con trỏ trong Chromium/Electron và bật thêm tap `.listenOnly` chỉ nghe `flagsChanged` đếm phím Command.
 
 ## Cập nhật và Gỡ bỏ
 
-- **Cập nhật 1 chạm trong ứng dụng:** Mở **Cài đặt viTek… → Giới thiệu → Kiểm tra bản cập nhật…**, bấm **Cập nhật bản mới** để viTek tự tải DMG, xác minh mã **SHA-256** và mở **Cài viTek** cập nhật nguyên tử.
+- **Cập nhật 1 chạm trong ứng dụng:** Mở **Cài đặt viTek… → Giới thiệu → Kiểm tra bản cập nhật…**, bấm **Cập nhật bản mới** để viTek tự tải DMG, bắt buộc xác minh tệp **SHA-256** và chữ ký mã của cả bộ cài lẫn bộ gõ con rồi mở **Cài viTek** cập nhật nguyên tử.
 - **Cập nhật bằng DMG / Homebrew:** Mở DMG mới hoặc chạy `brew upgrade --cask vitek` rồi mở **Cài viTek**; mọi cấu hình, gõ tắt và thói quen đã lưu được giữ nguyên.
 - **Gỡ cài đặt:** Chuyển sang nguồn nhập khác (ABC), xoá viTek khỏi **Cài đặt hệ thống → Bàn phím → Nhập văn bản**, sau đó xoá `/Applications/Cài viTek.app` và `~/Library/Input Methods/viTek.app` (hoặc chạy `brew uninstall --zap --cask vitek`).
 

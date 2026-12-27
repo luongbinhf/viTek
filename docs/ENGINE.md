@@ -84,9 +84,13 @@ Ràng buộc theo phụ âm đầu:
 | gạch (đ) | `dd` | `9` |
 | iê / yê / uyê rút gọn của viTek | `iw` / `iew`, `yw` / `uyw` (tuỳ chọn `quickTelexW`, mặc định bật) | — |
 | ư đứng riêng | `w` (tuỳ chọn `standaloneW`) | — |
-| ơ, ư một phím | `[ ]`, hoa `{ }` (tuỳ chọn `bracketVowels`) | — |
+| ơ, ư một phím | `[ ]`, hoa `{ }` (tuỳ chọn `bracketVowels`, mặc định tắt) | — |
+| phụ âm đầu rút gọn | `cc`→`ch`, `gg`→`gi`, `kk`→`kh`, `nn`→`ng`, `pp`→`ph`, `qq`→`qu`, `tt`→`th` (tuỳ chọn `quickStartConsonants`, mặc định tắt) | — |
+| phụ âm cuối rút gọn | `g`→`ng`, `h`→`nh`, `k`→`ch` ngay sau nguyên âm nếu hợp lệ (`quickEndConsonants`, mặc định tắt) | — |
+| khôi phục đảo phím tốc độ cao | `tieegns`→`tiếng`, `mihnf`→`mình` (`smartTypoRecovery`, mặc định bật; không bao giờ đụng từ tiếng Anh được bảo vệ) | — |
+| từ tiếng Anh ngoại lệ do ngường dùng thêm | `customEnglishWords` (danh sách viết thường luôn giữ literal; mặc định rỗng) | cùng cơ chế |
 
-Telex chuẩn vẫn dùng `vieetj` → `việt`. Tuỳ chọn gõ nhanh của viTek thêm `viw` → `viê`, `viwtj` → `việt`, `viwts` → `viết`, `vietwj` → `việt`, cũng như `ywus` → `yếu`, `quywts` → `quyết`, `chuywnj` → `chuyện`. `s` vẫn là dấu sắc; có thể đặt trước/sau `w`. Nhấn `w` lần nữa trả ký tự gốc (`viww` → `viw`, `vieww` → `view`, `chuyww` → `chuyw`); Backspace xoá ký tự đang hiển thị (`viê` → `vi`). Chữ hoa theo nguyên âm đã gõ, không theo phím modifier. Từ chưa hoàn chỉnh như `viê` vẫn theo quy tắc khôi phục chính tả khi kết thúc từ. Có thể tắt riêng trong Cài đặt → Telex.
+Telex chuẩn vẫn dùng `vieetj` → `việt`. Tuỳ chọn gõ nhanh của viTek thêm `viw` → `viê`, `viwtj` → `việt`, `viwts` → `viết`, `vietwj` → `việt`, cũng như `ywus` → `yếu`, `quywts` → `quyết`, `chuywnj` → `chuyện`. `s` vẫn là dấu sắc; có thể đặt trước/sau `w`. Nhấn `w` lần nữa trả ký tự gốc (`viww` → `viw`, `vieww` → `view`, `chuyww` → `chuyw`); Backspace xoá ký tự đang hiển thị (`viê` → `vi`). Chữ hoa theo nguyên âm đã gõ, không theo phím modifier. Từ chưa hoàn chỉnh như `viê` vẫn theo quy tắc khôi phục chính tả khi kết thúc từ. Có thể tắt riêng trong **Cài đặt → Bộ gõ → Tuỳ chọn Telex nâng cao**.
 
 Khi bật giữ từ tiếng Anh, `view` ưu tiên tiếng Anh ngay lúc đang soạn, kể cả khi ngữ cảnh trước đó thiên về tiếng Việt. Gõ tiếp `s`, `er`, `ing` giữ tiền tố đang thấy (`views`, `viewer`, `viewing`). Backspace từ `view` cho `vie`, từ `views` cho `view`; gõ lại chữ vừa xóa không mất ký tự. `vieww` vẫn là thao tác hủy `w` cho `view`. Do ưu tiên này, dùng `viwtj` hoặc `vietwj` để gõ `việt`; `viewtj` chỉ đọc thành `việt` khi tắt giữ từ tiếng Anh. `swiss` giữ đủ hai chữ `s` cuối, cùng quy tắc bảo vệ các từ tiếng Anh chứa phím thanh lặp.
 
@@ -131,7 +135,7 @@ Sau khi áp §2.5, engine trả `FinishedWord { text, keys, vietnamese }`:
 
 Cuối cùng là từ tiếng Anh (`keepEnglishWords`, chỉ với Telex): nếu viTek đã đổi từ, phím cuối là chữ cái thường (không phải phím dấu) và phím gốc viết thường nằm trong danh sách `EnglishWords`, thì trả phím gốc (`test` → `test`, `Reset` → `Reset`). Gõ dấu thanh ở cuối vẫn ra chữ Việt (`tets` → `tét`).
 
-Ngoài nhóm có phím lặp ở §3.4, danh sách còn 69 từ tiếng Anh thông dụng do dự án chọn. Mỗi từ trong nhóm 69 từ được `swift run vitek-wordlist /usr/share/dict/web2` kiểm lại là có xung đột thật, tức cách đọc tiếng Việt mang dấu thanh. Từ chỉ thêm dấu mũ/móc (`teen` → `tên`, `own` → `ơn`) không bao giờ vào danh sách: người gõ Telex thêm các dấu đó ngay khi gõ nguyên âm, nên đó là chữ Việt.
+Danh sách `EnglishWords.all` gồm **306 từ**: **215 từ** trong `repeatedToneKeyWords` (§3.4) và **91 từ** trong `EnglishWordList.list`. Tập 91 từ này được `swift run vitek-wordlist /usr/share/dict/web2` sinh lại và kiểm lại là có xung đột thật với cách đọc tiếng Việt (chi tiết nguồn gốc từng nhóm xem [SOURCES.md](../SOURCES.md)).
 
 Session áp gõ tắt lên `text`, rồi lên `keys` nếu `text` không khớp.
 
@@ -147,7 +151,7 @@ Layout bàn phím gõ thẳng `ư`, `ệ`… được nhận như chữ kèm d�
 
 ## 4. Giới hạn đã biết
 
-* Từ tiếng Anh ngoài danh sách vẫn có thể thành chữ Việt (`seem` → `sêm`, `wow` → `uơ`), và người quen gõ dấu thanh giữa từ phải gõ dấu ở cuối với 69 từ trong danh sách (`lits` → `lít`). Các ca này được ghim trong `RestoreTests.knownAmbiguities` và `EnglishWordsTests` để thay đổi nào cũng phải có chủ đích.
+* Từ tiếng Anh ngoài danh sách 306 từ (`EnglishWords.all`) vẫn có thể thành chữ Việt (`seem` → `sêm`, `wow` → `uơ`); ngường dùng quen gõ dấu thanh giữa từ chỉ được giữ tự động với các từ nằm trong `EnglishWords`, còn lại gõ dấu ở cuối từ (`lits` → `lít`). Các ca này được ghim trong `RestoreTests.knownAmbiguities` và `EnglishWordsTests` để thay đổi nào cũng phải có chủ đích.
 * `â`, `ă` đứng một mình không phải âm tiết nên hết từ sẽ về phím gốc (`aa` → `aa`).
 * Sửa từ đã chốt dựa vào việc ứng dụng trả đúng văn bản quanh con trỏ (`attributedSubstring`). Ứng dụng tự sửa chính tả (TextEdit với "Correct spelling automatically") có thể đã đổi từ trước khi viTek đọc lại, và Backspace ngay sau một lần tự sửa sẽ hoàn tác lần sửa đó.
 * Gợi ý từ và mở rộng gõ tắt được xử lý ở tầng `VitekSession` (xem [PREDICTION.md](PREDICTION.md)), không nằm trong `VitekEngine`.

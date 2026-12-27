@@ -3,7 +3,7 @@ name: Release
 on:
   push:
     tags:
-      - '20*.*.*'
+      - '20[0-9][0-9][0-9][0-9][0-9][0-9].[0-9]*.[0-9][0-9][0-9]'
   workflow_dispatch:
 
 permissions:
@@ -17,47 +17,114 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify version and run Swift tests
+      - name: Verify version, tag match, and Swift tests
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          scripts/version.sh check
-          swift test
+          version="$(scripts/version.sh check)"
+          if [[ "$REF_TYPE" == "tag" && "$REF_NAME" != "$version" ]]; then
+            echo "::error::Tag '$REF_NAME' does not match VERSION '$version'."
+            exit 1
+          fi
+          swift test -Xswiftc -warnings-as-errors
+          swift run -c release vitek-eval
+          swift run -c release vitek-bench
 
       - name: Install XcodeGen
         run: brew install xcodegen
 
       - name: Build macOS DMG
         env:
+          REF_TYPE: ${{ github.ref_type }}
           DEVELOPER_ID_APPLICATION: ${{ secrets.DEVELOPER_ID_APPLICATION }}
           DEVELOPMENT_TEAM: ${{ secrets.DEVELOPMENT_TEAM }}
           NOTARY_PROFILE: ${{ secrets.NOTARY_PROFILE }}
         run: |
-          if [[ -n "${DEVELOPER_ID_APPLICATION:-}" ]]; then
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            if [[ -z "${DEVELOPER_ID_APPLICATION:-}" ]]; then
+              echo "::error::Refusing to publish an unsigned/ad-hoc official release; configure DEVELOPER_ID_APPLICATION, DEVELOPMENT_TEAM, and NOTARY_PROFILE secrets."
+              exit 1
+            fi
             scripts/release.sh
           else
-            scripts/release.sh --adhoc
+            # workflow_dispatch runs a dry-run verification build without publishing a public release.
+            if [[ -n "${DEVELOPER_ID_APPLICATION:-}" ]]; then
+              scripts/release.sh
+            else
+              scripts/release.sh --adhoc
+            fi
           fi
           version="$(scripts/version.sh check)"
           sha="$(awk '{print $1; exit}' "dist/viTek-$version.dmg.sha256")"
-          scripts/generate_cask.sh "$version" "$sha" > dist/vitek.rb
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            scripts/generate_cask.sh "$version" "$sha" > dist/vitek.rb
+          else
+            scripts/generate_cask.sh --adhoc "$version" "$sha" > dist/vitek.rb
+          fi
 
-      - name: Verify iOS Simulator build
+      - name: Verify mounted DMG payload signatures
+        env:
+          REF_TYPE: ${{ github.ref_type }}
         run: |
-          xcodegen generate --spec Apps/iOS/project.yml
-          xcodebuild -project Apps/iOS/viTekMobile.xcodeproj -scheme viTekMobile -configuration Release \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/DerivedData-iOS \
-            CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES GCC_TREAT_WARNINGS_AS_ERRORS=YES build
+          version="$(scripts/version.sh check)"
+          mount_dir="$(mktemp -d)"
+          trap 'hdiutil detach "$mount_dir" -quiet 2>/dev/null || true; rm -rf "$mount_dir"' EXIT
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount_dir" "dist/viTek-$version.dmg" >/dev/null
+          codesign --verify --deep --strict "$mount_dir/Cài viTek.app"
+          codesign --verify --deep --strict "$mount_dir/Cài viTek.app/Contents/Helpers/viTek.app"
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            xcrun stapler validate "dist/viTek-$version.dmg"
+            spctl -a -vv "$mount_dir/Cài viTek.app"
+          fi
 
-      - name: Upload DMG to GitHub Release
+      - name: Verify iOS Simulator Release build & App Store checks
+        run: scripts/verify_appstore.sh
+
+      - name: Upload dry-run artifacts (workflow_dispatch only)
+        if: ${{ github.ref_type != 'tag' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitek-release-dryrun
+          path: |
+            dist/viTek-*.dmg
+            dist/viTek-*.dmg.sha256
+            dist/vitek.rb
+
+      - name: Publish immutable GitHub Release (tag pushes only)
+        if: ${{ github.ref_type == 'tag' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version="$(scripts/version.sh check)"
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "::error::Release '$version' already exists; refusing to --clobber published DMG/SHA-256 assets. Bump VERSION and create a new tag."
+            exit 1
+          fi
+          gh release create "$version" \
+            "dist/viTek-$version.dmg" \
+            "dist/viTek-$version.dmg.sha256" \
+            "dist/vitek.rb" \
+            --title "viTek $version" \
+            --generate-notes
+          # Verify the published Cask download URL is reachable (HTTP 200).
+          dmg_url="https://github.com/luongbinhf/viTek/releases/download/$version/viTek-$version.dmg"
+          curl -fsIL "$dmg_url" >/dev/null
+
+      - name: Sync SHA-256 Homebrew Cask back to main
+        if: ${{ github.ref_type == 'tag' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="$(scripts/version.sh check)"
-          tag="${GITHUB_REF_NAME:-$version}"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/viTek-*.dmg dist/viTek-*.dmg.sha256 dist/vitek.rb --clobber
-          else
-            gh release create "$tag" dist/viTek-*.dmg dist/viTek-*.dmg.sha256 dist/vitek.rb \
-              --title "viTek $version" \
-              --generate-notes
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B main origin/main
+          cp dist/vitek.rb Casks/vitek.rb
+          if ! git diff --quiet Casks/vitek.rb; then
+            git add Casks/vitek.rb
+            git commit -m "chore(cask): update SHA-256 for viTek $version"
+            git push origin main
           fi

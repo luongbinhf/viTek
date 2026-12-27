@@ -13,7 +13,12 @@ viTek là dự án **mã nguồn mở theo giấy phép [MIT](LICENSE)**. Mọi 
 
 ```sh
 scripts/version.sh check
-swift test
+python3 -I scripts/generate_site_data.py --check
+node --test scripts/test_site.mjs
+swift test -Xswiftc -warnings-as-errors
+swift run -c release vitek-eval
+swift run -c release vitek-bench
+scripts/run_macos_compatibility_checks.sh
 xcodegen generate --spec Apps/macOS/project.yml
 xcodebuild -project Apps/macOS/viTek.xcodeproj -scheme viTekInstaller \
   -configuration Debug -derivedDataPath build/DerivedData.noindex \
@@ -21,7 +26,9 @@ xcodebuild -project Apps/macOS/viTek.xcodeproj -scheme viTekInstaller \
   GCC_TREAT_WARNINGS_AS_ERRORS=YES build
 ```
 
-Khi sửa đường gõ, chạy thêm `swift run -c release vitek-bench`. Khi sửa host/gợi ý, kiểm trực tiếp theo [COMPATIBILITY.md](docs/COMPATIBILITY.md); ghi ứng dụng, phiên bản, phím gõ, kỳ vọng và kết quả. Không đánh dấu đạt nếu chỉ dán văn bản hoặc điền DOM.
+`scripts/version.sh bump build` đồng bộ luôn dòng `version` trong `Casks/vitek.rb`; phần `sha256` được cập nhật tự động từ `release.yml` khi build DMG phát hành thật (không tự sửa `sha256` thủ công).
+
+Khi sửa đường gõ, chạy thêm `swift run -c release vitek-bench` (đo CPU thread time và tự `exit(1)` nếu p99 ≥ 50 µs; script đã tự chạy trong CI). Các bài QA không chạy trong CI thông thường: `scripts/build_input_qa.sh` (QA tiêm phím thật `SystemKeyboardQA`/`FocusRaceQA`/`DelayedSuggestionQA`/`StressKeyboardQA` trên ứng dụng mục tiêu thật — chạy tay theo [COMPATIBILITY.md](docs/COMPATIBILITY.md)) và `CONFIRM_RESTART_IME=YES scripts/run_installed_ime_qa.sh` (**cảnh báo**: cố ý khởi động lại bộ gõ đang cài trên máy, chỉ chạy khi tự nguyện kiểm thử bản cài local). Khi sửa host/gợi ý, kiểm trực tiếp theo [COMPATIBILITY.md](docs/COMPATIBILITY.md); ghi ứng dụng, phiên bản, phím gõ, kỳ vọng và kết quả. Không đánh dấu đạt nếu chỉ dán văn bản hoặc điền DOM.
 
 Nếu sandbox chặn cache Swift, đặt `CLANG_MODULE_CACHE_PATH` và `SWIFTPM_MODULECACHE_OVERRIDE` vào thư mục tạm có quyền ghi. Các test Cocoa và build Xcode vẫn cần môi trường macOS phù hợp.
 

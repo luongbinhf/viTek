@@ -2,7 +2,7 @@
 
 > **Lưu ý về nền tảng:**
 > - **iOS & iPadOS (`viTekMobile` + `viTekKeyboard` + `viTekWidgets`):** phát hành chính thức qua **TestFlight & App Store**.
-> - **macOS (`viTek.app` / `viTekInstaller.app`):** bộ gõ dùng `InputMethodKit` (`~/Library/Input Methods`) không thể chạy trong App Sandbox của Mac App Store, nên phân phối qua **DMG ký Developer ID + Notarization** (`scripts/release.sh` và GitHub Releases).
+> - **macOS (`viTek.app` / `viTekInstaller.app`):** bộ gõ dùng `InputMethodKit` (`~/Library/Input Methods`) không thể chạy trong App Sandbox của Mac App Store, nên phân phối ngoài App Store qua **DMG** (`scripts/release.sh` và GitHub Releases). Bản release có tag trên GitHub Actions yêu cầu bắt buộc secrets Developer ID + Notarization (nếu chưa cấu hình secrets thì job release sẽ dừng chứ không phát hành bản ad-hoc); khi build thủ công bằng `scripts/release.sh --local` hoặc `--adhoc` thì bản DMG là bản ad-hoc chưa notarize.
 
 ---
 
@@ -24,7 +24,7 @@
 2. Vào **Certificates, Identifiers & Profiles** (developer.apple.com):
    - Đăng ký App Group: `group.io.github.luongbinhf.viTek`.
    - Kiểm tra 3 Bundle ID (Xcode Automatic Signing có thể tự tạo khi archive):
-     - `io.github.luongbinhf.viTek.mobile` (bật App Groups + iCloud Key-Value Storage)
+     - `io.github.luongbinhf.viTek.mobile` (bật App Groups + iCloud Key-Value Storage với KVS ID chung `$(TeamIdentifierPrefix)io.github.luongbinhf.viTek.kvs` trên cả macOS lẫn iOS)
      - `io.github.luongbinhf.viTek.mobile.keyboard` (bật App Groups)
      - `io.github.luongbinhf.viTek.mobile.widgets` (bật App Groups)
 3. Trong **App Store Connect → My Apps → `+` New App**:
@@ -69,7 +69,7 @@ Thêm 4 secrets vào **GitHub Repo → Settings → Secrets and variables → Ac
 - `ASC_ISSUER_ID`
 - `ASC_PRIVATE_KEY_BASE64` (`base64 -i AuthKey_YYYYYYYYYY.p8 | pbcopy`)
 
-Sau đó mở tab **Actions → App Store Connect (iOS / iPadOS) → Run workflow**.
+Sau đó mở tab **Actions → App Store Connect (iOS / iPadOS) → Run workflow** (mặc định `upload = false` chỉ chạy kiểm tra `scripts/verify_appstore.sh` và archive dry-run không upload; chỉ tick `upload = true` khi muốn đẩy thật lên TestFlight/App Store Connect). Luôn chạy `scripts/verify_appstore.sh` trước khi gửi duyệt.
 
 ---
 
@@ -79,7 +79,7 @@ Sau đó mở tab **Actions → App Store Connect (iOS / iPadOS) → Run workflo
 - **Tên:** `viTek - Bộ gõ tiếng Việt`
 - **Phụ đề (≤ 30 ký tự):** `Telex & VNI thông minh, riêng tư`
 - **Mô tả:**
-  > viTek là bộ gõ tiếng Việt thuần Swift hiện đại dành cho iPhone và iPad, xử lý 100% trên thiết bị và hoạt động đầy đủ ngay cả khi tắt "Cho phép truy cập đầy đủ".
+  > viTek là bộ gõ tiếng Việt thuần Swift hiện đại dành cho iPhone và iPad (**yêu cầu iOS / iPadOS 26.0 trở lên**), xử lý gõ và gợi ý 100% trên thiết bị, khai báo `RequestsOpenAccess = false` (không yêu cầu bật "Cho phép truy cập đầy đủ" để gõ tiếng Việt).
   >
   > **Tính năng nổi bật:**
   > - Tự động nhận diện Telex và VNI theo từng từ, hỗ trợ đặt dấu tự do, kiểu dấu mới (hoà) / cũ (hòa) và gõ tắt phụ âm.

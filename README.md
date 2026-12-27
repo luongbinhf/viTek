@@ -31,10 +31,10 @@ Gõ thử chuỗi `vieetj vie65t reset server userName github.com ` → kết qu
 ## Vì sao chọn viTek? (6 Ưu điểm cốt lõi)
 
 1. **100% Swift 6 Native — Không cầu nối FFI:** Một lõi thuần Swift duy nhất cho macOS, iOS và iPadOS; kiểm tra nghiêm ngặt `SWIFT_STRICT_CONCURRENCY = complete` với 0 cảnh báo.
-2. **Gõ không cần quyền Trợ năng (macOS) & Không cần Full Access (iOS):** Không cài đặt `CGEventTap` toàn cục (không rủi ro keylogger); bàn phím iOS hoạt động đầy đủ kể cả khi tắt *Cho phép truy cập đầy đủ* (`RequestsOpenAccess = false`).
+2. **Gõ không cần quyền Trợ năng (macOS) & Không cần Full Access (iOS):** Gõ tiếng Việt đi qua InputMethodKit chuẩn, không cài tap đọc phím chữ; khi đã có quyền Trợ năng chỉ có thể chạy thêm tap `.listenOnly` chỉ nhận `flagsChanged` (đếm nhấn Command, trả nguyên sự kiện). Bàn phím iOS khai báo `RequestsOpenAccess = false`.
 3. **Bảo vệ Tiếng Anh & Code thông minh:** Giữ nguyên hơn **304 từ tiếng Anh** thông dụng, khử mơ hồ theo ngữ cảnh (`been`, `soon`, `noon`, `lose`, `as`/`á`) và **Smart Token Bypass** cho `camelCase`, `snake_case`, URL, email, `self.view`.
 4. **Ổn định trên Web, Chrome & Electron:** Giao thức `DocumentSession` xác minh vùng UTF-16 trước khi sửa chữ, tương thích inline autocomplete trên Chrome/Safari/Spotlight và không dùng Backspace giả.
-5. **Tốc độ dưới micro-giây trên Apple Silicon:** Lõi gõ phím **0,88 µs** p50 (**2,54 µs** p99); gợi ý từ & Emoji cục bộ **20,5 µs** p50 (**72,9 µs** p99) — nhanh hơn >100× một khung hình 120Hz.
+5. **Hiệu năng micro-giây trên Apple Silicon:** Lõi gõ phím đo qua `vitek-bench` (CPU thread time, 52.400 phím, đường `.character` thật) đạt p50 **~1 µs** và p99 dưới **20 µs** (ngân sách cổng CI 50 µs; số thực tế thay đổi nhẹ theo tải máy).
 6. **Mã nguồn mở MIT, Dữ liệu sạch & Cập nhật SHA-256:** Không sao chép mã hay từ điển của bộ gõ khác ([SOURCES.md](SOURCES.md)); hỗ trợ cập nhật 1 chạm có xác minh mã băm **SHA-256**.
 
 ## Tính năng chính
@@ -46,7 +46,7 @@ Gõ thử chuỗi `vieetj vie65t reset server userName github.com ` → kết qu
 | **3. Thanh Tác vụ Nhanh `⌃⌥A` & Apple Intelligence** | Bảng nổi **`⌃⌥A`** tại con trỏ thay thế trực tiếp văn bản đang chọn · **5 chế độ Apple Intelligence `@Generable` trên thiết bị** (*Khôi phục dấu câu không dấu*, *Sửa chính tả đồng âm*, *Lịch sự công sở*, *Thân thiện*, *Phân tích mẫu Clipboard*) · `TextConverter` sửa lỗi font (**`VNI` / `TCVN3` → `Unicode NFC`**), bỏ dấu, đổi hoa/thường & **Apple Shortcuts** |
 | **4. Bàn phím iOS & iPadOS 26 Liquid Glass 120Hz** | Render trực tiếp **`< 0,5 ms`** không Auto Layout, phản hồi chạm **`0 ms`**, **gõ lướt nối chữ (`GlideDecoder`)** kèm vệt sáng Liquid Glass & bóng phóng đại **`UIGlassEffect`** · **Bố cục iPad Pro đầy đủ** (`Tab`, `;/:`, `, / !`, `. / ?`, tự thu gọn khi mở Floating Keyboard) · Hỗ trợ Một tay, Split Keyboard, Cầu nối Duo 3 chế độ & **Magic Keyboard** |
 
-> **Ghi chú quyền Trợ năng (macOS):** Gõ tiếng Việt, sửa từ vừa chốt và tự tắt tiếng Việt theo ứng dụng **không cần** quyền Trợ năng. Quyền này chỉ cần nếu bạn bật thanh gợi ý từ trong Chrome/Electron để đọc toạ độ con trỏ qua `AccessibilityCaret`.
+> **Ghi chú quyền Trợ năng (macOS):** Gõ tiếng Việt, sửa từ vừa chốt và tự tắt tiếng Việt theo ứng dụng **không cần** quyền Trợ năng. Nếu bạn đã cấp quyền Trợ năng (ví dụ để hiện thanh gợi ý trong Chrome/Electron), `CommandModifierMonitor` sẽ chạy thêm một `.listenOnly` session tap chỉ lắng nghe `flagsChanged` để nhận diện phím Command cho việc chốt từ trước phím tắt `⌘`. Tap này không nhận phím chữ và trả nguyên sự kiện.
 
 ## Cài đặt nhanh
 
@@ -69,11 +69,12 @@ Gõ thử chuỗi `vieetj vie65t reset server userName github.com ` → kết qu
 
 ```sh
 scripts/version.sh check                  # Kiểm tra đồng bộ macOS, iOS và Casks/vitek.rb
-swift test                                # Chạy toàn bộ unit tests
-swift run vitek "Tooi yeeu tieengs Vieetj"
-swift run -c release vitek-eval           # Đánh giá chính tả Telex/VNI, song ngữ & xếp hạng ngữ nghĩa
-swift run -c release vitek-bench          # Benchmark lõi gõ phím (Apple Silicon: < 1 µs p50 / < 5 µs p99)
-swift run -c release vitek-prediction-bench # Benchmark gợi ý cục bộ (20,5 µs p50 / 72,9 µs p99)
+swift test -Xswiftc -warnings-as-errors   # Unit tests Engine/Session/Repository (coi warning là lỗi)
+python3 -I scripts/generate_site_data.py --check # Kiểm dữ liệu + test vectors website khớp Swift engine
+node --test scripts/test_site.mjs         # Đối chiếu 849 vector Swift với engine JS trên website
+swift run -c release vitek-eval           # Đánh giá chính tả, song ngữ (oracle hint) & xếp hạng
+swift run -c release vitek-bench          # Benchmark CPU-thread time (ngưỡng CI p99 < 50 µs, exit 1 nếu vượt)
+swift run -c release vitek-prediction-bench # Benchmark tra gợi ý từ cục bộ (không gồm Emoji/UI/NSSpellChecker)
 scripts/release.sh --local                # Đóng gói DMG local kiểm thử
 ```
 

@@ -23,13 +23,13 @@ Các câu gọi gồm “Mở gợi ý viết trong viTek” và “Viết tiế
 
 Widget iOS **Gõ nhanh tiếng Việt** có cỡ nhỏ/vừa, nhắc `viw`, `viwtj`, `viwts`. Chạm widget mở `vitek://writing`. Chỉ đường dẫn điều hướng này và biến thể có dấu `/` cuối được chấp nhận; query, fragment, tài khoản, port hoặc đường dẫn khác bị bỏ qua. Đoạn nháp không truyền qua URL/widget.
 
-Widget được đóng gói trong ứng dụng iOS. Cần mở ứng dụng đã cài ít nhất một lần để hệ thống khám phá widget. Chưa có widget macOS riêng, ActivityKit Live Activity, Dynamic Island hay đẩy kết quả bằng APNs. Cập nhật trực tiếp hiện là tiến trình và kết quả streaming trong cửa sổ viết.
+Widget được đóng gói trong ứng dụng iOS. Cần mở ứng dụng đã cài ít nhất một lần để hệ thống khám phá widget. Chưa có widget macOS riêng, ActivityKit Live Activity (Dynamic Island kiểu Live Activities trên iOS) hay đẩy kết quả bằng APNs. (Trên macOS, viTek có panel nổi giao diện Dynamic Island riêng từ bản `20261127.1.001`, không phải ActivityKit Live Activity của iOS.) Cập nhật trực tiếp hiện là tiến trình và kết quả streaming trong cửa sổ viết.
 
 ## Neural Engine và phạm vi xác nhận
 
 Foundation Models quản lý việc chạy mô hình hệ thống. viTek không tuyên bố ép mọi phép tính lên Apple Neural Engine và không thêm một mô hình Core ML chỉ để bật tùy chọn phần cứng. `MLComputeUnits.cpuAndNeuralEngine` áp dụng cho mô hình Core ML tương ứng, không phải một cờ bật cho `SystemLanguageModel`.
 
-Bộ kiểm tích hợp gồm `AppleIntegrationCheck` (`ContinueWritingIntent`, URL điều hướng `vitek://writing`, từ chối URL chứa query) và XCTest UI trên iOS Simulator. Kiểm thử Simulator không thay thế cho việc xác nhận Siri bằng giọng nói, widget trên Home Screen hay hiệu năng Neural Engine trên thiết bị thật.
+Bộ kiểm tích hợp gồm `AppleIntegrationCheck` (`ContinueWritingIntent`, URL điều hướng `vitek://writing`, từ chối URL chứa query — biên dịch và chạy tự động qua `scripts/run_macos_compatibility_checks.sh` trong CI macOS) và XCTest UI `Apps/iOS/UITests/WritingNavigation.swift` trên iOS Simulator. Kiểm thử Simulator không thay thế cho việc xác nhận Siri bằng giọng nói, widget trên Home Screen hay hiệu năng Neural Engine trên thiết bị thật.
 
 ## Tài liệu Apple
 

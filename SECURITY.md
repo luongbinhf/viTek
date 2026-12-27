@@ -6,8 +6,8 @@
 
 - **Không thu thập văn bản đang gõ:** Toàn bộ xử lý Telex/VNI, chính tả, gõ tắt và gợi ý từ/Emoji (`VitekEngine`, `VitekSession`) thực thi hoàn toàn trong tiến trình của bộ gõ, không gửi dữ liệu gõ phím ra máy chủ bên ngoài.
 - **iOS / iPadOS (`RequestsOpenAccess = false`):** Bàn phím hoạt động đầy đủ ngay cả khi người dùng tắt *Cho phép truy cập đầy đủ*.
-- **macOS (`InputMethodKit`):** Không cài đặt global keylogger (`CGEventTap`) để gõ tiếng Việt. Quyền Trợ năng (`Accessibility`) hoàn toàn tuỳ chọn và chỉ dùng để đọc toạ độ con trỏ hiển thị thanh gợi ý trong Chromium/Electron.
-- **Cập nhật xác minh SHA-256:** Chức năng kiểm tra và tải bản cập nhật từ GitHub Releases luôn kiểm tra mã băm **SHA-256** và định danh bundle của `Cài viTek.app` trước khi mở bộ cài.
+- **macOS (`InputMethodKit`):** Không dùng `CGEventTap` để đọc hay chặn phím chữ khi gõ tiếng Việt. Nếu ngường dùng đã cấp quyền Trợ năng, viTek có thể chạy thêm một `.listenOnly` session tap chỉ nhận `flagsChanged` (không phím chữ, luôn trả nguyên sự kiện) để đếm phím Command giúp chốt từ trước phím tắt `⌘` nhả nhanh. Quyền Trợ năng là tuỳ chọn: ngoài việc bật tap đếm modifier trên, quyền này còn được `AccessibilityCaret` dùng chỉ để đọc toạ độ con trỏ (không đọc nội dung ô) hiển thị thanh gợi ý trong Chromium/Electron.
+- **Cập nhật xác minh SHA-256 & chữ ký mã:** Chức năng cập nhật từ GitHub Releases yêu cầu bắt buộc tệp mã băm **SHA-256** (từ chối cập nhật nếu thiếu file `.dmg.sha256`), kiểm tra định danh bundle và chữ ký mã (`SecStaticCode`) của cả `Cài viTek.app` lẫn `Contents/Helpers/viTek.app` trước khi mở bộ cài.
 
 ## Phiên bản được hỗ trợ
 

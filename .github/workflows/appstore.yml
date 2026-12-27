@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       upload:
-        description: 'Upload build to TestFlight / App Store Connect (requires Apple Developer secrets)'
+        description: 'Upload build to TestFlight / App Store Connect (default: dry-run verification only)'
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
@@ -22,10 +22,13 @@ jobs:
       - name: Verify version and Swift tests
         run: |
           scripts/version.sh check
-          swift test
+          swift test -Xswiftc -warnings-as-errors
 
       - name: Install XcodeGen
         run: brew install xcodegen
+
+      - name: Run App Store pre-flight checks
+        run: scripts/verify_appstore.sh
 
       - name: Check secrets
         if: ${{ inputs.upload }}

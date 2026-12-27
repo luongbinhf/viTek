@@ -31,10 +31,10 @@ Try typing `vieetj vie65t reset server userName github.com ` → expected result
 ## Why viTek? (6 Core Advantages)
 
 1. **100% Swift 6 Native — Zero FFI Bridges:** One shared pure-Swift core across macOS, iOS, and iPadOS, compiled under `SWIFT_STRICT_CONCURRENCY = complete` with zero warnings.
-2. **Type Without Accessibility (macOS) & Without Full Access (iOS):** Never installs a global `CGEventTap` keylogger; iOS keyboard runs completely offline with `RequestsOpenAccess = false`.
+2. **Type Without Accessibility (macOS) & Without Full Access (iOS):** Typing runs through standard InputMethodKit with no character-key tap; if Accessibility is already granted, an optional `.listenOnly` `flagsChanged`-only tap counts Command presses without reading text keys. iOS keyboard declares `RequestsOpenAccess = false`.
 3. **Smart English & Code Protection:** Protects **304+ everyday English words**, disambiguates sentence context (`been`, `soon`, `noon`, `lose`, `as`/`á`), and applies **Smart Token Bypass** for `camelCase`, `snake_case`, URLs, emails, and `self.view`.
 4. **Rock-Solid in Browsers & Electron:** `DocumentSession` verifies UTF-16 ranges before replacing text, supports Chrome/Safari/Spotlight inline autocomplete, and avoids synthetic Backspace hacks.
-5. **Sub-Microsecond Speed on Apple Silicon:** Core engine latency **0.88 µs** p50 (**2.54 µs** p99); local word & emoji prediction **20.5 µs** p50 (**72.9 µs** p99) — over 100× faster than a 120Hz frame.
+5. **Microsecond Latency on Apple Silicon:** Measured by `vitek-bench` (CPU thread time, 52,400 keys, real `.character` path) at **~1 µs** p50 and under **20 µs** p99 (CI gate: 50 µs p99; actual numbers vary slightly with machine load).
 6. **MIT Open Source, Clean Data & SHA-256 Updates:** Strict clean-room provenance ([SOURCES.md](SOURCES.md)) and 1-click **SHA-256 verified** updates from GitHub Releases.
 
 ## Key Features
@@ -67,11 +67,12 @@ Try typing `vieetj vie65t reset server userName github.com ` → expected result
 
 ```sh
 scripts/version.sh check                  # Verify macOS, iOS & Casks/vitek.rb versions match
-swift test                                # Run full unit test suite
-swift run vitek "Tooi yeeu tieengs Vieetj"
-swift run -c release vitek-eval           # Orthography, bilingual & semantic ranking evaluation
-swift run -c release vitek-bench          # Core engine benchmark (< 1 µs p50 / < 5 µs p99)
-swift run -c release vitek-prediction-bench # Prediction benchmark (20.5 µs p50 / 72.9 µs p99)
+swift test -Xswiftc -warnings-as-errors   # Engine/Session/Repository unit tests (warnings as errors)
+python3 -I scripts/generate_site_data.py --check # Verify website data & vectors match Swift engine
+node --test scripts/test_site.mjs         # Check 849 Swift vectors against web playground engine
+swift run -c release vitek-eval           # Orthography, bilingual (oracle hint) & semantic ranking
+swift run -c release vitek-bench          # CPU-thread-time bench (CI gate p99 < 50 µs, exits 1 on breach)
+swift run -c release vitek-prediction-bench # Local word lookup bench (excludes Emoji/UI/NSSpellChecker)
 scripts/release.sh --local                # Build local test DMG
 ```
 
