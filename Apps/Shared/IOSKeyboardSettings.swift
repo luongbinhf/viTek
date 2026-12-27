@@ -3,6 +3,9 @@ import Foundation
 import Observation
 import VitekEngine
 import VitekSession
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
 
 /// Shared preferences between the iOS container app (`viTekMobile`) and the keyboard extension
 /// (`viTekKeyboard`) via an Apple App Group container, with graceful fallback to `.standard`.
@@ -25,11 +28,11 @@ final class IOSKeyboardSettings {
 
     private enum Key: String {
         case toneStyle, spellCheck, restoreInvalidWords, keepEnglishWords
-        case quickStartConsonants, quickEndConsonants, smartTypoRecovery
+        case quickStartConsonants, quickEndConsonants, smartTypoRecovery, editPreviousWord
         case vietnameseEnabled, shortcutsInEnglishMode
         case oneHandedMode, splitLandscapeKeyboard, flickDownSymbols, glideTypingEnabled
         case showSuggestions, hapticFeedback, keyClickSound
-        case autoCapitalization, doubleSpacePeriod, showNumberRow
+        case autoCapitalization, doubleSpacePeriod, smartPunctuationSpacing, autoNormalizeTeencode, showNumberRow
         case shortcutsEnabled, shortcuts, iCloudSyncEnabled, customEnglishWords
         case focusPreferEnglish, focusHideSuggestions
         case personalUnigrams, personalBigrams, personalTrigrams
@@ -45,30 +48,41 @@ final class IOSKeyboardSettings {
     var quickEndConsonants: Bool { didSet { save(quickEndConsonants, .quickEndConsonants) } }
     var keepEnglishWords: Bool { didSet { save(keepEnglishWords, .keepEnglishWords) } }
     var smartTypoRecovery: Bool { didSet { save(smartTypoRecovery, .smartTypoRecovery) } }
+    var editPreviousWord: Bool { didSet { save(editPreviousWord, .editPreviousWord, syncCloud: false) } }
     var vietnameseEnabled: Bool { didSet { save(vietnameseEnabled, .vietnameseEnabled, syncCloud: false) } }
     var shortcutsInEnglishMode: Bool { didSet { save(shortcutsInEnglishMode, .shortcutsInEnglishMode) } }
     var oneHandedMode: OneHandedMode { didSet { save(oneHandedMode.rawValue, .oneHandedMode, syncCloud: false) } }
     var splitLandscapeKeyboard: Bool { didSet { save(splitLandscapeKeyboard, .splitLandscapeKeyboard, syncCloud: false) } }
     var flickDownSymbols: Bool { didSet { save(flickDownSymbols, .flickDownSymbols, syncCloud: false) } }
     var glideTypingEnabled: Bool { didSet { save(glideTypingEnabled, .glideTypingEnabled, syncCloud: false) } }
-    var showSuggestions: Bool { didSet { save(showSuggestions, .showSuggestions) } }
-    var hapticFeedback: Bool { didSet { save(hapticFeedback, .hapticFeedback) } }
-    var keyClickSound: Bool { didSet { save(keyClickSound, .keyClickSound) } }
+    var showSuggestions: Bool { didSet { save(showSuggestions, .showSuggestions, syncCloud: false) } }
+    var hapticFeedback: Bool { didSet { save(hapticFeedback, .hapticFeedback, syncCloud: false) } }
+    var keyClickSound: Bool { didSet { save(keyClickSound, .keyClickSound, syncCloud: false) } }
     var autoCapitalization: Bool { didSet { save(autoCapitalization, .autoCapitalization) } }
     var doubleSpacePeriod: Bool { didSet { save(doubleSpacePeriod, .doubleSpacePeriod) } }
+    var smartPunctuationSpacing: Bool { didSet { save(smartPunctuationSpacing, .smartPunctuationSpacing) } }
+    var autoNormalizeTeencode: Bool { didSet { save(autoNormalizeTeencode, .autoNormalizeTeencode) } }
     var showNumberRow: Bool { didSet { save(showNumberRow, .showNumberRow, syncCloud: false) } }
-    var shortcutsEnabled: Bool { didSet { save(shortcutsEnabled, .shortcutsEnabled) } }
+    var shortcutsEnabled: Bool {
+        didSet {
+            cachedShortcutTable = nil
+            save(shortcutsEnabled, .shortcutsEnabled)
+        }
+    }
     var shortcuts: [Shortcut] {
-        didSet { save(shortcuts.map { ["abbreviation": $0.abbreviation, "expansion": $0.expansion] }, .shortcuts) }
+        didSet {
+            cachedShortcutTable = nil
+            save(shortcuts.map { ["abbreviation": $0.abbreviation, "expansion": $0.expansion] }, .shortcuts)
+        }
     }
     var iCloudSyncEnabled: Bool { didSet { save(iCloudSyncEnabled, .iCloudSyncEnabled, syncCloud: false) } }
     var customEnglishWords: [String] { didSet { save(customEnglishWords, .customEnglishWords) } }
     var focusPreferEnglish: Bool { didSet { save(focusPreferEnglish, .focusPreferEnglish, syncCloud: false) } }
     var focusHideSuggestions: Bool { didSet { save(focusHideSuggestions, .focusHideSuggestions, syncCloud: false) } }
     var clipboardHistoryEnabled: Bool { didSet { save(clipboardHistoryEnabled, .clipboardHistoryEnabled, syncCloud: false) } }
-    var syncClipboardPinnedICloud: Bool { didSet { save(syncClipboardPinnedICloud, .syncClipboardPinnedICloud, syncCloud: false) } }
-    var syncClipboardRecentICloud: Bool { didSet { save(syncClipboardRecentICloud, .syncClipboardRecentICloud, syncCloud: false) } }
-    var syncPersonalVocabularyICloud: Bool { didSet { save(syncPersonalVocabularyICloud, .syncPersonalVocabularyICloud, syncCloud: false) } }
+    var syncClipboardPinnedICloud: Bool { didSet { save(syncClipboardPinnedICloud, .syncClipboardPinnedICloud, syncCloud: true) } }
+    var syncClipboardRecentICloud: Bool { didSet { save(syncClipboardRecentICloud, .syncClipboardRecentICloud, syncCloud: true) } }
+    var syncPersonalVocabularyICloud: Bool { didSet { save(syncPersonalVocabularyICloud, .syncPersonalVocabularyICloud, syncCloud: true) } }
     var duoCenterBridgeMode: DuoBridgeMode { didSet { save(duoCenterBridgeMode.rawValue, .duoCenterBridgeMode, syncCloud: false) } }
     var duoDuplicateBoundaryKeys: Bool { didSet { save(duoDuplicateBoundaryKeys, .duoDuplicateBoundaryKeys, syncCloud: false) } }
     var duoTabletopUtilityBar: Bool { didSet { save(duoTabletopUtilityBar, .duoTabletopUtilityBar, syncCloud: false) } }
@@ -80,6 +94,8 @@ final class IOSKeyboardSettings {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var isLoading = false
     @ObservationIgnored private var personalFlushTask: Task<Void, Never>?
+    @ObservationIgnored private var cachedShortcutTable: Shortcuts?
+    @ObservationIgnored private var cachedShortcutClipText: String = ""
 
     init(defaults: UserDefaults = UserDefaults(suiteName: IOSKeyboardSettings.appGroupID) ?? .standard) {
         self.defaults = defaults
@@ -94,6 +110,7 @@ final class IOSKeyboardSettings {
         quickEndConsonants = bool(.quickEndConsonants, fallback.quickEndConsonants)
         keepEnglishWords = bool(.keepEnglishWords, fallback.keepEnglishWords)
         smartTypoRecovery = bool(.smartTypoRecovery, fallback.smartTypoRecovery)
+        editPreviousWord = bool(.editPreviousWord, true)
         vietnameseEnabled = bool(.vietnameseEnabled, true)
         shortcutsInEnglishMode = bool(.shortcutsInEnglishMode, false)
         oneHandedMode = defaults.string(forKey: Key.oneHandedMode.rawValue).flatMap(OneHandedMode.init) ?? .full
@@ -104,7 +121,9 @@ final class IOSKeyboardSettings {
         hapticFeedback = bool(.hapticFeedback, true)
         keyClickSound = bool(.keyClickSound, true)
         autoCapitalization = bool(.autoCapitalization, false)
-        doubleSpacePeriod = bool(.doubleSpacePeriod, true)
+        doubleSpacePeriod = bool(.doubleSpacePeriod, false)
+        smartPunctuationSpacing = bool(.smartPunctuationSpacing, false)
+        autoNormalizeTeencode = bool(.autoNormalizeTeencode, false)
         showNumberRow = bool(.showNumberRow, false)
         shortcutsEnabled = bool(.shortcutsEnabled, true)
         let stored = defaults.array(forKey: Key.shortcuts.rawValue) as? [[String: String]] ?? []
@@ -112,14 +131,14 @@ final class IOSKeyboardSettings {
             guard let abbreviation = entry["abbreviation"], let expansion = entry["expansion"] else { return nil }
             return Shortcut(abbreviation: abbreviation, expansion: expansion)
         }
-        iCloudSyncEnabled = bool(.iCloudSyncEnabled, true)
+        iCloudSyncEnabled = bool(.iCloudSyncEnabled, false)
         customEnglishWords = defaults.stringArray(forKey: Key.customEnglishWords.rawValue) ?? []
         focusPreferEnglish = bool(.focusPreferEnglish, false)
         focusHideSuggestions = bool(.focusHideSuggestions, false)
         clipboardHistoryEnabled = bool(.clipboardHistoryEnabled, true)
-        syncClipboardPinnedICloud = bool(.syncClipboardPinnedICloud, true)
+        syncClipboardPinnedICloud = bool(.syncClipboardPinnedICloud, false)
         syncClipboardRecentICloud = bool(.syncClipboardRecentICloud, false)
-        syncPersonalVocabularyICloud = bool(.syncPersonalVocabularyICloud, true)
+        syncPersonalVocabularyICloud = bool(.syncPersonalVocabularyICloud, false)
         duoCenterBridgeMode = defaults.string(forKey: Key.duoCenterBridgeMode.rawValue).flatMap(DuoBridgeMode.init) ?? .trackpad
         duoDuplicateBoundaryKeys = bool(.duoDuplicateBoundaryKeys, true)
         duoTabletopUtilityBar = bool(.duoTabletopUtilityBar, true)
@@ -147,25 +166,38 @@ final class IOSKeyboardSettings {
     }
 
     nonisolated static func currentMacroTimestamp() -> MacroTimestamp {
-        let c = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: Date())
+        let c = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .weekday], from: Date())
         return MacroTimestamp(
             year: c.year ?? 2026,
             month: c.month ?? 1,
             day: c.day ?? 1,
             hour: c.hour ?? 0,
-            minute: c.minute ?? 0
+            minute: c.minute ?? 0,
+            weekday: c.weekday
         )
     }
 
     var shortcutTable: Shortcuts {
         guard shortcutsEnabled else { return Shortcuts() }
+        let latestSavedClip = clipboardHistory.items.first?.text ?? ""
+        if let cached = cachedShortcutTable, cachedShortcutClipText == latestSavedClip {
+            return cached
+        }
         var table: [String: String] = [:]
         for shortcut in shortcuts {
             let abbreviation = shortcut.abbreviation.trimmingCharacters(in: .whitespaces)
             guard !abbreviation.isEmpty, !abbreviation.contains(" "), !shortcut.expansion.isEmpty else { continue }
             table[abbreviation.lowercased()] = shortcut.expansion
         }
-        return Shortcuts(table, timestampProvider: { IOSKeyboardSettings.currentMacroTimestamp() })
+        let built = Shortcuts(
+            table,
+            timestampProvider: { IOSKeyboardSettings.currentMacroTimestamp() },
+            clipboardProvider: { latestSavedClip },
+            uuidProvider: { UUID().uuidString }
+        )
+        cachedShortcutTable = built
+        cachedShortcutClipText = latestSavedClip
+        return built
     }
 
     var shortcutEntries: [ShortcutEntry] {
@@ -192,6 +224,11 @@ final class IOSKeyboardSettings {
 
     /// Refreshes values from the shared App Group defaults when the keyboard extension appears.
     func reload() {
+        // Persist any pending personal frequency edits before reading from defaults to prevent overwrite race.
+        if personalFlushTask != nil {
+            flushPersonalFrequency()
+        }
+        cachedShortcutTable = nil
         isLoading = true
         defer { isLoading = false }
         let fallback = EngineOptions()
@@ -205,6 +242,7 @@ final class IOSKeyboardSettings {
         quickEndConsonants = bool(.quickEndConsonants, fallback.quickEndConsonants)
         keepEnglishWords = bool(.keepEnglishWords, fallback.keepEnglishWords)
         smartTypoRecovery = bool(.smartTypoRecovery, fallback.smartTypoRecovery)
+        editPreviousWord = bool(.editPreviousWord, true)
         vietnameseEnabled = bool(.vietnameseEnabled, true)
         shortcutsInEnglishMode = bool(.shortcutsInEnglishMode, false)
         oneHandedMode = defaults.string(forKey: Key.oneHandedMode.rawValue).flatMap(OneHandedMode.init) ?? .full
@@ -215,7 +253,9 @@ final class IOSKeyboardSettings {
         hapticFeedback = bool(.hapticFeedback, true)
         keyClickSound = bool(.keyClickSound, true)
         autoCapitalization = bool(.autoCapitalization, false)
-        doubleSpacePeriod = bool(.doubleSpacePeriod, true)
+        doubleSpacePeriod = bool(.doubleSpacePeriod, false)
+        smartPunctuationSpacing = bool(.smartPunctuationSpacing, false)
+        autoNormalizeTeencode = bool(.autoNormalizeTeencode, false)
         showNumberRow = bool(.showNumberRow, false)
         shortcutsEnabled = bool(.shortcutsEnabled, true)
         let stored = defaults.array(forKey: Key.shortcuts.rawValue) as? [[String: String]] ?? []
@@ -223,14 +263,14 @@ final class IOSKeyboardSettings {
             guard let abbreviation = entry["abbreviation"], let expansion = entry["expansion"] else { return nil }
             return Shortcut(abbreviation: abbreviation, expansion: expansion)
         }
-        iCloudSyncEnabled = bool(.iCloudSyncEnabled, true)
+        iCloudSyncEnabled = bool(.iCloudSyncEnabled, false)
         customEnglishWords = defaults.stringArray(forKey: Key.customEnglishWords.rawValue) ?? []
         focusPreferEnglish = bool(.focusPreferEnglish, false)
         focusHideSuggestions = bool(.focusHideSuggestions, false)
         clipboardHistoryEnabled = bool(.clipboardHistoryEnabled, true)
-        syncClipboardPinnedICloud = bool(.syncClipboardPinnedICloud, true)
+        syncClipboardPinnedICloud = bool(.syncClipboardPinnedICloud, false)
         syncClipboardRecentICloud = bool(.syncClipboardRecentICloud, false)
-        syncPersonalVocabularyICloud = bool(.syncPersonalVocabularyICloud, true)
+        syncPersonalVocabularyICloud = bool(.syncPersonalVocabularyICloud, false)
         duoCenterBridgeMode = defaults.string(forKey: Key.duoCenterBridgeMode.rawValue).flatMap(DuoBridgeMode.init) ?? .trackpad
         duoDuplicateBoundaryKeys = bool(.duoDuplicateBoundaryKeys, true)
         duoTabletopUtilityBar = bool(.duoTabletopUtilityBar, true)
@@ -249,6 +289,11 @@ final class IOSKeyboardSettings {
         if syncCloud, iCloudSyncEnabled {
             NotificationCenter.default.post(name: .vitekLocalSettingsDidChange, object: nil)
         }
+        #if canImport(WidgetKit)
+        if key == .vietnameseEnabled || key == .toneStyle || key == .shortcuts || key == .clipboardItems {
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        #endif
     }
 
     func recordPersonalWord(_ word: String, after previous: String? = nil, beforeThat: String? = nil) {

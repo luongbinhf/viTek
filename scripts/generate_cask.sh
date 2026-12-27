@@ -1,23 +1,34 @@
 #!/usr/bin/env bash
 # Generates a Homebrew Cask definition (Casks/vitek.rb) for a given viTek release version.
+# Requires a 64-character hex SHA-256 checksum by default; pass `--adhoc` only for unsigned local builds.
 set -euo pipefail
 
-if [[ $# -lt 1 || $# -gt 2 ]]; then
-  echo "usage: scripts/generate_cask.sh <version> [sha256]" >&2
+adhoc=0
+args=()
+for arg in "$@"; do
+  if [[ "$arg" == "--adhoc" ]]; then
+    adhoc=1
+  else
+    args+=("$arg")
+  fi
+done
+
+if [[ ${#args[@]} -ne 2 ]]; then
+  echo "usage: scripts/generate_cask.sh [--adhoc] <version> <64-hex-sha256>" >&2
   exit 2
 fi
 
-version="$1"
-if [[ $# -eq 2 && -n "$2" ]]; then
-  sha_line="sha256 \"$2\""
-else
-  sha_line="sha256 :no_check"
+version="${args[0]}"
+sha="${args[1]}"
+if [[ ! "$sha" =~ ^[0-9a-fA-F]{64}$ ]]; then
+  echo "generate_cask.sh: refusing invalid SHA-256 '$sha' (expected 64 hex chars)" >&2
+  exit 2
 fi
 
 cat <<EOF
 cask "vitek" do
   version "$version"
-  $sha_line
+  sha256 "$sha"
 
   url "https://github.com/luongbinhf/viTek/releases/download/#{version}/viTek-#{version}.dmg"
   name "viTek"
@@ -28,12 +39,23 @@ cask "vitek" do
   depends_on arch: :arm64
 
   app "Cài viTek.app"
+EOF
+
+if [[ "$adhoc" -eq 1 ]]; then
+cat <<'EOF'
 
   postflight do
     system_command "/usr/bin/xattr",
                    args: ["-dr", "com.apple.quarantine", "#{appdir}/Cài viTek.app"],
                    must_succeed: false
   end
+EOF
+fi
+
+cat <<'EOF'
+
+  uninstall quit:   "io.github.luongbinhf.inputmethod.viTek",
+            delete: "~/Library/Input Methods/viTek.app"
 
   zap trash: [
     "~/Library/Input Methods/viTek.app",

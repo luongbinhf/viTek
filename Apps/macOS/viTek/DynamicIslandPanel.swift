@@ -9,6 +9,7 @@ final class DynamicIslandState {
         case mode(vietnamese: Bool, label: String)
         case copied(preview: String)
         case skippedSecret
+        case learnedWord(String)
     }
 
     var geometry: ScreenCutoutGeometry = .resolve()
@@ -60,6 +61,11 @@ enum DynamicIslandPanel {
     static func showSkippedSecret() {
         guard !ClipboardPanel.isVisible else { return }
         present(.skippedSecret, geometry: ScreenCutoutGeometry.resolve(), duration: .milliseconds(850))
+    }
+
+    static func showLearnedEnglishWord(_ word: String) {
+        guard !ClipboardPanel.isVisible else { return }
+        present(.learnedWord(word), geometry: ScreenCutoutGeometry.resolve(), duration: .milliseconds(1100))
     }
 
     static func hideCompact() {
@@ -136,7 +142,10 @@ enum DynamicIslandPanel {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        panel.ignoresMouseEvents = true
+        // Must accept mouse events so NotchHoverStripView's NSTrackingArea receives mouseEntered/Exited;
+        // `.nonactivatingPanel` ensures hovering the notch never steals focus from the active app.
+        panel.ignoresMouseEvents = false
+        panel.sharingType = .none
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         panel.contentView = NotchHoverStripView()
         return panel
@@ -155,6 +164,7 @@ enum DynamicIslandPanel {
         created.backgroundColor = .clear
         created.hasShadow = true
         created.ignoresMouseEvents = true
+        created.sharingType = .none
         created.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         let hosting = NSHostingView(rootView: DynamicIslandToastView(state: state))
         created.contentView = hosting
@@ -306,6 +316,15 @@ private struct DynamicIslandToastView: View {
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.white)
             }
+        case .learnedWord:
+            HStack(spacing: 5) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.cyan)
+                Text("Đã học EN")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
         case nil:
             EmptyView()
         }
@@ -333,6 +352,13 @@ private struct DynamicIslandToastView: View {
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(.orange.opacity(0.95))
                 .lineLimit(1)
+                .padding(.horizontal, 6)
+        case .learnedWord(let word):
+            Text("Giữ nguyên “\(word)”")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(.cyan.opacity(0.95))
+                .lineLimit(1)
+                .truncationMode(.tail)
                 .padding(.horizontal, 6)
         case nil:
             EmptyView()

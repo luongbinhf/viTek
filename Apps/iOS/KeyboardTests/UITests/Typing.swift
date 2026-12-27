@@ -92,9 +92,23 @@ import XCTest
         expect(first, "viê")
     }
 
-    func testDoubleSpaceInsertsPeriod() {
+    func testDoubleSpaceDefaultKeepsSpaces() {
+        // `doubleSpacePeriod` defaults to false (matching macOS) so fresh installs never
+        // turn a pause between two spaces into punctuation or a question mark.
         keys("c", "h", "a", "o", space, space)
-        expect(first, "chao. ")
+        expect(first, "chao  ")
+    }
+
+    func testTextToolsButtonVisibleAndStripsAccents() {
+        let tools = app.buttons["keyboard.textTools"]
+        XCTAssertTrue(tools.waitForExistence(timeout: 5), "Text tools toolbar button must be reachable")
+        keys("v", "i", "e", "e", "t", "j")
+        expect(first, "việt")
+        tools.tap()
+        let strip = app.buttons["Bỏ dấu tiếng Việt"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 4), "Strip-accents action must appear in Text Tools menu")
+        strip.tap()
+        expect(first, "viet")
     }
 
     func testSymbolsPageInput() {

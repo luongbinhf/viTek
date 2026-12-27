@@ -65,13 +65,13 @@ enum ClipboardPanel {
             return true
         }
 
-        if event.keyCode == 0x7E { // Up
+        if event.keyCode == 0x7E || (mods == [.control] && event.keyCode == 0x23) { // Up or ⌃P
             if !state.items.isEmpty {
                 state.selectedIndex = (state.selectedIndex - 1 + state.items.count) % state.items.count
             }
             return true
         }
-        if event.keyCode == 0x7D { // Down
+        if event.keyCode == 0x7D || (mods == [.control] && event.keyCode == 0x2D) { // Down or ⌃N
             if !state.items.isEmpty {
                 state.selectedIndex = (state.selectedIndex + 1) % state.items.count
             }
@@ -103,6 +103,23 @@ enum ClipboardPanel {
             if state.items.indices.contains(state.selectedIndex) {
                 SettingsStore.shared.togglePinClipboard(state.items[state.selectedIndex].text)
                 refreshItems()
+            }
+            return true
+        }
+
+        if mods == [.command], event.keyCode == 0x33 { // ⌘⌫ delete selected item
+            if state.items.indices.contains(state.selectedIndex) {
+                SettingsStore.shared.removeClipboard(state.items[state.selectedIndex].text)
+                refreshItems()
+            }
+            return true
+        }
+
+        if mods == [.command], event.keyCode == 0x08 { // ⌘C copy selected item without pasting
+            if state.items.indices.contains(state.selectedIndex) {
+                let text = state.items[state.selectedIndex].text
+                hide()
+                ClipboardMonitor.copyToPasteboard(text)
             }
             return true
         }
@@ -207,6 +224,7 @@ enum ClipboardPanel {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.ignoresMouseEvents = false
+        panel.sharingType = .none
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         panel.contentView = NSHostingView(rootView: makePopupView())
         islandDrawerPanel = panel
@@ -417,13 +435,15 @@ struct ClipboardPopupView: View {
             }
             .frame(height: 274)
 
-            // Minimal footer: 3 essential hints + Settings icon button
+            // Minimal footer: essential hints + Settings icon button
             HStack(spacing: 6) {
                 Text("↵ Dán")
                 Text("·").foregroundStyle(.quaternary)
                 Text("⇧↵ Unicode")
                 Text("·").foregroundStyle(.quaternary)
                 Text("⌘P Ghim")
+                Text("·").foregroundStyle(.quaternary)
+                Text("⌘⌫ Xoá")
                 Spacer()
                 Button {
                     onManage()

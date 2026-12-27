@@ -35,6 +35,9 @@ struct VitekFocusFilter: SetFocusFilterIntent {
     static func refreshCurrent() async {
         if let active = try? await VitekFocusFilter.current {
             apply(preferEnglishMode: active.preferEnglishMode, hideSuggestions: active.hideSuggestions)
+        } else {
+            // No active Focus Filter: reset stale flags so English/hidden-suggestions never stick.
+            apply(preferEnglishMode: false, hideSuggestions: false)
         }
     }
 

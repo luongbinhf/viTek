@@ -1,6 +1,6 @@
 cask "vitek" do
   version "20261128.1.001"
-  sha256 :no_check
+  sha256 "54865fd127de8f4c2624c2cc1df07d744b660dcd4ce31591c1148aa94f445a08"
 
   url "https://github.com/luongbinhf/viTek/releases/download/#{version}/viTek-#{version}.dmg"
   name "viTek"
@@ -12,11 +12,8 @@ cask "vitek" do
 
   app "Cài viTek.app"
 
-  postflight do
-    system_command "/usr/bin/xattr",
-                   args: ["-dr", "com.apple.quarantine", "#{appdir}/Cài viTek.app"],
-                   must_succeed: false
-  end
+  uninstall quit:   "io.github.luongbinhf.inputmethod.viTek",
+            delete: "~/Library/Input Methods/viTek.app"
 
   zap trash: [
     "~/Library/Input Methods/viTek.app",

@@ -8,9 +8,10 @@ import Carbon
 final class InputMethodHealth {
     static let shared = InputMethodHealth()
 
-    private static let bundleID = "io.github.luongbinhf.inputmethod.viTek"
+    nonisolated private static let bundleID = "io.github.luongbinhf.inputmethod.viTek"
     private var wakeObserver: NSObjectProtocol?
     private var screenWakeObserver: NSObjectProtocol?
+    private var inFlightTask: Task<Void, Never>?
 
     func start() {
         guard Bundle.main.bundleURL.path.contains("/Input Methods/") else { return }
@@ -45,49 +46,85 @@ final class InputMethodHealth {
     func ensureHealthy(reselect: Bool = false) {
         let activeURL = Bundle.main.bundleURL.standardizedFileURL
         guard activeURL.path.contains("/Input Methods/") else { return }
+        // Coalesce concurrent wake / screensDidWake / manual refresh calls into one serialized run.
+        guard inFlightTask == nil else { return }
 
-        // 1. Prune stale LaunchServices registrations off the main thread
-        let registered = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: Self.bundleID)
-        let stalePaths = registered
-            .map(\.standardizedFileURL)
-            .filter { $0 != activeURL }
-            .map(\.path)
         let activePath = activeURL.path
+        inFlightTask = Task { @MainActor [weak self] in
+            defer { self?.inFlightTask = nil }
 
-        if !stalePaths.isEmpty {
-            Task.detached(priority: .utility) {
+            // 1. Prune only user-scoped stale dev/DMG copies (never system /Library copies) off MainActor
+            let stalePaths: [String] = await Task.detached(priority: .utility) {
+                let registered = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: Self.bundleID)
+                let stale = registered
+                    .map(\.standardizedFileURL)
+                    .filter { $0 != activeURL && !$0.path.hasPrefix("/Library/Input Methods/") }
+                    .map(\.path)
+                guard !stale.isEmpty else { return [] }
                 let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
-                for path in stalePaths {
-                    let proc = Process()
-                    proc.executableURL = URL(fileURLWithPath: lsregister)
-                    proc.arguments = ["-u", path]
-                    try? proc.run()
-                    proc.waitUntilExit()
+                for path in stale {
+                    let status = Self.runLSRegister(lsregister, arguments: ["-u", path])
+                    if status != 0 {
+                        Diagnostics.log("health: lsregister -u failed status=\(status)")
+                    }
                 }
-                let refresh = Process()
-                refresh.executableURL = URL(fileURLWithPath: lsregister)
-                refresh.arguments = ["-f", "-R", "-trusted", activePath]
-                try? refresh.run()
-                refresh.waitUntilExit()
+                let refreshStatus = Self.runLSRegister(lsregister, arguments: ["-f", "-R", "-trusted", activePath])
+                if refreshStatus != 0 {
+                    Diagnostics.log("health: lsregister refresh failed status=\(refreshStatus)")
+                }
+                return stale
+            }.value
+            if !stalePaths.isEmpty {
+                Diagnostics.log("health: pruned \(stalePaths.count) stale registrations")
+            }
+
+            // 2. Register active bundle and check OSStatus explicitly
+            let regStatus = TISRegisterInputSource(activeURL as CFURL)
+            if regStatus != noErr {
+                Diagnostics.log("health: TISRegisterInputSource status=\(regStatus)")
+            }
+            let filter = [kTISPropertyBundleID as String: Self.bundleID] as CFDictionary
+            guard let sources = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource] else {
+                return
+            }
+            // Prefer the source whose bundle path matches our active bundle URL when available.
+            let selectCapable = sources.filter { src in
+                guard let val = TISGetInputSourceProperty(src, kTISPropertyInputSourceIsSelectCapable) else { return false }
+                return Unmanaged<CFBoolean>.fromOpaque(val).takeUnretainedValue() == kCFBooleanTrue
+            }
+            guard let source = selectCapable.first else { return }
+
+            let enabledProp = TISGetInputSourceProperty(source, kTISPropertyInputSourceIsEnabled)
+            let isEnabled = enabledProp.map { Unmanaged<CFBoolean>.fromOpaque($0).takeUnretainedValue() == kCFBooleanTrue } ?? false
+            // Only re-enable when explicitly requested (`reselect: true`); passive wake checks must
+            // not override a user who deliberately disabled viTek in System Settings.
+            if reselect {
+                if !isEnabled {
+                    let enableStatus = TISEnableInputSource(source)
+                    if enableStatus != noErr {
+                        Diagnostics.log("health: TISEnableInputSource status=\(enableStatus)")
+                    }
+                }
+                let selectStatus = TISSelectInputSource(source)
+                if selectStatus != noErr {
+                    Diagnostics.log("health: TISSelectInputSource status=\(selectStatus)")
+                }
             }
         }
+    }
 
-        // 2. Ensure macOS HIToolbox still registers & enables this bundle
-        _ = TISRegisterInputSource(activeURL as CFURL)
-        let filter = [kTISPropertyBundleID as String: Self.bundleID] as CFDictionary
-        guard let sources = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource],
-              let source = sources.first(where: { src in
-                  guard let val = TISGetInputSourceProperty(src, kTISPropertyInputSourceIsSelectCapable) else { return false }
-                  return Unmanaged<CFBoolean>.fromOpaque(val).takeUnretainedValue() == kCFBooleanTrue
-              }) else { return }
-
-        let enabledProp = TISGetInputSourceProperty(source, kTISPropertyInputSourceIsEnabled)
-        let isEnabled = enabledProp.map { Unmanaged<CFBoolean>.fromOpaque($0).takeUnretainedValue() == kCFBooleanTrue } ?? false
-        if !isEnabled {
-            _ = TISEnableInputSource(source)
-        }
-        if reselect {
-            _ = TISSelectInputSource(source)
+    nonisolated private static func runLSRegister(_ path: String, arguments: [String]) -> Int32 {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: path)
+        proc.arguments = arguments
+        proc.standardOutput = FileHandle.nullDevice
+        proc.standardError = FileHandle.nullDevice
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            return proc.terminationStatus
+        } catch {
+            return -1
         }
     }
 }

@@ -1,4 +1,5 @@
 import UIKit
+import UniformTypeIdentifiers
 import VitekSession
 
 // MARK: - System Click Audio Input View
@@ -222,6 +223,10 @@ private enum SymbolCache {
         }
         return nil
     }
+
+    static func clear() {
+        store.removeAll()
+    }
 }
 
 // MARK: - Keyboard View Controller
@@ -326,6 +331,8 @@ final class KeyboardViewController: UIInputViewController {
     // Floating Liquid Glass preview & accent strip
     private let keyCallout = LiquidKeyCalloutView(frame: .zero)
     private var accentStripView: UIVisualEffectView?
+    private var accentStripButtons: [UIButton] = []
+    private var activeAccentTouchID: Int?
 
     // Typing & gesture state
     private var shiftState: ShiftState = .off
@@ -341,6 +348,7 @@ final class KeyboardViewController: UIInputViewController {
     private var candidates: [WordCandidate] = []
     private var backspaceRepeatTask: Task<Void, Never>?
     private var aneContextTask: Task<Void, Never>?
+    private var aneRequestGeneration: UInt64 = 0
     private var cachedANEDomain: VocabularyDomain?
     private var spaceTrackpadRemainder: CGFloat = 0
     private var bridgePanRemainder = CGPoint.zero
@@ -352,9 +360,9 @@ final class KeyboardViewController: UIInputViewController {
     private var lastLaidOutBounds: CGSize = .zero
 
     // Multi-touch, slide/flick & Vietnamese Glide Typing tracking
-    private var touchStartPointInButton: CGPoint?
-    private var activeFlickCharacter: Character?
-    private weak var activeSlideButton: LiquidKeyCapButton?
+    private var touchRouter = TouchInputRouter()
+    private var glideTouchID: Int?
+    private var lastDecodedGlideKeys: [Character] = []
     private let glideTrailLayer: CAShapeLayer = {
         let layer = CAShapeLayer()
         layer.fillColor = nil
@@ -427,11 +435,42 @@ final class KeyboardViewController: UIInputViewController {
             object: nil
         )
 
+        pasteConfiguration = UIPasteConfiguration(acceptableTypeIdentifiers: [UTType.plainText.identifier])
+
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _) in
             self.styleTopToolbarColors()
         }
 
         applySettings()
+    }
+
+    override func didReceiveMemoryWarning() {
+        super.didReceiveMemoryWarning()
+        SymbolCache.clear()
+        aneContextTask?.cancel()
+        aneContextTask = nil
+    }
+
+    override func paste(itemProviders: [NSItemProvider]) {
+        guard let provider = itemProviders.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else {
+            return
+        }
+        provider.loadObject(ofClass: NSString.self) { [weak self] object, _ in
+            guard let text = object as? String, !text.isEmpty else { return }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.triggerFeedback()
+                self.discardComposition()
+                self.textDocumentProxy.insertText(text)
+                self.settings.recordClipboard(text)
+                self.cachedPasteboardString = text
+                if self.page == .clipboard {
+                    self.page = .letters
+                    self.rebuildActivePlane()
+                }
+                self.updateSuggestions()
+            }
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -505,13 +544,10 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func refreshCachedPasteboard() {
-        guard hasFullAccess else {
-            cachedPasteboardString = nil
-            return
-        }
-        if UIPasteboard.general.hasStrings {
-            cachedPasteboardString = UIPasteboard.general.string
-        } else {
+        // Never call `UIPasteboard.general.string` automatically in viewWillAppear or changedNotification
+        // to avoid iOS 16+ system paste banners; use prompt-free `hasStrings` check only and let
+        // explicit `UIPasteControl` taps read pasteboard text with system consent.
+        if !UIPasteboard.general.hasStrings {
             cachedPasteboardString = nil
         }
     }
@@ -704,6 +740,12 @@ final class KeyboardViewController: UIInputViewController {
         configureToolbarIcon(textToolsToolbarButton, symbol: "textformat", label: "Công cụ chữ", id: "keyboard.textTools")
         textToolsToolbarButton.showsMenuAsPrimaryAction = true
         let actions: [(String, String, TextConverter.LegacyEncoding)] = [
+            ("Dịch ngược teencode → tiếng Việt", "wand.and.stars", .normalizeTeencode),
+            ("Chuyển Telex/VNI gõ nhầm → tiếng Việt", "arrow.triangle.2.circlepath", .retroConvertTelexVNI),
+            ("Tự thêm dấu câu & viết hoa", "text.quote", .autoPunctuate),
+            ("Khôi phục dấu tiếng Việt (Nhanh)", "sparkles", .restoreDiacriticsOffline),
+            ("Dọn định dạng PDF / Web", "doc.text.magnifyingglass", .cleanFormatting),
+            ("Đọc số thành chữ tiếng Việt", "number", .numberToVietnameseWords),
             ("Sửa lỗi font → Unicode NFC", "bolt.horizontal.fill", .autoToUnicode),
             ("Chuẩn hoá dựng sẵn NFC", "checkmark.circle", .nfdToNFC),
             ("Bỏ dấu tiếng Việt", "textformat", .stripAccents),
@@ -858,7 +900,6 @@ final class KeyboardViewController: UIInputViewController {
         var rightX = bounds.width - 2
 
         splitToolbarButton.isHidden = true
-        textToolsToolbarButton.isHidden = true
 
         let showClipboardInTop = settings.clipboardHistoryEnabled
         clipboardToolbarButton.isHidden = !showClipboardInTop
@@ -866,6 +907,16 @@ final class KeyboardViewController: UIInputViewController {
             rightX -= iconW
             clipboardToolbarButton.frame = CGRect(x: rightX, y: pillY, width: iconW, height: pillH)
             clipboardToolbarButton.layer.cornerRadius = pillH * 0.5
+            rightX -= iconGap
+        }
+
+        // Expose offline text tools (`Aa`: teencode, retro Telex/VNI, punctuation, diacritic restore, numbers)
+        let showTextToolsInTop = bounds.width >= 300
+        textToolsToolbarButton.isHidden = !showTextToolsInTop
+        if showTextToolsInTop {
+            rightX -= iconW
+            textToolsToolbarButton.frame = CGRect(x: rightX, y: pillY, width: iconW, height: pillH)
+            textToolsToolbarButton.layer.cornerRadius = pillH * 0.5
             rightX -= iconGap
         }
 
@@ -1010,11 +1061,12 @@ final class KeyboardViewController: UIInputViewController {
         while keyPool.count < count {
             let btn = LiquidKeyCapButton(frame: .zero)
             btn.tag = keyPool.count
+            btn.isMultipleTouchEnabled = true
             btn.addTarget(self, action: #selector(handlePoolKeyTouchDown(_:forEvent:)), for: .touchDown)
             btn.addTarget(self, action: #selector(handlePoolKeyTouchDrag(_:forEvent:)), for: [.touchDragInside, .touchDragOutside])
             btn.addTarget(self, action: #selector(handlePoolKeyTouchUpInside(_:forEvent:)), for: .touchUpInside)
             btn.addTarget(self, action: #selector(handlePoolKeyTouchUpOutside(_:forEvent:)), for: .touchUpOutside)
-            btn.addTarget(self, action: #selector(handlePoolKeyTouchCancel(_:)), for: .touchCancel)
+            btn.addTarget(self, action: #selector(handlePoolKeyTouchCancel(_:forEvent:)), for: .touchCancel)
             let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handlePoolKeyLongPress(_:)))
             longPress.minimumPressDuration = 0.34
             longPress.cancelsTouchesInView = false
@@ -1028,6 +1080,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func rebuildActivePlane() {
+        stopBackspaceRepeat()
+        touchRouter.cancelAll()
         dismissAccentStrip()
         hideKeyPreview()
         centerBridgeHost?.removeFromSuperview()
@@ -1945,22 +1999,35 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: - Instant Multi-Touch, Slide-to-Key & Flick-Down Handlers
 
+    private func primaryTouch(for button: UIControl, in event: UIEvent?) -> UITouch? {
+        event?.touches(for: button)?.first
+    }
+
+    private func touchIdentifier(_ touch: UITouch) -> Int {
+        ObjectIdentifier(touch).hashValue
+    }
+
     @objc private func handlePoolKeyTouchDown(_ sender: LiquidKeyCapButton, forEvent event: UIEvent) {
         let idx = sender.tag
         guard activeKeyActions.indices.contains(idx) else { return }
-        let touch = event.allTouches?.first
-        touchStartPointInButton = touch?.location(in: sender)
-        activeFlickCharacter = nil
-        activeSlideButton = sender
-        resetGlideTracking()
+        let touch = primaryTouch(for: sender, in: event)
+        let loc = touch?.location(in: sender) ?? CGPoint(x: sender.bounds.midX, y: sender.bounds.midY)
+        let tid = touch.map(touchIdentifier) ?? (-1 - idx)
+        touchRouter.begin(touchID: tid, keyIndex: idx, x: Double(loc.x), y: Double(loc.y))
 
         switch activeKeyActions[idx] {
         case .character(let primary, let lower, _):
             showKeyPreview(for: sender, text: String(primary))
-            if settings.glideTypingEnabled, page == .letters, session.isVietnamese, !isShifted, lower.isLetter,
-               let pt = touch?.location(in: keyPlaneView) {
-                glidePoints = [pt]
+            // Only start a new glide path when no second finger is concurrently down.
+            if touchRouter.activeTouchCount == 1,
+               settings.glideTypingEnabled, page == .letters, session.isVietnamese, !isShifted, lower.isLetter,
+               let touch {
+                resetGlideTracking()
+                glideTouchID = tid
+                glidePoints = [touch.location(in: keyPlaneView)]
                 glideSampledKeys = [lower]
+            } else if glideTouchID != nil && glideTouchID != tid {
+                resetGlideTracking()
             }
         case .emojiSearchChar(let ch):
             showKeyPreview(for: sender, text: String(ch))
@@ -1972,23 +2039,40 @@ final class KeyboardViewController: UIInputViewController {
     @objc private func handlePoolKeyTouchDrag(_ sender: LiquidKeyCapButton, forEvent event: UIEvent) {
         let idx = sender.tag
         guard activeKeyActions.indices.contains(idx),
-              let touch = event.allTouches?.first else { return }
+              let touch = primaryTouch(for: sender, in: event) else { return }
+        let tid = touchIdentifier(touch)
+        guard let track = touchRouter.track(for: tid) else { return }
+
+        // One-finger hold-drag-release selection along the floating accent strip.
+        if let variants = track.accentVariants, let strip = accentStripView {
+            let locInStrip = touch.location(in: strip)
+            if strip.bounds.insetBy(dx: -16, dy: -24).contains(locInStrip) {
+                let clampedX = min(max(locInStrip.x - 6, 0), max(1, strip.bounds.width - 12))
+                let itemW = max(1, (strip.bounds.width - 12) / CGFloat(variants.count))
+                let selIdx = min(variants.count - 1, max(0, Int(clampedX / itemW)))
+                touchRouter.selectAccent(touchID: tid, variantIndex: selIdx)
+                highlightAccentStripButton(at: selIdx)
+            } else {
+                touchRouter.selectAccent(touchID: tid, variantIndex: nil)
+                highlightAccentStripButton(at: nil)
+            }
+            return
+        }
+
         let locInSender = touch.location(in: sender)
 
         if case .character(let primary, _, let flick) = activeKeyActions[idx] {
-            if !isGliding, let flick, let start = touchStartPointInButton,
-               locInSender.y - start.y >= 17, abs(locInSender.x - start.x) <= 38 {
-                activeFlickCharacter = flick
-                activeSlideButton = sender
+            if !isGliding, let flick,
+               locInSender.y - CGFloat(track.startY) >= 17, abs(locInSender.x - CGFloat(track.startX)) <= 38 {
+                touchRouter.updateSlide(touchID: tid, hoveredKeyIndex: idx, flick: flick)
                 showKeyPreview(for: sender, text: String(flick))
                 return
             }
-            activeFlickCharacter = nil
 
             let locInPlane = touch.location(in: keyPlaneView)
 
-            // Track continuous Vietnamese Glide path when enabled
-            if !glidePoints.isEmpty, let lastPt = glidePoints.last {
+            // Track continuous Vietnamese Glide path for the dedicated glide touch only.
+            if glideTouchID == tid, !glidePoints.isEmpty, let lastPt = glidePoints.last {
                 let seg = hypot(locInPlane.x - lastPt.x, locInPlane.y - lastPt.y)
                 if seg >= 4 {
                     glideTotalDistance += seg
@@ -2004,7 +2088,9 @@ final class KeyboardViewController: UIInputViewController {
 
                 if !isGliding, glideSampledKeys.count >= 3, glideTotalDistance >= 68 {
                     isGliding = true
-                    activeSlideButton?.isHighlighted = false
+                    if keyPool.indices.contains(track.currentKeyIndex) {
+                        keyPool[track.currentKeyIndex].isHighlighted = false
+                    }
                     hideKeyPreview()
                 }
 
@@ -2015,86 +2101,120 @@ final class KeyboardViewController: UIInputViewController {
                 }
             }
 
-            // Slide-across-keys tracking (just like Apple's native iOS keyboard!)
-            if let hovered = characterButton(at: locInPlane), hovered !== activeSlideButton {
-                activeSlideButton?.isHighlighted = false
+            // Per-touch slide-across-keys tracking
+            if let hovered = characterButton(at: locInPlane), hovered.tag != track.currentKeyIndex {
+                if keyPool.indices.contains(track.currentKeyIndex), track.currentKeyIndex != idx {
+                    keyPool[track.currentKeyIndex].isHighlighted = false
+                }
                 hovered.isHighlighted = true
-                activeSlideButton = hovered
+                touchRouter.updateSlide(touchID: tid, hoveredKeyIndex: hovered.tag, flick: nil)
                 if case .character(let hPrimary, _, _) = activeKeyActions[hovered.tag] {
                     showKeyPreview(for: hovered, text: String(hPrimary))
                 }
-            } else if activeSlideButton === sender {
-                if sender.bounds.insetBy(dx: -18, dy: -20).contains(locInSender) {
-                    showKeyPreview(for: sender, text: String(primary))
-                } else {
-                    hideKeyPreview()
+            } else {
+                touchRouter.updateSlide(touchID: tid, hoveredKeyIndex: nil, flick: nil)
+                if track.currentKeyIndex == idx {
+                    if sender.bounds.insetBy(dx: -18, dy: -20).contains(locInSender) {
+                        showKeyPreview(for: sender, text: String(primary))
+                    } else {
+                        hideKeyPreview()
+                    }
                 }
             }
         }
     }
 
     @objc private func handlePoolKeyTouchUpInside(_ sender: LiquidKeyCapButton, forEvent event: UIEvent) {
+        let idx = sender.tag
+        let touch = primaryTouch(for: sender, in: event)
+        let tid = touch.map(touchIdentifier) ?? (-1 - idx)
+        if activeKeyActions.indices.contains(idx), case .backspace = activeKeyActions[idx] {
+            stopBackspaceRepeat()
+        }
         hideKeyPreview()
-        if isGliding {
+        if isGliding, glideTouchID == tid {
+            touchRouter.cancel(touchID: tid)
             finishGlideCommit()
             return
         }
-        defer {
-            if let slid = activeSlideButton, slid !== sender { slid.isHighlighted = false }
-            activeSlideButton = nil
-            touchStartPointInButton = nil
-            activeFlickCharacter = nil
-            resetGlideTracking()
+        if let track = touchRouter.track(for: tid),
+           keyPool.indices.contains(track.currentKeyIndex), track.currentKeyIndex != idx {
+            keyPool[track.currentKeyIndex].isHighlighted = false
         }
+        if glideTouchID == tid { resetGlideTracking() }
 
-        if let flick = activeFlickCharacter {
+        let result = touchRouter.end(touchID: tid, insideOrigin: true)
+        if activeAccentTouchID == tid { dismissAccentStrip() }
+        switch result {
+        case .commitAccent(let variant):
+            if let ch = variant.first { type(ch) }
+        case .commitFlick(let flick):
             type(flick)
-            return
+        case .commitKey(let keyIdx):
+            guard activeKeyActions.indices.contains(keyIdx), keyPool.indices.contains(keyIdx) else { return }
+            executeKeyAction(activeKeyActions[keyIdx], button: keyPool[keyIdx], event: event)
+        case .suppressed:
+            break
         }
-
-        let targetButton = activeSlideButton ?? sender
-        let idx = targetButton.tag
-        guard activeKeyActions.indices.contains(idx) else { return }
-        executeKeyAction(activeKeyActions[idx], button: targetButton, event: event)
     }
 
     @objc private func handlePoolKeyTouchUpOutside(_ sender: LiquidKeyCapButton, forEvent event: UIEvent) {
+        let idx = sender.tag
+        let touch = primaryTouch(for: sender, in: event)
+        let tid = touch.map(touchIdentifier) ?? (-1 - idx)
+        if activeKeyActions.indices.contains(idx), case .backspace = activeKeyActions[idx] {
+            stopBackspaceRepeat()
+        }
         hideKeyPreview()
-        if isGliding {
+        if isGliding, glideTouchID == tid {
+            touchRouter.cancel(touchID: tid)
             finishGlideCommit()
             return
         }
-        defer {
-            activeSlideButton?.isHighlighted = false
-            activeSlideButton = nil
-            touchStartPointInButton = nil
-            activeFlickCharacter = nil
-            resetGlideTracking()
+        if let track = touchRouter.track(for: tid),
+           keyPool.indices.contains(track.currentKeyIndex), track.currentKeyIndex != idx {
+            keyPool[track.currentKeyIndex].isHighlighted = false
         }
+        if glideTouchID == tid { resetGlideTracking() }
 
-        if let flick = activeFlickCharacter {
+        let result = touchRouter.end(touchID: tid, insideOrigin: false)
+        if activeAccentTouchID == tid { dismissAccentStrip() }
+        switch result {
+        case .commitAccent(let variant):
+            if let ch = variant.first { type(ch) }
+        case .commitFlick(let flick):
             type(flick)
-            return
-        }
-
-        if let slid = activeSlideButton, slid !== sender, activeKeyActions.indices.contains(slid.tag) {
-            executeKeyAction(activeKeyActions[slid.tag], button: slid, event: event)
+        case .commitKey(let keyIdx):
+            guard activeKeyActions.indices.contains(keyIdx), keyPool.indices.contains(keyIdx) else { return }
+            executeKeyAction(activeKeyActions[keyIdx], button: keyPool[keyIdx], event: event)
+        case .suppressed:
+            break
         }
     }
 
-    @objc private func handlePoolKeyTouchCancel(_ sender: LiquidKeyCapButton) {
-        activeSlideButton?.isHighlighted = false
-        activeSlideButton = nil
-        touchStartPointInButton = nil
-        activeFlickCharacter = nil
-        resetGlideTracking()
+    @objc private func handlePoolKeyTouchCancel(_ sender: LiquidKeyCapButton, forEvent event: UIEvent) {
+        let idx = sender.tag
+        if activeKeyActions.indices.contains(idx), case .backspace = activeKeyActions[idx] {
+            stopBackspaceRepeat()
+        }
+        let touch = primaryTouch(for: sender, in: event)
+        let tid = touch.map(touchIdentifier) ?? (-1 - idx)
+        if let track = touchRouter.track(for: tid),
+           keyPool.indices.contains(track.currentKeyIndex), track.currentKeyIndex != idx {
+            keyPool[track.currentKeyIndex].isHighlighted = false
+        }
+        touchRouter.cancel(touchID: tid)
+        if activeAccentTouchID == tid { dismissAccentStrip() }
+        if glideTouchID == tid { resetGlideTracking() }
         hideKeyPreview()
     }
 
     private func resetGlideTracking() {
         isGliding = false
+        glideTouchID = nil
         glidePoints.removeAll(keepingCapacity: true)
         glideSampledKeys.removeAll(keepingCapacity: true)
+        lastDecodedGlideKeys.removeAll(keepingCapacity: true)
         glideTotalDistance = 0
         if glideTrailLayer.path != nil {
             CATransaction.begin()
@@ -2126,10 +2246,9 @@ final class KeyboardViewController: UIInputViewController {
     private func currentDecodedGlideWords() -> [WordCandidate] {
         let before = textDocumentProxy.documentContextBeforeInput ?? ""
         let prevWords = before.split(whereSeparator: { !$0.isLetter }).suffix(2).map(String.init)
-        let trimmed = before.trimmingCharacters(in: CharacterSet(charactersIn: " "))
         let capFirst = settings.autoCapitalization
             && textDocumentProxy.autocapitalizationType != UITextAutocapitalizationType.none
-            && (before.isEmpty || before.hasSuffix("\n") || (before.hasSuffix(" ") && (trimmed.hasSuffix(".") || trimmed.hasSuffix("!") || trimmed.hasSuffix("?"))))
+            && SmartPunctuation.shouldCapitalizeNext(before: before)
         return GlideDecoder.decode(
             sampledKeys: glideSampledKeys,
             previousWords: prevWords,
@@ -2141,6 +2260,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func previewGlideCandidates() {
+        guard glideSampledKeys != lastDecodedGlideKeys else { return }
+        lastDecodedGlideKeys = glideSampledKeys
         let decoded = currentDecodedGlideWords()
         guard !decoded.isEmpty else { return }
         candidates = decoded
@@ -2149,10 +2270,6 @@ final class KeyboardViewController: UIInputViewController {
 
     private func finishGlideCommit() {
         let decoded = currentDecodedGlideWords()
-        activeSlideButton?.isHighlighted = false
-        activeSlideButton = nil
-        touchStartPointInButton = nil
-        activeFlickCharacter = nil
         resetGlideTracking()
 
         guard let top = decoded.first else {
@@ -2292,6 +2409,7 @@ final class KeyboardViewController: UIInputViewController {
             switch gesture.state {
             case .began:
                 stopBackspaceRepeat()
+                touchRouter.markDidRepeat(forKeyIndex: btn.tag)
                 backspaceRepeatTask = Task { @MainActor [weak self] in
                     while !Task.isCancelled {
                         guard let self else { break }
@@ -2308,10 +2426,9 @@ final class KeyboardViewController: UIInputViewController {
 
         case .character(_, let lower, _):
             if gesture.state == .began, page == .letters, let variants = Self.accentVariants[lower] {
-                activeFlickCharacter = nil
-                touchStartPointInButton = nil
-                activeSlideButton = nil
-                showAccentStrip(for: variants, above: btn)
+                let cased = variants.map { isShifted ? $0.uppercased() : $0 }
+                activeAccentTouchID = touchRouter.activateAccentStrip(forKeyIndex: btn.tag, variants: cased)
+                showAccentStrip(for: cased, above: btn)
             }
 
         default:
@@ -2474,27 +2591,43 @@ final class KeyboardViewController: UIInputViewController {
         glass.frame = CGRect(x: x, y: y, width: totalW, height: height)
         glass.layer.shadowPath = UIBezierPath(roundedRect: glass.bounds, cornerRadius: 14).cgPath
 
+        accentStripButtons.removeAll(keepingCapacity: true)
         for (idx, variant) in variants.enumerated() {
-            let title = isShifted ? variant.uppercased() : variant
+            let title = variant
             let btn = UIButton(type: .system)
             btn.setTitle(title, for: .normal)
             btn.titleLabel?.font = .systemFont(ofSize: 21, weight: .medium)
             btn.setTitleColor(.label, for: .normal)
+            btn.layer.cornerRadius = 8
+            btn.layer.cornerCurve = .continuous
             btn.frame = CGRect(x: pad + CGFloat(idx) * actualItemW, y: 3, width: actualItemW, height: height - 6)
             btn.addAction(UIAction { [weak self] _ in
                 guard let self, let ch = title.first else { return }
+                self.touchRouter.consumeActiveAccentStrips()
                 self.type(ch)
             }, for: .touchUpInside)
             glass.contentView.addSubview(btn)
+            accentStripButtons.append(btn)
         }
+        highlightAccentStripButton(at: 0)
 
         view.addSubview(glass)
         accentStripView = glass
     }
 
+    private func highlightAccentStripButton(at index: Int?) {
+        for (idx, btn) in accentStripButtons.enumerated() {
+            let selected = (idx == index)
+            btn.backgroundColor = selected ? UIColor.tintColor : .clear
+            btn.setTitleColor(selected ? .white : .label, for: .normal)
+        }
+    }
+
     private func dismissAccentStrip() {
         accentStripView?.removeFromSuperview()
         accentStripView = nil
+        accentStripButtons.removeAll(keepingCapacity: true)
+        activeAccentTouchID = nil
     }
 
     // MARK: - Interactive Center Bridge (Unfolded iPhone Duo / Wide Split)
@@ -2626,21 +2759,14 @@ final class KeyboardViewController: UIInputViewController {
         case .clipboard:
             let items = Array(settings.clipboardHistory.items.prefix(3))
             if items.isEmpty {
-                let emptyBtn = LiquidKeyCapButton(frame: CGRect(x: pad, y: bodyY, width: innerW, height: min(44, bodyH)))
-                emptyBtn.keyRole = .prominent
-                emptyBtn.setImage(SymbolCache.image("doc.on.clipboard.fill", size: 15, weight: .semibold), for: .normal)
-                emptyBtn.accessibilityLabel = "Dán từ Bộ nhớ tạm"
-                emptyBtn.addAction(UIAction { [weak self] _ in
-                    guard let self else { return }
-                    self.triggerFeedback()
-                    if let text = UIPasteboard.general.string, !text.isEmpty {
-                        self.discardComposition()
-                        self.textDocumentProxy.insertText(text)
-                        self.settings.recordClipboard(text)
-                        self.updateSuggestions()
-                    }
-                }, for: .touchUpInside)
-                host.addSubview(emptyBtn)
+                let cfg = UIPasteControl.Configuration()
+                cfg.displayMode = .iconOnly
+                cfg.cornerStyle = .medium
+                let pasteControl = UIPasteControl(configuration: cfg)
+                pasteControl.target = self
+                pasteControl.frame = CGRect(x: pad, y: bodyY, width: innerW, height: min(44, bodyH))
+                pasteControl.accessibilityLabel = "Dán từ Bộ nhớ tạm"
+                host.addSubview(pasteControl)
             } else {
                 let rowH = (bodyH - 8) / 3
                 for (idx, item) in items.enumerated() {
@@ -2796,27 +2922,15 @@ final class KeyboardViewController: UIInputViewController {
         let clearW: CGFloat = hasUnpinned ? 42 : 0
         let pasteW = b.width - 46 - 6 - (hasUnpinned ? (clearW + 6) : 0)
 
-        let pasteBtn = LiquidKeyCapButton(frame: CGRect(x: 52, y: 0, width: pasteW, height: headerH))
-        pasteBtn.keyRole = .prominent
-        pasteBtn.setTitle("  Dán từ Bộ nhớ tạm", for: .normal)
-        pasteBtn.setImage(SymbolCache.image("doc.on.clipboard.fill", size: 13.5, weight: .semibold), for: .normal)
-        pasteBtn.titleLabel?.font = .systemFont(ofSize: 13.5, weight: .semibold)
-        pasteBtn.accessibilityLabel = "Dán từ Bộ nhớ tạm"
-        pasteBtn.accessibilityIdentifier = "clipboard.pasteSystem"
-        pasteBtn.addAction(UIAction { [weak self] _ in
-            guard let self else { return }
-            self.triggerFeedback()
-            if let pasteText = UIPasteboard.general.string, !pasteText.isEmpty {
-                self.discardComposition()
-                self.textDocumentProxy.insertText(pasteText)
-                self.settings.recordClipboard(pasteText)
-                self.cachedPasteboardString = pasteText
-                self.page = .letters
-                self.rebuildActivePlane()
-                self.updateSuggestions()
-            }
-        }, for: .touchUpInside)
-        overlayPanelView.addSubview(pasteBtn)
+        let pasteCfg = UIPasteControl.Configuration()
+        pasteCfg.displayMode = .iconAndLabel
+        pasteCfg.cornerStyle = .medium
+        let pasteControl = UIPasteControl(configuration: pasteCfg)
+        pasteControl.target = self
+        pasteControl.frame = CGRect(x: 52, y: 0, width: pasteW, height: headerH)
+        pasteControl.accessibilityLabel = "Dán từ Bộ nhớ tạm"
+        pasteControl.accessibilityIdentifier = "clipboard.pasteSystem"
+        overlayPanelView.addSubview(pasteControl)
 
         if hasUnpinned {
             let clearBtn = LiquidKeyCapButton(frame: CGRect(x: b.width - clearW, y: 0, width: clearW, height: headerH))
@@ -3023,6 +3137,7 @@ final class KeyboardViewController: UIInputViewController {
     @objc private func handleSpacePan(_ gesture: UIPanGestureRecognizer) {
         switch gesture.state {
         case .began:
+            stopBackspaceRepeat()
             spaceTrackpadRemainder = 0
             hideKeyPreview()
             discardComposition()
@@ -3079,7 +3194,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func resolveTouchedCharacter(primary: Character, button: LiquidKeyCapButton, event: UIEvent) -> Character {
         guard page == .letters, session.isVietnamese, session.engine.isComposing,
-              let touch = event.allTouches?.first,
+              let touch = primaryTouch(for: button, in: event),
               button.bounds.width > 0 else { return primary }
         let edgeRatio = currentPosture.edgeTouchAssistRatio
         let ratio = Double(touch.location(in: button).x / button.bounds.width)
@@ -3117,6 +3232,9 @@ final class KeyboardViewController: UIInputViewController {
             lastObservedKeyboardType = kt
             lastObservedReturnKeyType = rt
             syncEffectiveLanguageMode()
+            if let kt, kt == .numberPad || kt == .decimalPad || kt == .numbersAndPunctuation || kt == .phonePad {
+                if page == .letters { page = .numbers }
+            }
             if page != .emoji && page != .clipboard {
                 rebuildActivePlane()
             }
@@ -3136,24 +3254,36 @@ final class KeyboardViewController: UIInputViewController {
 
     private var isStructuredASCIIField: Bool {
         guard let kt = textDocumentProxy.keyboardType else { return false }
-        return kt == .URL || kt == .emailAddress || kt == .twitter
+        return kt == .URL || kt == .emailAddress || kt == .twitter || kt == .asciiCapable || kt == .asciiCapableNumberPad
     }
 
     private func syncEffectiveLanguageMode() {
-        let targetVietnamese: Bool
-        if let manual = manualLanguageOverrideInField {
-            targetVietnamese = manual
-        } else if isStructuredASCIIField || settings.focusPreferEnglish {
-            targetVietnamese = false
-        } else {
-            targetVietnamese = settings.vietnameseEnabled
-        }
+        let targetVietnamese = LanguageModeResolver.effectiveVietnamese(
+            globalEnabled: settings.vietnameseEnabled,
+            focusPreferEnglish: settings.focusPreferEnglish,
+            isStructuredASCIIField: isStructuredASCIIField,
+            manualFieldOverride: manualLanguageOverrideInField
+        )
         let commands = session.setVietnamese(targetVietnamese)
         if !commands.isEmpty {
             let proxy = textDocumentProxy
-            for case .insert(let word) in commands {
-                replaceDisplayed(with: word, in: proxy)
-                displayed = ""
+            for command in commands {
+                switch command {
+                case .insert(let word):
+                    let placed = Shortcuts.extractCursorPlacement(from: word)
+                    replaceDisplayed(with: placed.text, in: proxy)
+                    displayed = ""
+                    if placed.characterBacktrack > 0 {
+                        proxy.adjustTextPosition(byCharacterOffset: -placed.characterBacktrack)
+                    }
+                case .mark(let word):
+                    replaceDisplayed(with: word, in: proxy)
+                    displayed = word
+                case .moveCaretLeft(_, let characters):
+                    if characters > 0 {
+                        proxy.adjustTextPosition(byCharacterOffset: -characters)
+                    }
+                }
             }
         }
         updateLanguageIndicators()
@@ -3164,6 +3294,7 @@ final class KeyboardViewController: UIInputViewController {
         session.engine.options = settings.engineOptions
         session.shortcuts = settings.shortcutTable
         session.shortcutsInEnglishMode = settings.shortcutsInEnglishMode
+        session.autoNormalizeTeencode = settings.autoNormalizeTeencode
         lastObservedKeyboardType = textDocumentProxy.keyboardType
         lastObservedReturnKeyType = textDocumentProxy.returnKeyType
         syncEffectiveLanguageMode()
@@ -3175,6 +3306,7 @@ final class KeyboardViewController: UIInputViewController {
         displayed = ""
         document = nil
         lastSpaceTap = nil
+        lastGlidedInsertionLength = 0
         clearSuggestions()
     }
 
@@ -3189,11 +3321,7 @@ final class KeyboardViewController: UIInputViewController {
         guard settings.autoCapitalization, page == .letters, shiftState == .off, displayed.isEmpty else { return }
         guard textDocumentProxy.autocapitalizationType != UITextAutocapitalizationType.none else { return }
         let before = textDocumentProxy.documentContextBeforeInput ?? ""
-        let trimmed = before.trimmingCharacters(in: CharacterSet(charactersIn: " "))
-        let shouldCapitalize = before.isEmpty
-            || before.hasSuffix("\n")
-            || (before.hasSuffix(" ") && (trimmed.hasSuffix(".") || trimmed.hasSuffix("!") || trimmed.hasSuffix("?")))
-        if shouldCapitalize { shiftState = .once }
+        if SmartPunctuation.shouldCapitalizeNext(before: before) { shiftState = .once }
     }
 
     private func type(_ key: Character) {
@@ -3203,6 +3331,18 @@ final class KeyboardViewController: UIInputViewController {
         if key == " ", handleDoubleSpacePeriodIfNeeded() {
             updateAutoCapitalization()
             updateShiftStateInPlace()
+            updateSuggestions()
+            return
+        }
+        if session.isVietnamese,
+           settings.smartPunctuationSpacing,
+           displayed.isEmpty,
+           SmartPunctuation.snappablePunctuation.contains(key),
+           let before = textDocumentProxy.documentContextBeforeInput,
+           SmartPunctuation.shouldSnapPunctuationLeft(key, contextBeforeCaret: before) {
+            textDocumentProxy.deleteBackward()
+            textDocumentProxy.insertText(String(key) + " ")
+            lastSpaceTap = nil
             updateSuggestions()
             return
         }
@@ -3221,29 +3361,35 @@ final class KeyboardViewController: UIInputViewController {
     private func handleDoubleSpacePeriodIfNeeded() -> Bool {
         guard settings.doubleSpacePeriod, displayed.isEmpty else { return false }
         let now = ContinuousClock.now
-        guard let last = lastSpaceTap, last.duration(to: now) <= .milliseconds(1200) else { return false }
+        guard let last = lastSpaceTap, last.duration(to: now) <= .milliseconds(450) else { return false }
         let before = textDocumentProxy.documentContextBeforeInput ?? ""
         guard before.hasSuffix(" ") else { return false }
-        let beforeSpace = before.dropLast()
+        let beforeSpace = String(before.dropLast())
         guard let previousChar = beforeSpace.last, previousChar.isLetter || previousChar.isNumber else { return false }
+        let punct = SmartPunctuation.doubleSpacePunctuation(for: beforeSpace)
         textDocumentProxy.deleteBackward()
-        textDocumentProxy.insertText(". ")
+        textDocumentProxy.insertText(punct)
         lastSpaceTap = nil
         return true
     }
 
     private func handle(_ event: HostEvent) {
         let proxy = textDocumentProxy
+        lastGlidedInsertionLength = 0
         if document != proxy.documentIdentifier {
             manualLanguageOverrideInField = nil
             syncEffectiveLanguageMode()
         }
-        if document != proxy.documentIdentifier || !(proxy.selectedText ?? "").isEmpty ||
-            (!displayed.isEmpty && proxy.documentContextBeforeInput?.hasSuffix(displayed) != true) {
+        // Only discard composition when non-nil context explicitly contradicts `displayed`;
+        // hosts returning `nil` for `documentContextBeforeInput` (e.g. some web editors) keep composing.
+        let contextContradicts = !displayed.isEmpty
+            && (proxy.documentContextBeforeInput.map { !$0.hasSuffix(displayed) } ?? false)
+        if document != proxy.documentIdentifier || !(proxy.selectedText ?? "").isEmpty || contextContradicts {
             discardComposition()
         }
         document = proxy.documentIdentifier
-        if case .character(let key) = event, session.isVietnamese, !session.engine.isComposing,
+        if case .character(let key) = event, settings.editPreviousWord,
+           session.isVietnamese, !session.engine.isComposing,
            session.engine.options.isMarkKey(key), (proxy.selectedText ?? "").isEmpty,
            let before = proxy.documentContextBeforeInput, !before.isEmpty {
             let trailing = String(before.reversed().prefix(while: \.isLetter).reversed())
@@ -3252,26 +3398,38 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         let output = session.handle(event)
+        var pendingCaretBacktrackCharacters = 0
         for command in output.commands {
             switch command {
             case .mark(let word):
                 replaceDisplayed(with: word, in: proxy)
                 displayed = word
-            case .insert(let word):
+            case .insert(let rawWord):
+                let placed = Shortcuts.extractCursorPlacement(from: rawWord)
                 let (prev2, prev1) = previousTwoWords(before: proxy.documentContextBeforeInput, excluding: displayed)
-                replaceDisplayed(with: word, in: proxy)
+                replaceDisplayed(with: placed.text, in: proxy)
                 displayed = ""
+                pendingCaretBacktrackCharacters = placed.characterBacktrack
                 if session.isVietnamese {
-                    settings.recordPersonalWord(word, after: prev1, beforeThat: prev2)
+                    settings.recordPersonalWord(placed.text, after: prev1, beforeThat: prev2)
                 }
+            case .moveCaretLeft(_, let characters):
+                pendingCaretBacktrackCharacters += characters
             }
         }
         if output.passThrough {
             switch event {
-            case .character(let key): proxy.insertText(String(key))
+            case .character(let key):
+                proxy.insertText(String(key))
+                if pendingCaretBacktrackCharacters > 0 {
+                    pendingCaretBacktrackCharacters += 1
+                }
             case .backspace: proxy.deleteBackward()
             case .boundary: break
             }
+        }
+        if pendingCaretBacktrackCharacters > 0 {
+            proxy.adjustTextPosition(byCharacterOffset: -pendingCaretBacktrackCharacters)
         }
         updateSuggestions()
     }
@@ -3298,13 +3456,15 @@ final class KeyboardViewController: UIInputViewController {
         let context = textDocumentProxy.documentContextBeforeInput ?? ""
         if displayed.isEmpty, context.count >= 10 {
             aneContextTask?.cancel()
+            aneRequestGeneration &+= 1
+            let gen = aneRequestGeneration
             let sample = context
             aneContextTask = Task(priority: .utility) { [weak self] in
-                let evaluated = await NeuralContextScorer.shared.evaluateLanguageHint(for: sample)
-                let domain = NeuralContextScorer.shared.inferredDomain(for: sample)
-                guard !Task.isCancelled, let self, self.displayed.isEmpty else { return }
+                // Both language hint and domain classification run off MainActor in one detached pass.
+                let evaluated = await NeuralContextScorer.shared.evaluateContext(for: sample)
+                guard !Task.isCancelled, let self, self.aneRequestGeneration == gen, self.displayed.isEmpty else { return }
                 self.session.engine.contextHint = evaluated.hint
-                self.cachedANEDomain = domain
+                self.cachedANEDomain = evaluated.domain
             }
         } else if context.isEmpty {
             cachedANEDomain = nil
@@ -3368,8 +3528,34 @@ final class KeyboardViewController: UIInputViewController {
     private func acceptSuggestion(_ candidate: WordCandidate) {
         triggerFeedback()
         let proxy = textDocumentProxy
-        let replacement = candidate.appendsSpace ? candidate.text + " " : candidate.text
-        if !displayed.isEmpty {
+        let placed = Shortcuts.extractCursorPlacement(from: candidate.insertion)
+        let replacement = placed.text
+        if let replaceUTF16 = candidate.replacementUTF16Length, replaceUTF16 > 0 {
+            let before = proxy.documentContextBeforeInput ?? ""
+            // Verify the exact expected suffix before deleting so stale/truncated context never corrupts text.
+            if let expected = candidate.expectedReplacedSuffix {
+                guard before.hasSuffix(expected) else {
+                    clearSuggestions()
+                    return
+                }
+                for _ in expected { proxy.deleteBackward() }
+            } else {
+                var remaining = replaceUTF16
+                var charDeletes = 0
+                for ch in before.reversed() {
+                    guard remaining > 0 else { break }
+                    remaining -= String(ch).utf16.count
+                    charDeletes += 1
+                }
+                guard remaining == 0 else {
+                    clearSuggestions()
+                    return
+                }
+                for _ in 0..<charDeletes { proxy.deleteBackward() }
+            }
+            lastGlidedInsertionLength = 0
+            proxy.insertText(replacement)
+        } else if !displayed.isEmpty {
             let (prev2, prev1) = previousTwoWords(before: proxy.documentContextBeforeInput, excluding: displayed)
             replaceDisplayed(with: replacement, in: proxy)
             settings.recordPersonalWord(candidate.text, after: prev1, beforeThat: prev2)
@@ -3383,6 +3569,9 @@ final class KeyboardViewController: UIInputViewController {
             let (prev2, prev1) = previousTwoWords(before: proxy.documentContextBeforeInput, excluding: "")
             proxy.insertText(replacement)
             settings.recordPersonalWord(candidate.text, after: prev1, beforeThat: prev2)
+        }
+        if placed.characterBacktrack > 0 {
+            proxy.adjustTextPosition(byCharacterOffset: -placed.characterBacktrack)
         }
         session.discard()
         displayed = ""
@@ -3402,13 +3591,16 @@ final class KeyboardViewController: UIInputViewController {
         triggerFeedback()
         let proxy = textDocumentProxy
         if let selected = proxy.selectedText, !selected.isEmpty {
+            let converted = TextConverter.convert(selected, mode: mode)
+            guard converted != selected else { return }
             discardComposition()
-            proxy.insertText(TextConverter.convert(selected, mode: mode))
+            proxy.insertText(converted)
             updateSuggestions()
             return
         }
         if !displayed.isEmpty {
             let converted = TextConverter.convert(displayed, mode: mode)
+            guard converted != displayed else { return }
             replaceDisplayed(with: converted, in: proxy)
             session.discard()
             displayed = ""
@@ -3416,10 +3608,26 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
         guard let before = proxy.documentContextBeforeInput, !before.isEmpty else { return }
-        let token = String(before.reversed().prefix(while: { !$0.isWhitespace && !$0.isNewline }).prefix(64).reversed())
-        guard !token.isEmpty else { return }
-        for _ in token { proxy.deleteBackward() }
-        proxy.insertText(TextConverter.convert(token, mode: mode))
+        let isPassageMode: Bool = switch mode {
+        case .normalizeTeencode, .autoPunctuate, .restoreDiacriticsOffline,
+             .cleanFormatting, .retroConvertTelexVNI, .numberToVietnameseWords:
+            true
+        default:
+            false
+        }
+        let target: String
+        if isPassageMode {
+            // Transform the current paragraph/sentence window (up to 600 chars) instead of just 1 token.
+            let lineSlice = before.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? before
+            target = lineSlice.count <= 600 ? lineSlice : String(lineSlice.suffix(600))
+        } else {
+            target = String(before.reversed().prefix(while: { !$0.isWhitespace && !$0.isNewline }).prefix(64).reversed())
+        }
+        guard !target.isEmpty else { return }
+        let converted = TextConverter.convert(target, mode: mode)
+        guard converted != target else { return }
+        for _ in target { proxy.deleteBackward() }
+        proxy.insertText(converted)
         updateSuggestions()
     }
 
@@ -3430,6 +3638,16 @@ final class KeyboardViewController: UIInputViewController {
         for press in presses {
             guard let key = press.key else {
                 unhandled.insert(press)
+                continue
+            }
+            let mods = key.modifierFlags.intersection([.command, .control, .alternate, .shift])
+            let hardwareDigits: [UIKeyboardHIDUsage] = [.keyboard1, .keyboard2, .keyboard3, .keyboard4, .keyboard5]
+            if mods == .alternate,
+               settings.effectiveShowSuggestions,
+               session.isVietnamese,
+               let idx = hardwareDigits.firstIndex(of: key.keyCode),
+               candidates.indices.contains(idx) {
+                acceptSuggestion(candidates[idx])
                 continue
             }
             if !key.modifierFlags.intersection([.command, .control, .alternate]).isEmpty {
@@ -3445,6 +3663,8 @@ final class KeyboardViewController: UIInputViewController {
                         displayed = ""
                     }
                     updateSuggestions()
+                } else if !candidates.isEmpty {
+                    clearSuggestions()
                 } else {
                     unhandled.insert(press)
                 }
@@ -3459,14 +3679,27 @@ final class KeyboardViewController: UIInputViewController {
                 }
                 continue
             }
-            if key.keyCode == .keyboardReturnOrEnter || key.keyCode == .keyboardTab {
-                if session.engine.isComposing { handle(.boundary) }
+            if key.keyCode == .keyboardTab {
+                if mods.isEmpty, settings.effectiveShowSuggestions, session.isVietnamese, !candidates.isEmpty {
+                    acceptSuggestion(candidates[0])
+                    continue
+                }
+                if session.engine.isComposing {
+                    handle(.boundary)
+                }
+                unhandled.insert(press)
+                continue
+            }
+            if key.keyCode == .keyboardReturnOrEnter {
+                if session.engine.isComposing {
+                    handle(.boundary)
+                }
                 unhandled.insert(press)
                 continue
             }
             if key.characters.count == 1, let ch = key.characters.first,
                ch == " " || ch.isLetter || ch.isNumber || ch.isPunctuation || ch.isSymbol {
-                handle(.character(ch))
+                type(ch)
                 continue
             }
             if session.engine.isComposing { handle(.boundary) }

@@ -24,12 +24,17 @@ final class VitekInputController: IMKInputController {
     private var isEditing = false
     private var pendingCommit = false
     private var pendingCommitIsHostRequest = false
+    private weak var pendingCommitClient: AnyObject?
     private let settings = SettingsStore.shared
     /// Read between words, like the engine options, to keep composition styling consistent.
     private var underlines = false
     private var suggestions: [WordCandidate] = []
     /// The suggestions complete the word being typed, rather than predict the next one.
     private var suggestionsComplete = false
+    private var suggestionSelectedIndex = 0
+    private var suggestionDidCycle = false
+    private var suggestionLastLine: NSRect = .zero
+    private var suggestionLastInline = true
     /// What viTek has seen typed into this field since the caret last jumped: the context for
     /// suggestions in clients that cannot read their text back (Chromium, Electron).
     private var typedContext = ""
@@ -40,8 +45,10 @@ final class VitekInputController: IMKInputController {
     private var suggestionCaret: Int?
     private var suggestionRequests = SuggestionRequest()
     private var suggestionTicket: SuggestionRequest.Ticket?
-    private var optionDownAlone = false
-    private var lastSoloOptionRelease: ContinuousClock.Instant?
+    private var soloToggleKeyCode: UInt16?
+    private var lastSoloToggleRelease: ContinuousClock.Instant?
+    private var lastSpaceTap: ContinuousClock.Instant?
+    private var aneRequestGeneration: UInt64 = 0
 
     nonisolated override func recognizedEvents(_ sender: Any!) -> Int {
         Int(NSEvent.EventTypeMask([.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown]).rawValue)
@@ -54,18 +61,27 @@ final class VitekInputController: IMKInputController {
     }
 
     private func activate(_ sender: Any?) {
+        CommandModifierMonitor.shared.start()
         commandPress.reset(to: CommandModifierMonitor.shared.snapshot.generation)
         hideSuggestions()
+        lastSpaceTap = nil
+        lastSoloToggleRelease = nil
+        soloToggleKeyCode = nil
+        guard !isEditing else {
+            pendingCommitClient = activeClient ?? (sender as AnyObject?)
+            pendingCommit = true
+            pendingCommitIsHostRequest = false
+            return
+        }
         if let client = sender as? IMKTextInput {
             activeClient = client as AnyObject
             Self.lastActiveController = self
         }
-        guard !isEditing else { pendingCommit = true; pendingCommitIsHostRequest = false; return }
         document.resetForFocusChange()
         loadSettings()
         guard let client = sender as? IMKTextInput else { return Diagnostics.log("activate: no client") }
         let bundleID = resolvedBundleID(for: client)
-        applyAppLanguage(for: bundleID)
+        applyAppLanguage(for: bundleID, client: client)
         caretHidden = AppCompatibility.isChromium(bundleID)
         typedContext = ""
         Diagnostics.log("activate \(bundleID ?? "?") transactionalInput=true "
@@ -82,6 +98,9 @@ final class VitekInputController: IMKInputController {
             QuickActionPanel.hide()
             callback.value.0.activeClient = nil
             callback.value.0.typedContext = ""
+            callback.value.0.lastSpaceTap = nil
+            callback.value.0.lastSoloToggleRelease = nil
+            callback.value.0.soloToggleKeyCode = nil
         }
         super.deactivateServer(sender)
     }
@@ -108,19 +127,33 @@ final class VitekInputController: IMKInputController {
             isEditing = false
             if pendingCommit {
                 let hostRequest = pendingCommitIsHostRequest
+                let target = pendingCommitClient ?? (sender as AnyObject?)
                 pendingCommit = false
                 pendingCommitIsHostRequest = false
-                commit(to: sender, hostRequest: hostRequest)
+                pendingCommitClient = nil
+                commit(to: target, hostRequest: hostRequest, allowInactive: true)
             }
+        }
+        // Defense-in-depth for password/OTP fields: pass every event through without learning,
+        // suggestions, AX queries, or clipboard macro reads.
+        if IsSecureEventInputEnabled() {
+            hideSuggestions()
+            typedContext = ""
+            lastSpaceTap = nil
+            if session.engine.isComposing {
+                document.interrupt(client: adapter(client))
+            }
+            return false
         }
         if activeClient !== (client as AnyObject) {
             document.resetForFocusChange()
             activeClient = client as AnyObject
             Self.lastActiveController = self
             let bundleID = resolvedBundleID(for: client)
-            applyAppLanguage(for: bundleID)
+            applyAppLanguage(for: bundleID, client: client)
             caretHidden = AppCompatibility.isChromium(bundleID)
             typedContext = ""
+            lastSpaceTap = nil
             hideSuggestions()
         }
         if event.type == .leftMouseDown || event.type == .rightMouseDown {
@@ -129,6 +162,7 @@ final class VitekInputController: IMKInputController {
             ClipboardPanel.hide()
             QuickActionPanel.hide()
             typedContext = ""
+            lastSpaceTap = nil
             return false
         }
         if event.type == .flagsChanged {
@@ -144,13 +178,15 @@ final class VitekInputController: IMKInputController {
                 _ = document.handle(.boundary, client: adapter(client))
                 hideSuggestions()
                 typedContext = ""
+                lastSpaceTap = nil
             }
             return false
         }
         guard event.type == .keyDown else { return false }
-        optionDownAlone = false
+        soloToggleKeyCode = nil
+        lastSoloToggleRelease = nil
         let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        if mods == [.control, .option], event.keyCode == 0x09 {
+        if settings.clipboardHotkey.matches(modifiers: mods, keyCode: event.keyCode, targetKeyCode: 0x09) {
             _ = document.handle(.boundary, client: adapter(client))
             hideSuggestions()
             QuickActionPanel.hide()
@@ -160,7 +196,7 @@ final class VitekInputController: IMKInputController {
             }
             return true
         }
-        if mods == [.control, .option], event.keyCode == 0x00 {
+        if settings.quickActionHotkey.matches(modifiers: mods, keyCode: event.keyCode, targetKeyCode: 0x00) {
             _ = document.handle(.boundary, client: adapter(client))
             hideSuggestions()
             ClipboardPanel.hide()
@@ -194,19 +230,42 @@ final class VitekInputController: IMKInputController {
            session.engine.isComposing,
            session.engine.composition != session.engine.rawKeys {
             let raw = session.engine.rawKeys
+            let composed = session.engine.composition
             if document.accept(raw, client: adapter(client)) {
                 hideSuggestions()
                 typedContext += raw
+                lastSpaceTap = nil
+                if let learned = settings.recordEscapeUndo(rawKeys: raw, composed: composed) {
+                    DynamicIslandPanel.showLearnedEnglishWord(learned)
+                }
                 return true
             }
         }
         if !session.engine.isComposing {
             loadSettings()
             let bundleID = resolvedBundleID(for: client)
-            applyAppLanguage(for: bundleID)
+            applyAppLanguage(for: bundleID, client: client)
             session.engine.habits = settings.habits(in: bundleID)
         }
-        let hostEvent = KeyMap.hostEvent(for: event)
+        var hostEvent = KeyMap.hostEvent(for: event)
+        if intact, session.isVietnamese, !session.engine.isComposing,
+           case .character(let key) = hostEvent {
+            if key == " ", handleDoubleSpacePunctuation(in: client) {
+                return true
+            }
+            if settings.smartPunctuationSpacing,
+               SmartPunctuation.snappablePunctuation.contains(key),
+               handleSnapPunctuationLeft(key, in: client) {
+                return true
+            }
+            if settings.autoCapitalization,
+               key.isLetter, key.isLowercase,
+               event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+               shouldAutoCapitalize(in: client),
+               let upper = String(key).uppercased().first {
+                hostEvent = .character(upper)
+            }
+        }
         Diagnostics.log("before client=\(ObjectIdentifier(client as AnyObject).hashValue) "
                         + "caret=\(client.selectedRange()) marked=\(client.markedRange()) \(document.debugDescription)")
         if intact, case .character(let key) = hostEvent, settings.editPreviousWord,
@@ -214,6 +273,11 @@ final class VitekInputController: IMKInputController {
             resumeWord(before: client)
         }
         let output = document.handle(hostEvent, client: adapter(client))
+        if case .character(" ") = hostEvent {
+            lastSpaceTap = .now
+        } else {
+            lastSpaceTap = nil
+        }
         recordTypingEvidence(in: client)
         Diagnostics.log("edit \(output.commands.map(Self.describe)) pass=\(output.passThrough) "
                         + "transactionalInput=true caret=\(client.selectedRange()) \(document.debugDescription)")
@@ -253,9 +317,11 @@ final class VitekInputController: IMKInputController {
 
     private func refreshANEContextHint(for snapshot: String) {
         guard snapshot.count >= 10 else { return }
+        aneRequestGeneration &+= 1
+        let gen = aneRequestGeneration
         Task(priority: .utility) { [weak self] in
             let evaluated = await NeuralContextScorer.shared.evaluateLanguageHint(for: snapshot)
-            guard let self, !self.session.engine.isComposing else { return }
+            guard let self, self.aneRequestGeneration == gen, !self.session.engine.isComposing else { return }
             self.session.engine.contextHint = evaluated.hint
         }
     }
@@ -270,42 +336,105 @@ final class VitekInputController: IMKInputController {
     }
 
     /// Picks up changes from the input menu or the settings window, between words only, so a
-    /// setting never changes how the word being typed reads.
-    private func applyAppLanguage(for bundleID: String?) {
+    /// setting never changes how the word being typed reads. Routes through `DocumentSession`
+    /// so any buffered English-mode shortcut text is committed cleanly.
+    private func applyAppLanguage(for bundleID: String?, client: IMKTextInput? = nil) {
         let vietnamese = !settings.isExcluded(app: bundleID)
-        _ = session.setVietnamese(vietnamese)
+        let targetClient = client ?? (activeClient as? IMKTextInput)
+        document.setVietnamese(vietnamese, client: targetClient.map { adapter($0) })
     }
 
     private func loadSettings() {
         guard loadedRevision != settings.revision else { return }
         loadedRevision = settings.revision
+        settings.reloadFocusFilterFromDefaults()
         session.engine.options = settings.engineOptions
         session.shortcuts = settings.shortcutTable
         session.shortcutsInEnglishMode = settings.shortcutsInEnglishMode
+        session.autoNormalizeTeencode = settings.autoNormalizeTeencode
         underlines = settings.underlineComposition
     }
 
+    private func readableContextBeforeCaret(_ client: IMKTextInput, maxUTF16: Int = 96) -> String? {
+        let docClient = adapter(client)
+        guard let selection = docClient.selection, selection.length == 0 else { return nil }
+        if selection.location == 0 { return "" }
+        let count = min(selection.location, maxUTF16)
+        guard let range = DocumentRange(selection.location - count, count) else { return nil }
+        return docClient.text(in: range)
+    }
+
+    private func shouldAutoCapitalize(in client: IMKTextInput) -> Bool {
+        if let readable = readableContextBeforeCaret(client, maxUTF16: 64) {
+            return SmartPunctuation.shouldCapitalizeNext(before: readable)
+        }
+        guard !typedContext.isEmpty else { return false }
+        return SmartPunctuation.shouldCapitalizeNext(before: typedContext)
+    }
+
+    private func handleDoubleSpacePunctuation(in client: IMKTextInput) -> Bool {
+        guard settings.doubleSpacePeriod,
+              let last = lastSpaceTap,
+              last.duration(to: .now) <= .milliseconds(420),
+              let before = readableContextBeforeCaret(client, maxUTF16: 120),
+              before.hasSuffix(" ") else {
+            return false
+        }
+        let beforeSpace = String(before.dropLast())
+        guard let prevChar = beforeSpace.last, prevChar.isLetter || prevChar.isNumber else {
+            return false
+        }
+        let punct = SmartPunctuation.doubleSpacePunctuation(for: beforeSpace)
+        guard document.replaceVerifiedSuffix(" ", with: punct, client: adapter(client)) else {
+            return false
+        }
+        if typedContext.hasSuffix(" ") { typedContext.removeLast() }
+        typedContext += punct
+        lastSpaceTap = nil
+        scheduleSuggestions()
+        return true
+    }
+
+    private func handleSnapPunctuationLeft(_ punctuation: Character, in client: IMKTextInput) -> Bool {
+        guard let before = readableContextBeforeCaret(client, maxUTF16: 64),
+              SmartPunctuation.shouldSnapPunctuationLeft(punctuation, contextBeforeCaret: before) else {
+            return false
+        }
+        let replacement = String(punctuation) + " "
+        guard document.replaceVerifiedSuffix(" ", with: replacement, client: adapter(client)) else {
+            return false
+        }
+        if typedContext.hasSuffix(" ") { typedContext.removeLast() }
+        typedContext += replacement
+        lastSpaceTap = nil
+        scheduleSuggestions()
+        return true
+    }
+
     private func handleOptionDoubleTap(_ event: NSEvent, sender: Any?, client: IMKTextInput) {
-        guard settings.quickToggleOptionDoubleTap, event.keyCode == 58 || event.keyCode == 61 else {
-            optionDownAlone = false
+        let hotkey = settings.modeToggleHotkey
+        guard hotkey != .disabled, hotkey.matchesKeyCode(event.keyCode) else {
+            soloToggleKeyCode = nil
+            lastSoloToggleRelease = nil
             return
         }
         let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        if mods == .option {
-            optionDownAlone = true
-        } else if mods.isEmpty, optionDownAlone {
-            optionDownAlone = false
+        if mods == hotkey.modifierFlag {
+            soloToggleKeyCode = event.keyCode
+        } else if mods.isEmpty, soloToggleKeyCode != nil {
+            soloToggleKeyCode = nil
             let now = ContinuousClock.now
-            if let last = lastSoloOptionRelease, last.duration(to: now) <= .milliseconds(380) {
-                lastSoloOptionRelease = nil
+            if let last = lastSoloToggleRelease, last.duration(to: now) <= .milliseconds(380) {
+                lastSoloToggleRelease = nil
                 _ = document.handle(.boundary, client: adapter(client))
                 hideSuggestions()
                 typedContext = ""
+                lastSpaceTap = nil
                 let bundleID = resolvedBundleID(for: client)
                 let next = !settings.effectiveVietnamese(for: bundleID)
                 settings.setVietnamese(next, for: bundleID)
                 AppModeMonitor.shared.syncManualToggle(bundleID: bundleID, vietnamese: next)
-                applyAppLanguage(for: bundleID)
+                applyAppLanguage(for: bundleID, client: client)
                 if settings.showModeSwitchHUD {
                     ModeIndicatorPanel.show(
                         vietnamese: next,
@@ -314,10 +443,11 @@ final class VitekInputController: IMKInputController {
                     )
                 }
             } else {
-                lastSoloOptionRelease = now
+                lastSoloToggleRelease = now
             }
         } else {
-            optionDownAlone = false
+            soloToggleKeyCode = nil
+            lastSoloToggleRelease = nil
         }
     }
 
@@ -354,7 +484,7 @@ final class VitekInputController: IMKInputController {
 
     private func recordTypingEvidence(in client: IMKTextInput) {
         if let evidence = session.engine.takeTypingEvidence() {
-            settings.observe(evidence, in: client.bundleIdentifier())
+            settings.observe(evidence, in: resolvedBundleID(for: client))
         }
     }
 
@@ -379,9 +509,11 @@ final class VitekInputController: IMKInputController {
         return NSScreen.screens.contains { $0.frame.insetBy(dx: -40, dy: -40).contains(rect.origin) }
     }
 
-    private func commit(to sender: Any!, hostRequest: Bool = false) {
-        guard let client = sender as? IMKTextInput, activeClient === (client as AnyObject) else { return }
+    private func commit(to sender: Any!, hostRequest: Bool = false, allowInactive: Bool = false) {
+        guard let client = sender as? IMKTextInput,
+              allowInactive || activeClient === (client as AnyObject) else { return }
         guard !isEditing else {
+            pendingCommitClient = client as AnyObject
             pendingCommitIsHostRequest = pendingCommit ? pendingCommitIsHostRequest && hostRequest : hostRequest
             pendingCommit = true
             return
@@ -393,6 +525,7 @@ final class VitekInputController: IMKInputController {
         isEditing = false
         pendingCommit = false
         pendingCommitIsHostRequest = false
+        pendingCommitClient = nil
     }
 
     @MainActor private func adapter(_ client: any IMKTextInput) -> IMKDocumentClient {
@@ -404,6 +537,7 @@ final class VitekInputController: IMKInputController {
         switch command {
         case .insert(let text): "insert(\(text.utf16.count))"
         case .mark(let text): "mark(\(text.utf16.count))"
+        case .moveCaretLeft(let utf16, _): "moveCaretLeft(\(utf16))"
         }
     }
 
@@ -454,10 +588,14 @@ final class VitekInputController: IMKInputController {
         }
         Diagnostics.log("suggest: prefix=\(prefix.count) readBack=\(readBack.map { "\($0.count)" } ?? "nil") "
                         + "context=\(context.count) endsWithSpace=\(context.last?.isWhitespace == true)")
-        guard prefix.isEmpty ? context.last?.isWhitespace == true && context.count > 1 : !context.isEmpty
+        let trailingToken = context.split(whereSeparator: \.isWhitespace).last
+        let isUtilityToken = context.last?.isWhitespace != true && (trailingToken.map { $0.hasPrefix("=") || $0.hasPrefix(":") } ?? false)
+        guard prefix.isEmpty
+            ? ((context.last?.isWhitespace == true && context.count > 1) || isUtilityToken)
+            : !context.isEmpty
         else { return hideSuggestions() }
         let personal = settings.personalFrequency
-        let shortcuts = settings.shortcutTable
+        let shortcuts = settings.shortcutTableForSuggestions()
         let rawPrefix = session.engine.isComposing ? session.engine.rawKeys : nil
         let words = await WordCompletions.shared.words(
             context: context,
@@ -492,13 +630,34 @@ final class VitekInputController: IMKInputController {
         let next = client.attributedSubstring(from: NSRange(location: caret, length: 1))?.string ?? ""
         suggestions = words
         suggestionsComplete = !prefix.isEmpty
+        suggestionSelectedIndex = 0
+        suggestionDidCycle = false
         suggestionCaret = caret
         suggestionTicket = ticket
-        SuggestionPanel.show(
-            words.map(\.text),
+        suggestionLastLine = line
+        suggestionLastInline = next.isEmpty || next == "\n" || next == "\r"
+        presentSuggestions()
+    }
+
+    private func presentSuggestions() {
+        guard !suggestions.isEmpty else { return }
+        let active = min(max(0, suggestionSelectedIndex), suggestions.count - 1)
+        let state = SuggestionShortcutPolicy.State(
+            count: suggestions.count,
+            selectedIndex: active,
+            didCycleSelection: suggestionDidCycle,
             completing: suggestionsComplete,
-            caret: line,
-            inline: next.isEmpty || next == "\n" || next == "\r",
+            activeCandidate: suggestions[active],
+            composingWithMarks: session.engine.isComposing && session.engine.composition != session.engine.rawKeys
+        )
+        let badge = SuggestionShortcutPolicy.primaryKeyBadge(mode: settings.suggestionAcceptKey, state: state)
+        SuggestionPanel.show(
+            suggestions,
+            completing: suggestionsComplete,
+            caret: suggestionLastLine,
+            inline: suggestionLastInline,
+            selectedIndex: active,
+            primaryKeyBadge: badge,
             fromAccessibility: caretHidden,
             onSelect: { [weak self] index in
                 self?.commitSuggestion(at: index)
@@ -514,7 +673,10 @@ final class VitekInputController: IMKInputController {
         suggestionTask = nil
         guard !suggestions.isEmpty else { return }
         suggestions = []
+        suggestionSelectedIndex = 0
+        suggestionDidCycle = false
         suggestionCaret = nil
+        suggestionLastLine = .zero
         SuggestionPanel.hide()
     }
 
@@ -527,22 +689,66 @@ final class VitekInputController: IMKInputController {
                      context: text?.utf16.count == count ? text : nil)
     }
 
-    /// Explicit shortcuts (`⌥Space` for #1, `⌥1`–`⌥5` for 1–5) or clicking the non-activating
-    /// suggestion bar accept candidates; Tab always belongs to the host application.
+    /// Routes suggestion bar keys through `SuggestionShortcutPolicy` (default 1-key `Tab`,
+    /// optional `Tab / Space`, legacy `⌥Space`, cycling `⌥Tab` / `⌃N` / `⌃P`, direct `⌥1–5`,
+    /// clean `Esc` dismiss). `Shift+Tab` always belongs to the host application.
     private func acceptSuggestion(for event: NSEvent, client: IMKTextInput) -> Bool {
         guard !suggestions.isEmpty, settings.effectiveShowSuggestions, session.isVietnamese else { return false }
-        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        let rawFlags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        var policyMods: SuggestionShortcutPolicy.Modifiers = []
+        if rawFlags.contains(.shift) { policyMods.insert(.shift) }
+        if rawFlags.contains(.option) { policyMods.insert(.option) }
+        if rawFlags.contains(.control) { policyMods.insert(.control) }
+        if rawFlags.contains(.command) { policyMods.insert(.command) }
+
         let digits: [UInt16] = [0x12, 0x13, 0x14, 0x15, 0x17]
-        let index: Int
-        if flags == .option, event.keyCode == 0x31 {
-            index = 0
-        } else if flags == .option, let digit = digits.firstIndex(of: event.keyCode) {
-            index = digit
+        let policyKey: SuggestionShortcutPolicy.Key
+        if event.keyCode == 0x30 {
+            policyKey = .tab
+        } else if event.keyCode == 0x31 {
+            policyKey = .space
+        } else if event.keyCode == 0x24 || event.keyCode == 0x4C {
+            policyKey = .returnKey
+        } else if event.keyCode == 0x35 {
+            policyKey = .escape
+        } else if event.keyCode == 0x2D {
+            policyKey = .charN
+        } else if event.keyCode == 0x23 {
+            policyKey = .charP
+        } else if let digit = digits.firstIndex(of: event.keyCode) {
+            policyKey = .digit(digit)
         } else {
-            if event.keyCode == 0x35 { hideSuggestions() }
             return false
         }
-        return commitSuggestion(at: index, explicitClient: client)
+
+        let active = min(max(0, suggestionSelectedIndex), suggestions.count - 1)
+        let state = SuggestionShortcutPolicy.State(
+            count: suggestions.count,
+            selectedIndex: active,
+            didCycleSelection: suggestionDidCycle,
+            completing: suggestionsComplete,
+            activeCandidate: suggestions[active],
+            composingWithMarks: session.engine.isComposing && session.engine.composition != session.engine.rawKeys
+        )
+        switch SuggestionShortcutPolicy.evaluate(
+            key: policyKey,
+            modifiers: policyMods,
+            mode: settings.suggestionAcceptKey,
+            state: state
+        ) {
+        case .accept(let index):
+            return commitSuggestion(at: index, explicitClient: client)
+        case .moveSelection(let nextIndex):
+            suggestionSelectedIndex = nextIndex
+            suggestionDidCycle = true
+            presentSuggestions()
+            return true
+        case .dismiss(let consumeEvent):
+            hideSuggestions()
+            return consumeEvent
+        case .passThrough:
+            return false
+        }
     }
 
     @discardableResult
@@ -557,6 +763,20 @@ final class VitekInputController: IMKInputController {
         }
         let candidate = suggestions[index]
         let text = candidate.insertion
+        if let replaceLen = candidate.replacementUTF16Length, replaceLen > 0 {
+            if let expectedSuffix = candidate.expectedReplacedSuffix,
+               document.replaceVerifiedSuffix(expectedSuffix, with: text, client: adapter(targetClient)) {
+                hideSuggestions()
+                if typedContext.hasSuffix(expectedSuffix) {
+                    typedContext.removeLast(expectedSuffix.count)
+                }
+                typedContext += text
+                scheduleSuggestions()
+                return true
+            }
+            hideSuggestions()
+            return false
+        }
         guard document.accept(text, client: adapter(targetClient)) else {
             hideSuggestions()
             return false
@@ -596,15 +816,21 @@ final class VitekInputController: IMKInputController {
             selectedText = text
         }
         let hasSelection = selectedText != nil
-        let source = selectedText ?? (NSPasteboard.general.string(forType: .string) ?? "")
+        let rawSource = selectedText ?? (NSPasteboard.general.string(forType: .string) ?? "")
+        let source = rawSource.utf8.count <= 256 * 1024 ? rawSource : String(rawSource.prefix(65_536))
         let targetRange = selection
+        let originalSelectedText = selectedText
         QuickActionPanel.toggle(
             caret: clientCaretRect(client),
             sourceText: source,
             replacesSelection: hasSelection
         ) { [weak self] transformed in
             guard let self else { return }
-            if hasSelection, let targetClient = self.activeClient as? IMKTextInput {
+            if hasSelection, let targetClient = self.activeClient as? IMKTextInput,
+               let expected = originalSelectedText,
+               targetClient.selectedRange() == targetRange,
+               let docRange = DocumentRange(targetRange.location, targetRange.length),
+               self.adapter(targetClient).text(in: docRange) == expected {
                 self.document.resetForFocusChange()
                 targetClient.insertText(transformed, replacementRange: targetRange)
             } else {
@@ -633,7 +859,15 @@ final class VitekInputController: IMKInputController {
         let menu = NSMenu()
         let frontBundle = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let activeVI = settings.effectiveVietnamese(for: frontBundle)
-        let modeTitle = activeVI ? "Gõ tiếng Việt (nhấn đúp ⌥ để chuyển EN)" : "Đang tạm chuyển tiếng Anh (nhấn đúp ⌥ để bật VI)"
+        let toggleHint = settings.modeToggleHotkey.shortLabel
+        let modeTitle: String
+        if toggleHint.isEmpty {
+            modeTitle = activeVI ? "Gõ tiếng Việt" : "Đang tạm chuyển tiếng Anh"
+        } else {
+            modeTitle = activeVI
+                ? "Gõ tiếng Việt (nhấn \(toggleHint) để chuyển EN)"
+                : "Đang tạm chuyển tiếng Anh (nhấn \(toggleHint) để bật VI)"
+        }
         menu.addItem(item(modeTitle, #selector(toggleVietnameseEnabled(_:)), on: activeVI))
         menu.addItem(.separator())
         menu.addItem(item("Đặt dấu kiểu mới (hoà, thuý)", #selector(toggleToneStyle(_:)),
@@ -642,7 +876,10 @@ final class VitekInputController: IMKInputController {
         menu.addItem(item("Gõ tắt", #selector(toggleShortcuts(_:)), on: settings.shortcutsEnabled))
         menu.addItem(item("Gợi ý từ", #selector(toggleSuggestions(_:)), on: settings.showSuggestions))
         menu.addItem(.separator())
-        menu.addItem(item("Công cụ chữ & AI nhanh (⌃⌥A)", #selector(showQuickActionPalette(_:)), on: false))
+        let quickActionTitle = settings.quickActionHotkey == .disabled
+            ? "Công cụ chữ & AI nhanh"
+            : "Công cụ chữ & AI nhanh (\(settings.quickActionHotkey.label(for: "A")))"
+        menu.addItem(item(quickActionTitle, #selector(showQuickActionPalette(_:)), on: false))
         menu.addItem(makeClipboardSubmenuItem())
         menu.addItem(.separator())
         if #available(macOS 26, *) {
@@ -672,14 +909,26 @@ final class VitekInputController: IMKInputController {
             }
             submenu.addItem(.separator())
         }
-        submenu.addItem(subItem("Mở dán nhanh Clipboard (⌃⌥V)", #selector(showClipboardQuickPopup(_:))))
+        let clipPopupTitle = settings.clipboardHotkey == .disabled
+            ? "Mở dán nhanh Clipboard"
+            : "Mở dán nhanh Clipboard (\(settings.clipboardHotkey.label(for: "V")))"
+        submenu.addItem(subItem(clipPopupTitle, #selector(showClipboardQuickPopup(_:))))
         submenu.addItem(subItem("Quản lý Clipboard…", #selector(showClipboardManager(_:))))
+        submenu.addItem(.separator())
+        submenu.addItem(subItem("Dịch ngược teencode → tiếng Việt", #selector(normalizeClipboardTeencode(_:))))
+        submenu.addItem(subItem("Chuyển Telex/VNI gõ nhầm → tiếng Việt", #selector(retroConvertClipboard(_:))))
+        submenu.addItem(subItem("Tự thêm dấu câu & viết hoa", #selector(autoPunctuateClipboard(_:))))
+        submenu.addItem(subItem("Khôi phục dấu tiếng Việt (Nhanh)", #selector(restoreClipboardDiacriticsOffline(_:))))
+        submenu.addItem(subItem("Dọn định dạng PDF / Web", #selector(cleanClipboardFormatting(_:))))
+        submenu.addItem(subItem("Đọc số thành chữ tiếng Việt", #selector(numberToWordsClipboard(_:))))
         submenu.addItem(.separator())
         submenu.addItem(subItem("Tự động sửa lỗi font → Unicode", #selector(autoConvertClipboard(_:))))
         submenu.addItem(subItem("Chuẩn hoá Unicode dựng sẵn (NFC)", #selector(normalizeClipboardNFC(_:))))
         submenu.addItem(subItem("Bỏ dấu tiếng Việt", #selector(stripClipboardAccents(_:))))
         if #available(macOS 26, *), WritingSuggestion.readiness().canGenerate {
-            submenu.addItem(subItem("Khôi phục dấu câu không dấu (AI)", #selector(restoreClipboardDiacriticsAI(_:))))
+            submenu.addItem(subItem("Dịch ngược teencode (AI)", #selector(normalizeClipboardTeencodeAI(_:))))
+            submenu.addItem(subItem("Tự thêm dấu câu (AI)", #selector(autoPunctuateClipboardAI(_:))))
+            submenu.addItem(subItem("Khôi phục dấu chữ không dấu (AI)", #selector(restoreClipboardDiacriticsAI(_:))))
             submenu.addItem(subItem("Sửa chính tả đồng âm (AI)", #selector(proofreadClipboardAI(_:))))
         }
         submenu.addItem(.separator())
@@ -730,6 +979,12 @@ final class VitekInputController: IMKInputController {
         pasteboard.setString(converted, forType: .string)
     }
 
+    @objc private func normalizeClipboardTeencode(_ sender: Any?) { transformClipboard(using: .normalizeTeencode) }
+    @objc private func retroConvertClipboard(_ sender: Any?) { transformClipboard(using: .retroConvertTelexVNI) }
+    @objc private func autoPunctuateClipboard(_ sender: Any?) { transformClipboard(using: .autoPunctuate) }
+    @objc private func restoreClipboardDiacriticsOffline(_ sender: Any?) { transformClipboard(using: .restoreDiacriticsOffline) }
+    @objc private func cleanClipboardFormatting(_ sender: Any?) { transformClipboard(using: .cleanFormatting) }
+    @objc private func numberToWordsClipboard(_ sender: Any?) { transformClipboard(using: .numberToVietnameseWords) }
     @objc private func autoConvertClipboard(_ sender: Any?) { transformClipboard(using: .autoToUnicode) }
     @objc private func normalizeClipboardNFC(_ sender: Any?) { transformClipboard(using: .nfdToNFC) }
     @objc private func stripClipboardAccents(_ sender: Any?) { transformClipboard(using: .stripAccents) }
@@ -738,6 +993,16 @@ final class VitekInputController: IMKInputController {
     @objc private func uppercaseClipboard(_ sender: Any?) { transformClipboard(using: .uppercase) }
     @objc private func lowercaseClipboard(_ sender: Any?) { transformClipboard(using: .lowercase) }
     @objc private func titleCaseClipboard(_ sender: Any?) { transformClipboard(using: .titleCase) }
+
+    @available(macOS 26, *)
+    @objc private func normalizeClipboardTeencodeAI(_ sender: Any?) {
+        runAIClipboardTransform(mode: .normalizeTeencode)
+    }
+
+    @available(macOS 26, *)
+    @objc private func autoPunctuateClipboardAI(_ sender: Any?) {
+        runAIClipboardTransform(mode: .autoPunctuate)
+    }
 
     @available(macOS 26, *)
     @objc private func restoreClipboardDiacriticsAI(_ sender: Any?) {
@@ -761,6 +1026,7 @@ final class VitekInputController: IMKInputController {
 
     private func item(_ title: String, _ action: Selector, on: Bool) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
         item.state = on ? .on : .off
         return item
     }
@@ -771,6 +1037,7 @@ final class VitekInputController: IMKInputController {
         let next = !settings.effectiveVietnamese(for: bundleID)
         settings.setVietnamese(next, for: bundleID)
         AppModeMonitor.shared.syncManualToggle(bundleID: bundleID, vietnamese: next)
+        applyAppLanguage(for: bundleID)
         if !next { hideSuggestions() }
         if settings.showModeSwitchHUD {
             ModeIndicatorPanel.show(vietnamese: next, appName: frontApp?.localizedName, caret: .zero)

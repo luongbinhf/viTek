@@ -12,6 +12,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 version_file="$root/VERSION"
 macos_xcconfig="$root/Apps/macOS/Config/Version.xcconfig"
 ios_xcconfig="$root/Apps/iOS/Config/Version.xcconfig"
+cask_file="$root/Casks/vitek.rb"
 pattern='^[0-9]{8}\.[0-9]+\.[0-9]{3}$'
 
 die() { echo "version.sh: $*" >&2; exit 1; }
@@ -35,6 +36,17 @@ write_version() {
   printf '%s\n' "$v" > "$version_file"
   printf 'MARKETING_VERSION = %s\nCURRENT_PROJECT_VERSION = %s\n' "$v" "$v" > "$macos_xcconfig"
   printf 'MARKETING_VERSION = %s\nCURRENT_PROJECT_VERSION = %s\n' "$ios_v" "$ios_v" > "$ios_xcconfig"
+  if [[ -f "$cask_file" ]]; then
+    local tmp_cask; tmp_cask="$(mktemp)"
+    awk -v ver="$v" '
+      !done && $0 ~ /^[[:space:]]*version[[:space:]]+"[^"]+"/ {
+        sub(/"[^"]+"/, "\"" ver "\"")
+        done = 1
+      }
+      { print }
+    ' "$cask_file" > "$tmp_cask"
+    mv "$tmp_cask" "$cask_file"
+  fi
 }
 
 cmd_check() {
@@ -42,12 +54,14 @@ cmd_check() {
   [[ "$v" =~ $pattern ]] || die "VERSION '$v' is not YYYYMMDD.X.YYY"
   [[ -f "$macos_xcconfig" ]] || die "missing $macos_xcconfig"
   [[ -f "$ios_xcconfig" ]] || die "missing $ios_xcconfig"
+  [[ -f "$cask_file" ]] || die "missing $cask_file"
   local expected_mac expected_ios ios_v
   ios_v="$(ios_version_for "$v")"
   expected_mac="$(printf 'MARKETING_VERSION = %s\nCURRENT_PROJECT_VERSION = %s\n' "$v" "$v")"
   expected_ios="$(printf 'MARKETING_VERSION = %s\nCURRENT_PROJECT_VERSION = %s\n' "$ios_v" "$ios_v")"
   [[ "$(cat "$macos_xcconfig")" == "$expected_mac" ]] || die "$macos_xcconfig does not match VERSION $v"
   [[ "$(cat "$ios_xcconfig")" == "$expected_ios" ]] || die "$ios_xcconfig does not match iOS version $ios_v"
+  grep -Fq "version \"$v\"" "$cask_file" || die "$cask_file does not match VERSION $v"
   echo "$v"
 }
 

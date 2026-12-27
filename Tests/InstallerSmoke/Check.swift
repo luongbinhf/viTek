@@ -34,6 +34,20 @@ import Foundation
         try await Installation.update(from: payload, to: target)
         precondition(files.contentsEqual(atPath: payload.path, andPath: target.path))
 
+        // Verify non-viTek bundles at destination are refused instead of overwritten
+        let foreignDest = temp.appendingPathComponent("Foreign/viTek.app")
+        try files.createDirectory(at: foreignDest.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        let foreignPlist = ["CFBundleIdentifier": "com.example.other", "CFBundlePackageType": "APPL"]
+        try PropertyListSerialization.data(fromPropertyList: foreignPlist, format: .xml, options: 0)
+            .write(to: foreignDest.appendingPathComponent("Contents/Info.plist"))
+        do {
+            try Installation.copyInputMethod(from: payload, to: foreignDest)
+            fatalError("Overwrote an unrelated app at destination")
+        } catch {
+            precondition(Bundle(url: foreignDest)?.bundleIdentifier == "com.example.other")
+        }
+        precondition(!Installation.isCanonicalDestination(target))
+
         // Exercise the real distributed-notification transport from an async CLI, including
         // its run-loop delivery. No source is registered/enabled/selected by this check.
         // Give each run a unique bundle identity: an orphan from a failed test must never

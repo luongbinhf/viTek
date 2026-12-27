@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Darwin
 
 /// A nonce/version handshake verifies that selection reached a live input-method process.
 /// No typed text, application context, or preferences are sent through distributed notifications.
@@ -10,6 +11,7 @@ import AppKit
     private var expectedNonce: String?
     private var expectedVersion: String?
     private var expectedPath: String?
+    private var answeredPID: Int32?
     private var answered = false
 
     static func responder() -> InputMethodConnection {
@@ -32,16 +34,47 @@ import AppKit
         while clock.now < deadline {
             try Task.checkCancellation()
             connection.center.postNotificationName(ping, object: nonce, userInfo: nil, deliverImmediately: true)
-            // The dev installer is an async CLI, not an NSApplication. Distributed notifications
-            // use the CF run loop; awaiting Task.sleep alone does not service that delivery path.
-            connection.receiveReplies()
+            // Only pump RunLoop synchronously in CLI harnesses without an active NSApplication event loop;
+            // inside the running IME / GUI app, awaiting Task.sleep lets the main run loop deliver notifications
+            // without stalling active typing.
+            if NSApp == nil || !NSApp.isRunning {
+                connection.receiveReplies()
+            }
             try Task.checkCancellation()
-            if connection.answered { return true }
-            // An empty run loop can return immediately. Count elapsed time, not iterations;
-            // also yield real time for a cold IMK server to launch and register its responder.
+            if connection.answered {
+                // Corroborate the notification reply against a live kernel process whose executable
+                // path actually resides inside `bundleURL`.
+                if Self.hasLiveProcess(at: bundleURL, pid: connection.answeredPID) {
+                    return true
+                }
+                connection.answered = false
+                connection.answeredPID = nil
+            }
             try await Task.sleep(for: min(.milliseconds(100), clock.now.duration(to: deadline)))
         }
         try Task.checkCancellation()
+        return false
+    }
+
+    private static func hasLiveProcess(at bundleURL: URL, pid: Int32?) -> Bool {
+        let target = bundleURL.standardizedFileURL.resolvingSymlinksInPath()
+        let prefix = target.path + "/"
+        if let pid, pid > 0 {
+            var buf = [CChar](repeating: 0, count: 4096)
+            let len = proc_pidpath(pid, &buf, UInt32(buf.count))
+            if len > 0 {
+                let execPath = URL(fileURLWithPath: String(decoding: buf.prefix(Int(len)).map { UInt8(bitPattern: $0) }, as: UTF8.self))
+                    .standardizedFileURL.resolvingSymlinksInPath().path
+                if execPath.hasPrefix(prefix) {
+                    return true
+                }
+            }
+        }
+        if let id = Bundle(url: target)?.bundleIdentifier,
+           NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            .contains(where: { $0.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == target && !$0.isTerminated }) {
+            return true
+        }
         return false
     }
 
@@ -57,14 +90,20 @@ import AppKit
         #endif
         center.postNotificationName(Self.pong, object: nonce,
                                     userInfo: ["version": Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "",
-                                               "path": Bundle.main.bundleURL.standardizedFileURL.path],
+                                               "path": Bundle.main.bundleURL.standardizedFileURL.path,
+                                               "pid": Int(ProcessInfo.processInfo.processIdentifier)],
                                     deliverImmediately: true)
     }
 
     @objc private func receive(_ notification: Notification) {
         if notification.object as? String == expectedNonce,
            notification.userInfo?["version"] as? String == expectedVersion,
-           notification.userInfo?["path"] as? String == expectedPath { answered = true }
+           notification.userInfo?["path"] as? String == expectedPath {
+            if let pid = notification.userInfo?["pid"] as? Int {
+                answeredPID = Int32(pid)
+            }
+            answered = true
+        }
     }
 }
 #endif

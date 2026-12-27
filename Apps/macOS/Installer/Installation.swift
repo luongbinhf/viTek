@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+import Security
 
 /// Install per user, then let Text Input Sources handle registration and system consent.
 @MainActor
@@ -43,32 +44,68 @@ enum Installation {
             throw Failure(message: "Phiên viTek cũ chưa kết thúc; bản cài được giữ nguyên. Hãy chuyển nguồn nhập rồi thử lại.")
         }
         try copyInputMethod(from: payload, to: destination)
-        pruneStaleRegistrations(keeping: destination)
+        // Only prune global LaunchServices registrations when installing to the canonical
+        // `~/Library/Input Methods` destination; temp smoke tests and custom `INSTALL_DIR`
+        // runs must never kill or unregister the user's active IME.
+        if isCanonicalDestination(destination) {
+            await pruneStaleRegistrations(keeping: destination)
+        }
+    }
+
+    static func isCanonicalDestination(_ url: URL) -> Bool {
+        let canonical = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Input Methods/viTek.app")
+            .standardizedFileURL
+        return url.standardizedFileURL == canonical
     }
 
     /// Unregisters stale `viTek.app` copies (DerivedData, DMG stages, `/Applications/Cài viTek.app/...`)
     /// so macOS `HIToolbox` and `IMKLaunchAgent` always bind exclusively to `destination`.
-    static func pruneStaleRegistrations(keeping destination: URL) {
+    static func pruneStaleRegistrations(keeping destination: URL) async {
         let keep = destination.standardizedFileURL
         let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+        var staleURLs: [URL] = []
+        var staleApps: [NSRunningApplication] = []
         for url in NSWorkspace.shared.urlsForApplications(withBundleIdentifier: bundleID) {
             let candidate = url.standardizedFileURL
-            guard candidate != keep else { continue }
+            guard candidate != keep, !candidate.path.hasPrefix("/Library/Input Methods/") else { continue }
+            staleURLs.append(candidate)
             for staleApp in NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
                 where staleApp.bundleURL?.standardizedFileURL == candidate {
                 _ = staleApp.terminate()
+                staleApps.append(staleApp)
             }
-            let proc = Process()
-            proc.executableURL = URL(fileURLWithPath: lsregister)
-            proc.arguments = ["-u", candidate.path]
-            try? proc.run()
-            proc.waitUntilExit()
         }
-        let refresh = Process()
-        refresh.executableURL = URL(fileURLWithPath: lsregister)
-        refresh.arguments = ["-f", "-R", "-trusted", keep.path]
-        try? refresh.run()
-        refresh.waitUntilExit()
+        // Wait briefly for terminated stale processes to exit before unregistering/relaunching.
+        if !staleApps.isEmpty {
+            for _ in 0..<25 {
+                if staleApps.allSatisfy(\.isTerminated) { break }
+                try? await Task.sleep(for: .milliseconds(80))
+            }
+        }
+        let stalePaths = staleURLs.map(\.path)
+        let keepPath = keep.path
+        await Task.detached(priority: .utility) {
+            for path in stalePaths {
+                _ = Self.runLSRegister(lsregister, arguments: ["-u", path])
+            }
+            _ = Self.runLSRegister(lsregister, arguments: ["-f", "-R", "-trusted", keepPath])
+        }.value
+    }
+
+    nonisolated private static func runLSRegister(_ path: String, arguments: [String]) -> Int32 {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: path)
+        proc.arguments = arguments
+        proc.standardOutput = FileHandle.nullDevice
+        proc.standardError = FileHandle.nullDevice
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            return proc.terminationStatus
+        } catch {
+            return -1
+        }
     }
 
     private static func validate(_ payload: URL) throws {
@@ -78,6 +115,44 @@ enum Installation {
               app.url(forResource: "AppIcon", withExtension: "icns") != nil else {
             throw Failure(message: "Bộ cài thiếu ứng dụng viTek hoặc logo. Hãy mở lại từ bản DMG đầy đủ.")
         }
+        try verifyPayloadSignature(payload)
+    }
+
+    private static func verifyPayloadSignature(_ payload: URL) throws {
+        var staticCode: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(payload as CFURL, [], &staticCode) == errSecSuccess,
+              let code = staticCode else {
+            throw Failure(message: "Không đọc được chữ ký của bản viTek đi kèm.")
+        }
+        let installerTeam = teamIdentifier(of: Bundle.main.bundleURL)
+        var requirement: SecRequirement?
+        if let installerTeam, !installerTeam.isEmpty {
+            let reqStr = "anchor apple generic and certificate leaf[subject.OU] = \"\(installerTeam)\""
+            guard SecRequirementCreateWithString(reqStr as CFString, [], &requirement) == errSecSuccess else {
+                throw Failure(message: "Không khởi tạo được điều kiện xác minh chữ ký.")
+            }
+        }
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate)
+        let status = SecStaticCodeCheckValidity(code, flags, requirement)
+        if status == errSecSuccess { return }
+        // Unsigned or linker-only ad-hoc bundles without CodeResources (-67062 / -67056) are permitted
+        // only when the running installer itself is an unsigned/ad-hoc local or CI build.
+        if installerTeam == nil && (status == errSecCSUnsigned || status == OSStatus(errSecCSResourcesNotFound)) {
+            return
+        }
+        throw Failure(message: "Chữ ký bundle viTek không hợp lệ hoặc đã bị thay đổi (mã \(status)).")
+    }
+
+    private static func teamIdentifier(of bundleURL: URL) -> String? {
+        var staticCode: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(bundleURL as CFURL, [], &staticCode) == errSecSuccess,
+              let code = staticCode else { return nil }
+        var infoCF: CFDictionary?
+        guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &infoCF) == errSecSuccess,
+              let info = infoCF as? [String: Any],
+              let teamID = info[kSecCodeInfoTeamIdentifier as String] as? String,
+              !teamID.isEmpty else { return nil }
+        return teamID
     }
 
     static func copyInputMethod(from payload: URL, to destination: URL) throws {
@@ -117,7 +192,7 @@ enum Installation {
     }
 
     private static func waitForSelection(vitek: Bool) async throws -> Bool {
-        for _ in 0..<10 {
+        for _ in 0..<50 {
             if isSelected == vitek { return true }
             try await Task.sleep(for: .milliseconds(20))
         }
@@ -130,7 +205,9 @@ enum Installation {
     }
 
     static func activate(at url: URL) async throws {
-        pruneStaleRegistrations(keeping: url)
+        if isCanonicalDestination(url) {
+            await pruneStaleRegistrations(keeping: url)
+        }
         let status = TISRegisterInputSource(url as CFURL)
         guard status == noErr else {
             throw Failure(message: "macOS chưa đăng ký được viTek (\(status)). Bản cài vẫn được giữ nguyên để thử lại.")
@@ -157,7 +234,9 @@ enum Installation {
         // Give IMKLaunchAgent a brief window to spawn the newly selected server before launching manually.
         try await Task.sleep(for: .milliseconds(150))
         let targetURL = url.standardizedFileURL
-        if NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
+        let hasTargetRunning = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .contains { $0.bundleURL?.standardizedFileURL == targetURL && !$0.isTerminated }
+        if !hasTargetRunning {
             let launch = NSWorkspace.OpenConfiguration()
             launch.activates = false
             launch.addsToRecentItems = false

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import VitekSession
 
 /// The suggestion bar: completions of the word being typed, or predictions of the next word.
 /// Uses a non-activating panel so clicking a candidate commits it directly without stealing focus
@@ -10,26 +11,43 @@ import SwiftUI
 @MainActor
 enum SuggestionPanel {
     private static var glass: GlassPanel<SuggestionBar>?
-    private static var lastWords: [String] = []
+    private static var lastCandidates: [WordCandidate] = []
     private static var lastCaret: NSRect = .zero
+    private static var lastSelectedIndex = 0
+    private static var lastPrimaryKeyBadge = "⇥"
     private static var isVisible = false
 
     /// `caret` is the caret's line as the client reports it. `fromAccessibility` marks a box read
     /// through the Accessibility API, which covers the whole line rather than hanging below it.
     static func show(
-        _ words: [String],
+        _ candidates: [WordCandidate],
         completing: Bool,
         caret: NSRect,
         inline: Bool,
+        selectedIndex: Int = 0,
+        primaryKeyBadge: String = "⇥",
         fromAccessibility: Bool = false,
         onSelect: @escaping @MainActor (Int) -> Void = { _ in }
     ) {
-        guard !words.isEmpty, caret != .zero else { return hide() }
-        if isVisible, words == lastWords, caret == lastCaret { return }
-        lastWords = words
+        guard !candidates.isEmpty, caret != .zero else { return hide() }
+        let clampedSelected = min(max(0, selectedIndex), candidates.count - 1)
+        if isVisible,
+           candidates == lastCandidates,
+           caret == lastCaret,
+           clampedSelected == lastSelectedIndex,
+           primaryKeyBadge == lastPrimaryKeyBadge { return }
+        lastCandidates = candidates
         lastCaret = caret
+        lastSelectedIndex = clampedSelected
+        lastPrimaryKeyBadge = primaryKeyBadge
         isVisible = true
-        let bar = SuggestionBar(words: words, completing: completing, onSelect: onSelect)
+        let bar = SuggestionBar(
+            candidates: candidates,
+            completing: completing,
+            selectedIndex: clampedSelected,
+            primaryKeyBadge: primaryKeyBadge,
+            onSelect: onSelect
+        )
         let glass = glass ?? GlassPanel(bar, acceptsMouseEvents: true)
         self.glass = glass
         let size = glass.update(bar)
@@ -51,38 +69,65 @@ enum SuggestionPanel {
 
     static func hide() {
         isVisible = false
-        lastWords = []
+        lastCandidates = []
         lastCaret = .zero
+        lastSelectedIndex = 0
+        lastPrimaryKeyBadge = "⇥"
         glass?.hide()
     }
 }
 
 struct SuggestionBar: View {
-    let words: [String]
+    let candidates: [WordCandidate]
     let completing: Bool
+    let selectedIndex: Int
+    let primaryKeyBadge: String
     let onSelect: @MainActor (Int) -> Void
     @State private var hoveredIndex: Int?
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(Array(words.enumerated()), id: \.offset) { index, word in
+            ForEach(Array(candidates.enumerated()), id: \.offset) { index, candidate in
+                let isSelected = index == selectedIndex
                 Button {
                     onSelect(index)
                 } label: {
                     HStack(spacing: 4) {
-                        Text("⌥\(index + 1)")
-                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.secondary)
-                        Text(word)
-                            .font(.system(size: 13, weight: index == 0 ? .semibold : .regular))
+                        if isSelected {
+                            Text(primaryKeyBadge)
+                                .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(Color.accentColor)
+                        } else {
+                            Text("\(index + 1)")
+                                .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                                .foregroundStyle(.tertiary)
+                        }
+                        switch candidate.source {
+                        case .calculation:
+                            Text("=")
+                                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(.teal)
+                        case .correction:
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(.orange)
+                        default:
+                            EmptyView()
+                        }
+                        Text(candidate.text)
+                            .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
                     }
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
                     .background {
                         if hoveredIndex == index {
                             Capsule().fill(Color.accentColor.opacity(0.28))
-                        } else if index == 0 {
-                            Capsule().fill(Color.accentColor.opacity(0.16))
+                        } else if isSelected {
+                            Capsule()
+                                .fill(Color.accentColor.opacity(0.22))
+                                .overlay(
+                                    Capsule().strokeBorder(Color.accentColor.opacity(0.38), lineWidth: 0.5)
+                                )
                         }
                     }
                     .contentShape(Capsule())

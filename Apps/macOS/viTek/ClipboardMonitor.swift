@@ -1,7 +1,8 @@
 import AppKit
+import VitekSession
 
-/// Polls the system pasteboard conservatively when `clipboardHistoryEnabled` is active, ignoring
-/// password-manager concealed/transient items.
+/// Polls the system pasteboard conservatively ONLY while `clipboardHistoryEnabled` is active,
+/// ignoring password-manager concealed/transient items and recognized secret formats.
 @MainActor
 final class ClipboardMonitor {
     static let shared = ClipboardMonitor()
@@ -17,6 +18,10 @@ final class ClipboardMonitor {
     private var monitorTask: Task<Void, Never>?
 
     func start() {
+        guard SettingsStore.shared.clipboardHistoryEnabled else {
+            stop()
+            return
+        }
         guard monitorTask == nil else { return }
         lastChangeCount = NSPasteboard.general.changeCount
         monitorTask = Task { @MainActor [weak self] in
@@ -28,12 +33,20 @@ final class ClipboardMonitor {
         }
     }
 
+    func stop() {
+        monitorTask?.cancel()
+        monitorTask = nil
+    }
+
     func checkPasteboard() {
+        guard SettingsStore.shared.clipboardHistoryEnabled else {
+            stop()
+            return
+        }
         let pasteboard = NSPasteboard.general
         let currentCount = pasteboard.changeCount
         guard currentCount != lastChangeCount else { return }
         lastChangeCount = currentCount
-        guard SettingsStore.shared.clipboardHistoryEnabled else { return }
 
         if let types = pasteboard.types {
             for type in types where Self.ignoredTypes.contains(type.rawValue) {
@@ -42,7 +55,7 @@ final class ClipboardMonitor {
             }
         }
         guard let text = pasteboard.string(forType: .string), !text.isEmpty else { return }
-        guard !Self.looksLikeSecret(text) else {
+        guard !ClipboardHistory.looksLikeSecret(text) else {
             notifySkippedSecretIfNeeded()
             return
         }
@@ -59,28 +72,6 @@ final class ClipboardMonitor {
               settings.clipboardCopyToast,
               settings.overlayPlacement == .notchIsland else { return }
         DynamicIslandPanel.showSkippedSecret()
-    }
-
-    /// Lightweight zero-regex filter that skips obvious credentials, API tokens, and private keys
-    /// even when copied from apps that do not tag `ConcealedType`.
-    private static func looksLikeSecret(_ text: String) -> Bool {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.count <= 4096 else { return false }
-        if trimmed.hasPrefix("-----BEGIN ") && trimmed.contains("PRIVATE KEY") { return true }
-        let singleLine = !trimmed.contains(where: \.isNewline) && !trimmed.contains(" ")
-        guard singleLine else { return false }
-        let upper = trimmed.uppercased()
-        if upper.hasSuffix("_SECRET") || upper.hasSuffix("_TOKEN") || upper.hasSuffix("_PASSWORD") || upper.hasSuffix("_API_KEY") {
-            return true
-        }
-        if upper.contains("SECRETKEY") || upper.contains("API_SECRET") || upper.contains("ACCESS_TOKEN") {
-            return true
-        }
-        let secretPrefixes = ["sk-", "sk_live_", "sk_test_", "ghp_", "gho_", "ghu_", "ghs_", "github_pat_", "AIza", "AKIA", "xoxb-", "xoxp-"]
-        if secretPrefixes.contains(where: { trimmed.hasPrefix($0) }) && trimmed.count >= 20 {
-            return true
-        }
-        return false
     }
 
     static func copyToPasteboard(_ text: String) {

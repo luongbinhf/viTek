@@ -1,9 +1,11 @@
 import AppKit
 import CryptoKit
 import Foundation
+import Security
 
-/// On-demand GitHub Releases checker & SHA-256 verified DMG updater triggered from Settings → About.
+/// On-demand GitHub Releases checker & SHA-256 + code-signature verified DMG updater triggered from Settings → About.
 enum UpdateChecker {
+    private static let maxDMGBytes: Int64 = 100 * 1024 * 1024
     enum Status: Equatable, Sendable {
         case upToDate(version: String)
         case updateAvailable(version: String, pageURL: URL, dmgURL: URL?, sha256URL: URL?)
@@ -72,34 +74,55 @@ enum UpdateChecker {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Downloads the release DMG, verifies its SHA-256 digest when provided, validates the bundled
-    /// installer's identity, stages `Cài viTek.app`, and opens it cleanly.
+    static func sha256Hex(ofFile url: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while true {
+            let chunk = try handle.read(upToCount: 64 * 1024)
+            guard let chunk, !chunk.isEmpty else { break }
+            hasher.update(data: chunk)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Downloads the release DMG to disk (bounded to 100 MB), REQUIRES a valid SHA-256 digest asset,
+    /// verifies code signatures on both `Cài viTek.app` and embedded `viTek.app`, stages, and opens it.
     static func downloadAndLaunchInstaller(
         dmgURL: URL,
         sha256URL: URL?,
         onProgress: @MainActor @Sendable (String) -> Void
     ) async throws {
+        // Fail closed: never install a release that lacks a published SHA-256 checksum asset.
+        guard let sha256URL else {
+            throw Failure(message: "Bản phát hành thiếu tệp xác minh SHA-256 — đã huỷ cập nhật để đảm bảo an toàn.")
+        }
+
         await onProgress("Đang tải bản cập nhật…")
-        let (dmgData, dmgResp) = try await URLSession.shared.data(from: dmgURL)
-        guard let http = dmgResp as? HTTPURLResponse, (200..<300).contains(http.statusCode), !dmgData.isEmpty else {
+        let (downloadedTmp, dmgResp) = try await URLSession.shared.download(from: dmgURL)
+        defer { try? FileManager.default.removeItem(at: downloadedTmp) }
+        guard let http = dmgResp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw Failure(message: "Không tải được tệp cài đặt DMG.")
         }
-
-        if let sha256URL {
-            await onProgress("Đang xác minh chữ ký SHA-256…")
-            let (shaData, shaResp) = try await URLSession.shared.data(from: sha256URL)
-            guard let shaHTTP = shaResp as? HTTPURLResponse, (200..<300).contains(shaHTTP.statusCode),
-                  let shaText = String(data: shaData, encoding: .utf8),
-                  let expected = parseExpectedSHA256(shaText) else {
-                throw Failure(message: "Không đọc được mã kiểm tra SHA-256 từ bản phát hành.")
-            }
-            let actual = sha256Hex(of: dmgData)
-            guard actual == expected else {
-                throw Failure(message: "Mã SHA-256 không khớp — đã huỷ cập nhật để đảm bảo an toàn.")
-            }
+        let attrs = try FileManager.default.attributesOfItem(atPath: downloadedTmp.path)
+        let fileSize = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+        guard fileSize > 0, fileSize <= maxDMGBytes else {
+            throw Failure(message: "Kích thước tệp DMG không hợp lệ.")
         }
 
-        await onProgress("Đang chuẩn bị bộ cài viTek…")
+        await onProgress("Đang xác minh mã kiểm tra SHA-256…")
+        let (shaData, shaResp) = try await URLSession.shared.data(from: sha256URL)
+        guard let shaHTTP = shaResp as? HTTPURLResponse, (200..<300).contains(shaHTTP.statusCode),
+              let shaText = String(data: shaData, encoding: .utf8),
+              let expected = parseExpectedSHA256(shaText) else {
+            throw Failure(message: "Không đọc được mã kiểm tra SHA-256 từ bản phát hành.")
+        }
+        let actual = try sha256Hex(ofFile: downloadedTmp)
+        guard actual == expected else {
+            throw Failure(message: "Mã SHA-256 không khớp — đã huỷ cập nhật để đảm bảo an toàn.")
+        }
+
+        await onProgress("Đang xác minh chữ ký bộ cài viTek…")
         let files = FileManager.default
         let workDir = files.temporaryDirectory.appendingPathComponent("viTek-Download-\(UUID().uuidString)")
         let mountDir = workDir.appendingPathComponent("mount")
@@ -108,12 +131,17 @@ enum UpdateChecker {
 
         var mounted = false
         defer {
-            if mounted { _ = try? runHDIUtil(["detach", mountDir.path, "-quiet"]) }
+            if mounted {
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+                proc.arguments = ["detach", mountDir.path, "-quiet"]
+                try? proc.run()
+            }
             try? files.removeItem(at: workDir)
         }
 
-        try dmgData.write(to: dmgFile, options: .atomic)
-        try runHDIUtil(["attach", "-nobrowse", "-readonly", "-mountpoint", mountDir.path, dmgFile.path])
+        try files.moveItem(at: downloadedTmp, to: dmgFile)
+        try await runHDIUtil(["attach", "-nobrowse", "-readonly", "-mountpoint", mountDir.path, dmgFile.path])
         mounted = true
 
         let mountedInstaller = mountDir.appendingPathComponent("Cài viTek.app")
@@ -124,12 +152,19 @@ enum UpdateChecker {
             throw Failure(message: "Ảnh đĩa DMG không chứa bộ cài viTek hợp lệ.")
         }
 
-        let stagingRoot = files.temporaryDirectory.appendingPathComponent("viTek-Update-\(UUID().uuidString)")
+        // Verify code signatures on both outer installer and inner input method bundle.
+        let currentTeamID = Self.teamIdentifier(of: Bundle.main.bundleURL)
+        try verifyCodeSignature(at: mountedInstaller, expectedTeamID: currentTeamID)
+        try verifyCodeSignature(at: payload, expectedTeamID: currentTeamID)
+
+        // Reuse a single cleanable staging directory so repeated updates never leak temp folders.
+        let stagingRoot = files.temporaryDirectory.appendingPathComponent("viTek-Update-Stage", isDirectory: true)
+        try? files.removeItem(at: stagingRoot)
         try files.createDirectory(at: stagingRoot, withIntermediateDirectories: true)
         let stagedInstaller = stagingRoot.appendingPathComponent("Cài viTek.app")
         try files.copyItem(at: mountedInstaller, to: stagedInstaller)
 
-        try? runHDIUtil(["detach", mountDir.path, "-quiet"])
+        try? await runHDIUtil(["detach", mountDir.path, "-quiet"])
         mounted = false
 
         await onProgress("Đang mở Cài viTek…")
@@ -138,16 +173,57 @@ enum UpdateChecker {
         _ = try await NSWorkspace.shared.openApplication(at: stagedInstaller, configuration: config)
     }
 
-    private static func runHDIUtil(_ arguments: [String]) throws {
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
-        proc.arguments = arguments
-        proc.standardOutput = FileHandle.nullDevice
-        proc.standardError = FileHandle.nullDevice
-        try proc.run()
-        proc.waitUntilExit()
-        guard proc.terminationStatus == 0 else {
-            throw Failure(message: "Không gắn được ảnh đĩa cài đặt (\(proc.terminationStatus)).")
+    static func teamIdentifier(of bundleURL: URL) -> String? {
+        var staticCode: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(bundleURL as CFURL, [], &staticCode) == errSecSuccess,
+              let code = staticCode else { return nil }
+        var infoCF: CFDictionary?
+        guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &infoCF) == errSecSuccess,
+              let info = infoCF as? [String: Any],
+              let teamID = info[kSecCodeInfoTeamIdentifier as String] as? String,
+              !teamID.isEmpty else { return nil }
+        return teamID
+    }
+
+    static func verifyCodeSignature(at bundleURL: URL, expectedTeamID: String?) throws {
+        var staticCode: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(bundleURL as CFURL, [], &staticCode) == errSecSuccess,
+              let code = staticCode else {
+            throw Failure(message: "Không đọc được chữ ký của \(bundleURL.lastPathComponent).")
+        }
+        var requirement: SecRequirement?
+        if let expectedTeamID, !expectedTeamID.isEmpty {
+            let reqStr = "anchor apple generic and certificate leaf[subject.OU] = \"\(expectedTeamID)\""
+            guard SecRequirementCreateWithString(reqStr as CFString, [], &requirement) == errSecSuccess else {
+                throw Failure(message: "Không khởi tạo được điều kiện xác minh chữ ký.")
+            }
+        }
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate)
+        let status = SecStaticCodeCheckValidity(code, flags, requirement)
+        guard status == errSecSuccess else {
+            throw Failure(message: "Chữ ký mã của \(bundleURL.lastPathComponent) không hợp lệ (mã \(status)).")
+        }
+    }
+
+    private static func runHDIUtil(_ arguments: [String]) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+            proc.arguments = arguments
+            proc.standardOutput = FileHandle.nullDevice
+            proc.standardError = FileHandle.nullDevice
+            proc.terminationHandler = { finished in
+                if finished.terminationStatus == 0 {
+                    continuation.resume()
+                } else {
+                    continuation.resume(throwing: Failure(message: "Không gắn được ảnh đĩa cài đặt (\(finished.terminationStatus))."))
+                }
+            }
+            do {
+                try proc.run()
+            } catch {
+                continuation.resume(throwing: error)
+            }
         }
     }
 

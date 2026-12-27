@@ -50,15 +50,20 @@ struct CommandPressGate {
 /// All IMK/document work stays on the main thread. If the tap is unavailable, typing
 /// retains its permission-free path and uses the conservative held-Command fallback.
 final class CommandModifierMonitor: @unchecked Sendable {
-    private struct LockedState {
+    private struct SendablePort: @unchecked Sendable {
+        let value: CFMachPort
+    }
+
+    private struct LockedState: Sendable {
         var press = CommandPressState()
         var available = false
         var started = false
+        var lastAttemptUptime: TimeInterval = 0
+        var tap: SendablePort?
     }
 
     static let shared = CommandModifierMonitor()
     private let state = OSAllocatedUnfairLock(initialState: LockedState())
-    private var tap: CFMachPort?
 
     var snapshot: (available: Bool, generation: UInt64) {
         state.withLock { ($0.available, $0.press.generation) }
@@ -68,10 +73,17 @@ final class CommandModifierMonitor: @unchecked Sendable {
         state.withLock { ($0.available, $0.press.generation(at: timestamp)) }
     }
 
+    /// Starts passive `flagsChanged` monitoring. Safe to call again after Accessibility permission
+    /// is granted: failed attempts reset `started` and allow throttled retries (>= 10 s apart).
     func start() {
+        let now = ProcessInfo.processInfo.systemUptime
         let shouldStart = state.withLock { locked -> Bool in
             guard !locked.started else { return false }
+            if locked.lastAttemptUptime > 0 && (now - locked.lastAttemptUptime) < 10 {
+                return false
+            }
             locked.started = true
+            locked.lastAttemptUptime = now
             return true
         }
         guard shouldStart else { return }
@@ -79,17 +91,33 @@ final class CommandModifierMonitor: @unchecked Sendable {
     }
 
     private func run() {
+        // Passive `.listenOnly` tap observes modifier transitions without filtering or blocking events.
         guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
-            options: .defaultTap, eventsOfInterest: CGEventMask(1) << CGEventType.flagsChanged.rawValue,
+            options: .listenOnly, eventsOfInterest: CGEventMask(1) << CGEventType.flagsChanged.rawValue,
             callback: { _, type, event, context in
                 guard let context else { return Unmanaged.passUnretained(event) }
                 let monitor = Unmanaged<CommandModifierMonitor>.fromOpaque(context).takeUnretainedValue()
                 monitor.receive(type, event: event)
                 return Unmanaged.passUnretained(event)
-            }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return }
-        tap = port
-        guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0) else { return }
+            }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else {
+            state.withLock { locked in
+                locked.started = false
+                locked.available = false
+                locked.tap = nil
+            }
+            return
+        }
+        guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0) else {
+            state.withLock { locked in
+                locked.started = false
+                locked.available = false
+                locked.tap = nil
+            }
+            return
+        }
+        let wrappedPort = SendablePort(value: port)
         state.withLock { locked in
+            locked.tap = wrappedPort
             locked.press.observe(commandDown: CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand),
                                  at: ProcessInfo.processInfo.systemUptime)
             locked.available = true
@@ -97,18 +125,23 @@ final class CommandModifierMonitor: @unchecked Sendable {
         CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
         CGEvent.tapEnable(tap: port, enable: true)
         CFRunLoopRun()
-        state.withLock { $0.available = false }
+        state.withLock { locked in
+            locked.available = false
+            locked.started = false
+            locked.tap = nil
+        }
     }
 
     private func receive(_ type: CGEventType, event: CGEvent) {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             // A gap cannot provide reliable identity. Fall back until a fresh transition.
-            state.withLock { locked in
+            let wrapped = state.withLock { locked -> SendablePort? in
                 locked.available = false
                 locked.press.observe(commandDown: CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand),
                                      at: ProcessInfo.processInfo.systemUptime)
+                return locked.tap
             }
-            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            if let wrapped { CGEvent.tapEnable(tap: wrapped.value, enable: true) }
             return
         }
         guard type == .flagsChanged else { return }

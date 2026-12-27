@@ -1,10 +1,10 @@
 #!/usr/bin/env swift
 // Reproducibly trains and compiles viTek's tiny on-device Core ML ANE classifiers from
-// 260 project-authored MIT training samples:
-//   1. Apps/Shared/Models/VitekLanguageContext.mlmodelc  ("vi" vs "en" code-switch context — 140 samples)
+// 300 project-authored MIT training samples (180 language samples + 120 domain samples):
+//   1. Apps/Shared/Models/VitekLanguageContext.mlmodelc  ("vi" vs "en" code-switch context — 180 samples)
 //   2. Apps/Shared/Models/VitekDomainClassifier.mlmodelc ("technology", "business", "education", "health", "science", "general" — 120 samples)
 //
-// Usage:
+// Usage (runnable from any working directory):
 //   xcrun swift scripts/make_ane_models.swift
 
 import CoreML
@@ -12,7 +12,9 @@ import CreateML
 import Foundation
 import TabularData
 
-let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+let root = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent()
+    .deletingLastPathComponent()
 let modelsDir = root.appendingPathComponent("Apps/Shared/Models", isDirectory: true)
 try FileManager.default.createDirectory(at: modelsDir, withIntermediateDirectories: true)
 
@@ -199,6 +201,48 @@ let languageSamples: [(String, String)] = [
     ("add an index on user identifier and timestamp to speed up queries", "en"),
     ("turn off debug logging before profiling release performance metrics", "en"),
     ("looking forward to hearing your thoughts on the upcoming roadmap", "en"),
+    // Vietnamese + English code-switching in real engineering & office workflows (24 samples -> "vi")
+    ("anh review giúp em cái pull request này trước khi merge nhé", "vi"),
+    ("mình vừa deploy bản build mới lên staging nhưng pipeline bị fail", "vi"),
+    ("nhớ check lại log trên server production xem có lỗi timeout không", "vi"),
+    ("em đã push commit lên branch main rồi nhờ anh test giúp", "vi"),
+    ("hệ thống api gateway đang trả về lỗi năm trăm khi gửi request lớn", "vi"),
+    ("lát nữa team mình họp standup trên zoom lúc chín giờ sáng nhé", "vi"),
+    ("anh ơi gửi giúp em file design trên figma để em implement giao diện", "vi"),
+    ("tối ưu lại query database bằng index để giảm latency xuống dưới mười ms", "vi"),
+    ("cấu hình biến môi trường env và token xác thực trước khi chạy docker", "vi"),
+    ("mình đang debug lỗi memory leak trên ios keyboard extension", "vi"),
+    ("nhờ bạn kiểm tra lại checklist release và cập nhật changelog trên github", "vi"),
+    ("em gửi lại link google drive chứa slide thuyết trình buổi demo chiều nay", "vi"),
+    ("anh check giúp em cái ticket jira này xem priority là mấy nhé", "vi"),
+    ("chạy lại bộ unit test trên ci để đảm bảo không có regression", "vi"),
+    ("khi nào xong task này thì ping mình trên slack để cùng verify nhé", "vi"),
+    ("anh update giúp em deadline dự án trên notion trước cuối ngày", "vi"),
+    ("em đã fix xong bug crash khi người dùng bật dark mode rồi ạ", "vi"),
+    ("nhớ backup dữ liệu trước khi chạy script migration trên production", "vi"),
+    ("mình vừa tạo PR mới hỗ trợ auto punctuation và chuẩn hoá teencode", "vi"),
+    ("gửi giúp em feedback về bản prototype này để team chỉnh sửa sớm", "vi"),
+    ("hôm nay server hơi lag nên build mất nhiều thời gian hơn bình thường", "vi"),
+    ("nhờ mọi người test thử bản beta trên testflight và báo lỗi nếu có", "vi"),
+    ("em đã gửi invoice và hợp đồng bản pdf qua email cho bên kế toán", "vi"),
+    ("anh xem giúp em report analytics tuần này xem conversion có tăng không", "vi"),
+    // English engineering & product chats (16 additional samples -> "en")
+    ("please review this pull request before we merge into main today", "en"),
+    ("the staging deployment failed because of a missing environment variable", "en"),
+    ("can you check the production server logs for any timeout errors", "en"),
+    ("i just pushed the latest commit to the feature branch for testing", "en"),
+    ("the api gateway is returning five hundred errors on large payloads", "en"),
+    ("our team standup meeting starts on zoom at nine tomorrow morning", "en"),
+    ("could you share the figma design link so i can implement the screen", "en"),
+    ("we should add a database index to bring p99 query latency down", "en"),
+    ("configure the secret tokens and docker compose file before starting", "en"),
+    ("currently debugging a memory spike inside the keyboard extension", "en"),
+    ("please verify the release checklist and update the github changelog", "en"),
+    ("here is the google drive link with slides for this afternoon demo", "en"),
+    ("let me know once the jira ticket is ready for final verification", "en"),
+    ("re-running the unit test suite on continuous integration right now", "en"),
+    ("ping me on slack after you finish the migration script backup", "en"),
+    ("the beta build is live on testflight and ready for internal qa", "en"),
 ]
 
 let domainSamples: [(String, String)] = [

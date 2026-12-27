@@ -4,6 +4,8 @@ import FoundationModels
 enum WritingTaskMode: String, CaseIterable, Sendable {
     case continueWriting
     case restoreDiacritics
+    case autoPunctuate
+    case normalizeTeencode
     case proofreadHomophones
     case polishProfessional
     case conciseSummary
@@ -11,7 +13,9 @@ enum WritingTaskMode: String, CaseIterable, Sendable {
     var title: String {
         switch self {
         case .continueWriting: "Viết tiếp"
-        case .restoreDiacritics: "Thêm dấu câu"
+        case .restoreDiacritics: "Khôi phục dấu chữ"
+        case .autoPunctuate: "Thêm dấu câu"
+        case .normalizeTeencode: "Chuẩn hoá teencode"
         case .proofreadHomophones: "Sửa lỗi đồng âm"
         case .polishProfessional: "Lịch sự công sở"
         case .conciseSummary: "Rút gọn ý chính"
@@ -22,6 +26,8 @@ enum WritingTaskMode: String, CaseIterable, Sendable {
         switch self {
         case .continueWriting: "Gợi ý câu tiếp theo"
         case .restoreDiacritics: "Khôi phục dấu tiếng Việt"
+        case .autoPunctuate: "Tự động ngắt câu & thêm dấu câu"
+        case .normalizeTeencode: "Dịch ngược teencode → tiếng Việt chuẩn"
         case .proofreadHomophones: "Rà soát & Sửa chính tả"
         case .polishProfessional: "Chuẩn hoá giọng văn lịch sự"
         case .conciseSummary: "Tóm lược ngắn gọn"
@@ -32,6 +38,8 @@ enum WritingTaskMode: String, CaseIterable, Sendable {
         switch self {
         case .continueWriting: "sparkles"
         case .restoreDiacritics: "textformat"
+        case .autoPunctuate: "text.badge.checkmark"
+        case .normalizeTeencode: "wand.and.stars"
         case .proofreadHomophones: "doc.text.fill"
         case .polishProfessional: "envelope.fill"
         case .conciseSummary: "bolt.horizontal.fill"
@@ -50,6 +58,18 @@ enum WritingTaskMode: String, CaseIterable, Sendable {
             Bạn là bộ khôi phục dấu tiếng Việt trên thiết bị của viTek.
             Thêm đầy đủ dấu thanh, dấu mũ và chữ đ/Đ chuẩn xác theo ngữ cảnh toàn câu cho văn bản không dấu hoặc mất dấu.
             Giữ nguyên 100% tên biến, lệnh code, URL, email, số tài khoản, số điện thoại và các từ tiếng Anh chuyên ngành.
+            """
+        case .autoPunctuate:
+            """
+            Bạn là bộ tự động thêm dấu câu và viết hoa tiếng Việt trên thiết bị của viTek.
+            Thêm dấu phẩy, dấu chấm, dấu hỏi chấm, dấu chấm than và viết hoa đầu câu chuẩn xác, tự nhiên theo ngữ nghĩa (đặc biệt hữu ích cho văn bản ghi chú nhanh hoặc chuyển từ giọng nói).
+            Không thay đổi từ ngữ gốc, không thêm bớt ý, và giữ nguyên 100% mã code, URL, email và số liệu.
+            """
+        case .normalizeTeencode:
+            """
+            Bạn là bộ chuyển đổi teencode và viết tắt chat tiếng Việt về tiếng Việt chuẩn của viTek.
+            Chuyển toàn bộ viết tắt chat/teencode (như ko, đc, đk, bt, bh, mng, mik, fải, zậy, đẹpppp, 8h30...) thành tiếng Việt chuẩn mực, đầy đủ dấu và đúng ngữ cảnh.
+            Giữ nguyên giọng điệu, ý nghĩa gốc và bảo toàn 100% mã code, URL, email, tên riêng và thuật ngữ tiếng Anh.
             """
         case .proofreadHomophones:
             """
@@ -250,10 +270,14 @@ enum WritingSuggestion {
             stream = session.streamResponse(to: text, options: options)
             #endif
             var suggestion = ""
-            for try await snapshot in stream {
-                try Task.checkCancellation()
-                suggestion = snapshot.content
-                onPartial(suggestion)
+            do {
+                for try await snapshot in stream {
+                    try Task.checkCancellation()
+                    suggestion = snapshot.content
+                    onPartial(suggestion)
+                }
+            } catch {
+                throw Self.localizedGenerationFailure(error)
             }
             try Task.checkCancellation()
             suggestion = suggestion.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -276,11 +300,16 @@ enum WritingSuggestion {
             guard state.canGenerate else { throw Failure(message: state.message) }
             discardPreparation()
             let session = Self.makeSession(mode: mode)
-            let response = try await session.respond(
-                to: text,
-                generating: StructuredWritingOutput.self,
-                options: GenerationOptions(maximumResponseTokens: 480)
-            )
+            let response: LanguageModelSession.Response<StructuredWritingOutput>
+            do {
+                response = try await session.respond(
+                    to: text,
+                    generating: StructuredWritingOutput.self,
+                    options: GenerationOptions(maximumResponseTokens: 480)
+                )
+            } catch {
+                throw Self.localizedGenerationFailure(error)
+            }
             try Task.checkCancellation()
             let cleaned = response.content.resultText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !cleaned.isEmpty else {
@@ -289,6 +318,44 @@ enum WritingSuggestion {
             let note = response.content.changeNote.trimmingCharacters(in: .whitespacesAndNewlines)
             onPartial(cleaned)
             return TaskOutput(text: cleaned, note: note)
+        }
+
+        private static func localizedGenerationFailure(_ error: any Error) -> Failure {
+            // On OS 27+ use the non-deprecated `LanguageModelError` directly.
+            if #available(iOS 27, macOS 27, *) {
+                if let e = error as? LanguageModelError {
+                    switch e {
+                    case .contextSizeExceeded:
+                        return Failure(message: "Đoạn văn quá dài cho mô hình trên thiết bị. Hãy chọn đoạn ngắn hơn.")
+                    case .guardrailViolation, .refusal:
+                        return Failure(message: "Nội dung này bị bộ lọc an toàn của Apple Intelligence từ chối xử lý.")
+                    case .rateLimited:
+                        return Failure(message: "Apple Intelligence đang bận. Vui lòng thử lại sau vài giây.")
+                    case .unsupportedLanguageOrLocale:
+                        return Failure(message: "Ngôn ngữ của đoạn văn hiện chưa được Apple Intelligence hỗ trợ trên máy này.")
+                    case .timeout:
+                        return Failure(message: "Apple Intelligence phản hồi quá lâu. Hãy thử lại.")
+                    default:
+                        break
+                    }
+                }
+            }
+            // OS 26 fallback without referencing the macOS/iOS 27-deprecated GenerationError symbol name.
+            let caseName = Mirror(reflecting: error).children.first?.label ?? ""
+            switch caseName {
+            case "exceededContextWindowSize":
+                return Failure(message: "Đoạn văn quá dài cho mô hình trên thiết bị. Hãy chọn đoạn ngắn hơn.")
+            case "guardrailViolation", "refusal":
+                return Failure(message: "Nội dung này bị bộ lọc an toàn của Apple Intelligence từ chối xử lý.")
+            case "rateLimited":
+                return Failure(message: "Apple Intelligence đang bận. Vui lòng thử lại sau vài giây.")
+            case "assetsUnavailable", "modelNotReady":
+                return Failure(message: "Mô hình Apple Intelligence đang tải xuống hoặc tạm chưa sẵn sàng.")
+            case "unsupportedLanguageOrLocale":
+                return Failure(message: "Ngôn ngữ của đoạn văn hiện chưa được Apple Intelligence hỗ trợ trên máy này.")
+            default:
+                return Failure(message: "Không thể hoàn tất gợi ý viết AI lúc này. Hãy thử lại hoặc dùng công cụ ngoại tuyến.")
+            }
         }
     }
 }

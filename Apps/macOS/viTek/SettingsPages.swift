@@ -12,17 +12,21 @@ struct CaretAccessRow: View {
     @State private var allowed = AccessibilityCaret.isAllowed
 
     var body: some View {
-        LabeledContent("Thanh gợi ý trong Chrome, Slack, VS Code") {
-            if allowed {
-                Label("Đã cấp", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-            } else {
-                Button("Cấp quyền…") { AccessibilityCaret.requestAccess() }
-                    .glassButton()
+        VStack(alignment: .leading, spacing: 4) {
+            LabeledContent("Quyền Trợ năng (Chrome/VS Code & chốt phím tắt)") {
+                if allowed {
+                    Label("Đã cấp", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                } else {
+                    Button("Cấp quyền…") { AccessibilityCaret.requestAccess() }
+                        .glassButton()
+                }
             }
+            Footnote("Tuỳ chọn: chỉ dùng để đọc toạ độ con trỏ cho thanh gợi ý trong Chromium/Electron và đếm phím Command (flagsChanged, không đọc phím chữ).")
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             allowed = AccessibilityCaret.isAllowed
+            if allowed { CommandModifierMonitor.shared.start() }
         }
     }
 }
@@ -37,8 +41,6 @@ struct TypingPage: View {
                     Text("Kiểu mới (hoà, khoẻ, thuý)").tag(ToneStyle.modern)
                     Text("Kiểu cũ (hòa, khỏe, thúy)").tag(ToneStyle.traditional)
                 }
-                Toggle("Nhấn đúp ⌥ Option để đổi nhanh Việt ↔ Anh",
-                       isOn: $settings.quickToggleOptionDoubleTap)
                 Toggle("Nhớ chế độ Việt / Anh riêng cho từng ứng dụng",
                        isOn: $settings.rememberAppMode)
                 Toggle("Hiện chỉ báo khi đổi chế độ",
@@ -47,9 +49,33 @@ struct TypingPage: View {
                     Text("Notch & Dynamic Island").tag(SettingsStore.OverlayPlacement.notchIsland)
                     Text("Cạnh con trỏ").tag(SettingsStore.OverlayPlacement.caret)
                 }
-                Toggle("Gợi ý từ (⌥ Space / ⌥ 1…5)", isOn: $settings.showSuggestions)
+                Toggle("Gợi ý từ", isOn: $settings.showSuggestions)
                 if settings.showSuggestions {
+                    Picker("Phím nhận gợi ý", selection: $settings.suggestionAcceptKey) {
+                        Text("Tab — 1 phím (Khuyên dùng)").tag(SuggestionAcceptKey.tab)
+                        Text("Tab hoặc Space — nhanh cho văn bản").tag(SuggestionAcceptKey.tabOrSpace)
+                        Text("⌥ Space — giữ Tab cho ứng dụng").tag(SuggestionAcceptKey.optionSpace)
+                    }
+                    Footnote(suggestionShortcutNote(for: settings.suggestionAcceptKey))
                     CaretAccessRow()
+                }
+            }
+
+            Section("Phím tắt nhanh") {
+                Picker("Đổi nhanh Việt ↔ Anh", selection: $settings.modeToggleHotkey) {
+                    ForEach(SettingsStore.ModeToggleHotkey.allCases, id: \.self) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                }
+                Picker("Dán nhanh Clipboard", selection: $settings.clipboardHotkey) {
+                    ForEach(SettingsStore.PaletteHotkey.allCases, id: \.self) { mode in
+                        Text(mode.label(for: "V")).tag(mode)
+                    }
+                }
+                Picker("Công cụ chữ & AI nhanh", selection: $settings.quickActionHotkey) {
+                    ForEach(SettingsStore.PaletteHotkey.allCases, id: \.self) { mode in
+                        Text(mode.label(for: "A")).tag(mode)
+                    }
                 }
             }
 
@@ -61,8 +87,21 @@ struct TypingPage: View {
                 Toggle("Tự sửa đảo phím khi gõ nhanh (tieegns → tiếng)",
                        isOn: $settings.smartTypoRecovery)
                     .disabled(!settings.spellCheck)
+                Toggle("Tự học từ tiếng Anh khi nhấn Esc hoàn tác 2 lần",
+                       isOn: $settings.autoLearnEnglishOnEscape)
                 Toggle("Sửa dấu từ vừa gõ (viêt| + j → việt)", isOn: $settings.editPreviousWord)
                 Toggle("Gạch chân chữ đang gõ", isOn: $settings.underlineComposition)
+            }
+
+            Section("Dấu câu thông minh & Teencode") {
+                Toggle("Tự viết hoa chữ cái đầu câu (tránh viết tắt TP., TS.)",
+                       isOn: $settings.autoCapitalization)
+                Toggle("Nhấn đúp dấu cách chèn dấu chấm / dấu hỏi thông minh",
+                       isOn: $settings.doubleSpacePeriod)
+                Toggle("Tự kéo sát dấu câu khi lỡ gõ cách thừa (chào , → chào,)",
+                       isOn: $settings.smartPunctuationSpacing)
+                Toggle("Tự chuẩn hoá teencode khi gõ (ko → không, đc → được)",
+                       isOn: $settings.autoNormalizeTeencode)
             }
 
             Section {
@@ -122,6 +161,17 @@ struct TypingPage: View {
             }
         }
         .settingsForm()
+    }
+
+    private func suggestionShortcutNote(for mode: SuggestionAcceptKey) -> String {
+        switch mode {
+        case .tab:
+            "Nhấn Tab nhận ngay gợi ý đang chọn, ⌥Tab hoặc ⌃N/⌃P chuyển qua lại các gợi ý, ⌥1…5 chọn nhanh theo số, Esc ẩn thanh gợi ý (khi ẩn, Tab đi thẳng tới ứng dụng)."
+        case .tabOrSpace:
+            "Nhấn Tab hoặc Space để nhận nhanh khi đang gõ dở, phép tính = hoặc emoji :. Sau dấu cách dùng Tab để không xung đột dấu cách đôi. ⌥Tab hoặc ⌃N/⌃P đổi gợi ý, Shift+Tab luôn thuộc ứng dụng."
+        case .optionSpace:
+            "Giữ Tab và Space cho ứng dụng. Nhấn ⌥Space nhận gợi ý đang chọn, ⌥Tab hoặc ⌃N/⌃P chuyển qua lại, ⌥1…5 chọn theo số, Esc ẩn thanh gợi ý."
+        }
     }
 
     private func appDisplayName(for bundleID: String) -> String {
@@ -204,14 +254,43 @@ struct ShortcutsPage: View {
                 Toggle("Bật gõ tắt", isOn: $settings.shortcutsEnabled)
                 Toggle("Gõ tắt cả khi tắt tiếng Việt", isOn: $settings.shortcutsInEnglishMode)
                     .disabled(!settings.shortcutsEnabled)
-                Toggle("Đồng bộ bảng gõ tắt qua iCloud", isOn: $settings.iCloudSyncEnabled)
+                Toggle("Đồng bộ cài đặt & gõ tắt qua iCloud", isOn: $settings.iCloudSyncEnabled)
+                if settings.iCloudSyncEnabled {
+                    Toggle("Đồng bộ từ vựng cá nhân đã học", isOn: $settings.syncPersonalVocabularyICloud)
+                    Toggle("Đồng bộ mẫu Clipboard đã ghim", isOn: $settings.syncClipboardPinnedICloud)
+                    if let syncErr = CloudSettingsSync.shared.lastSyncError {
+                        Text(syncErr)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 LabeledContent("Đang hoạt động") {
                     Text("\(settings.shortcutTable.count) gõ tắt")
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
             } footer: {
-                Footnote("Gõ chữ tắt rồi bấm dấu cách hoặc dấu câu để mở rộng (hỗ trợ biến động {{date}}, {{time}}, {{datetime}}). Giữ kiểu chữ hoa theo cách gõ: ko → không, Ko → Không, KO → KHÔNG.")
+                Footnote("Gõ chữ tắt rồi bấm dấu cách hoặc dấu câu để mở rộng. Hỗ trợ biến động {{date}}, {{iso_date}}, {{weekday}}, {{time}}, {{datetime}}, {{clipboard}}, {{uuid}}, {{cursor}}. Giữ kiểu chữ hoa theo cách gõ: ko → không, Ko → Không, KO → KHÔNG.")
+            }
+
+            Section("Gói gõ tắt có sẵn") {
+                ForEach(ShortcutPack.builtinPacks, id: \.id) { pack in
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(pack.title).font(.body.weight(.medium))
+                            Text("\(pack.summary) (\(pack.entries.count) mục)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Cài gói") {
+                            settings.importShortcuts(pack.entries)
+                        }
+                        .glassButton()
+                        .controlSize(.small)
+                    }
+                    .padding(.vertical, 2)
+                }
             }
 
             if !suggestions.isEmpty {
@@ -260,6 +339,7 @@ struct ShortcutsPage: View {
                         Label("Thêm gõ tắt", systemImage: "plus")
                     }
                     .glassProminentButton()
+                    .keyboardShortcut("n", modifiers: .command)
 
                     Spacer()
 
@@ -512,10 +592,13 @@ struct ClipboardPage: View {
                 Toggle("Đồng bộ mục gần đây qua iCloud", isOn: $settings.syncClipboardRecentICloud)
                     .disabled(!settings.iCloudSyncEnabled)
                 LabeledContent("Phím tắt dán nhanh tại con trỏ") {
-                    KeyCap("⌃ ⌥ V")
+                    KeyCap(settings.clipboardHotkey.spacedKeyCap(for: "V"))
                 }
             } footer: {
-                Footnote("Dữ liệu nhạy cảm từ trình quản lý mật khẩu luôn tự động được bỏ qua. Nhấn ⌃⌥V khi đang gõ để tìm và dán nhanh ngay tại con trỏ.")
+                let hotkeyText = settings.clipboardHotkey == .disabled
+                    ? "Đang tắt phím tắt — bật lại trong mục Bộ gõ → Phím tắt nhanh."
+                    : "Nhấn \(settings.clipboardHotkey.label(for: "V")) khi đang gõ để tìm và dán nhanh ngay tại con trỏ."
+                Footnote("Dữ liệu đánh dấu ẩn từ trình quản lý mật khẩu và các định dạng khoá/token phổ biến (JWT, Bearer, API key, Private Key) được tự động bỏ qua. \(hotkeyText)")
             }
 
             Section("Thêm mẫu ghim cố định") {

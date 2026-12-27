@@ -21,6 +21,13 @@ struct ViTekApp: App {
         )
     }
 
+    private var showingClipboardSheet: Binding<Bool> {
+        Binding(
+            get: { route.destination == .clipboard },
+            set: { if !$0 { route.destination = .keyboard } }
+        )
+    }
+
     var body: some Scene {
         WindowGroup {
             TabView(selection: selectedTab) {
@@ -35,6 +42,16 @@ struct ViTekApp: App {
             .sheet(isPresented: showingWritingSheet) {
                 WritingView()
             }
+            .sheet(isPresented: showingClipboardSheet) {
+                NavigationStack {
+                    IOSClipboardView()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Đóng") { route.destination = .keyboard }
+                            }
+                        }
+                }
+            }
             .onOpenURL { route.handle($0) }
             .task {
                 let args = ProcessInfo.processInfo.arguments
@@ -42,6 +59,7 @@ struct ViTekApp: App {
                     switch args[idx + 1] {
                     case "keyboard": route.destination = .keyboard
                     case "writing": route.destination = .writing
+                    case "clipboard": route.destination = .clipboard
                     case "settings": route.destination = .settings
                     default: break
                     }
@@ -72,6 +90,7 @@ private struct SettingsBadgeIcon: View {
 
 private struct KeyboardGuide: View {
     @Environment(\.openURL) private var openURL
+    @Bindable private var settings = IOSKeyboardSettings.shared
     @State private var sample = ProcessInfo.processInfo.arguments.contains("-focusSandbox")
         ? "Tôi yêu tiếng Việt — gõ Telex & VNI mượt mà cùng viTek"
         : ""
@@ -84,12 +103,31 @@ private struct KeyboardGuide: View {
                     TextField("Thử gõ vieetj", text: $sample, axis: .vertical)
                         .focused($sandboxFocused)
                         .lineLimit(2...5)
-                        .textInputAutocapitalization(.never)
+                        .textInputAutocapitalization(settings.autoCapitalization ? .sentences : .never)
                         .autocorrectionDisabled()
                 } header: {
                     Text("Gõ thử")
                 } footer: {
                     Text("Tự nhận Telex (vieetj → việt) và VNI (vie65t → việt). Chạm 🌐 để chuyển sang viTek tại mọi ô nhập liệu.")
+                }
+
+                Section {
+                    Button {
+                        WritingRoute.shared.destination = .writing
+                    } label: {
+                        Label("Gợi ý viết AI & Công cụ chữ", systemImage: "sparkles")
+                            .font(.body.weight(.semibold))
+                    }
+                    .accessibilityIdentifier("home.openWriting")
+
+                    Button {
+                        WritingRoute.shared.destination = .clipboard
+                    } label: {
+                        Label("Quản lý mẫu Clipboard", systemImage: "doc.on.clipboard")
+                    }
+                    .accessibilityIdentifier("home.openClipboard")
+                } header: {
+                    Text("Công cụ nhanh")
                 }
 
                 Section {
@@ -167,6 +205,13 @@ private struct KeyboardSettingsView: View {
                     }
                     .disabled(!settings.spellCheck)
 
+                    Toggle(isOn: $settings.editPreviousWord) {
+                        HStack(spacing: 12) {
+                            SettingsBadgeIcon(symbol: "arrow.uturn.backward.circle.fill", tint: .cyan)
+                            Text("Sửa từ vừa gõ khi bấm phím dấu")
+                        }
+                    }
+
                     NavigationLink {
                         IOSCustomWordsView()
                     } label: {
@@ -204,10 +249,11 @@ private struct KeyboardSettingsView: View {
 
                     Toggle("Gõ tắt phụ âm đầu (cc, gg, kk, nn, pp, qq, tt)", isOn: $settings.quickStartConsonants)
                     Toggle("Gõ tắt phụ âm cuối (g→ng, h→nh, k→ch)", isOn: $settings.quickEndConsonants)
+                    Toggle("Tự chuẩn hoá teencode khi gõ (ko → không, đc → được)", isOn: $settings.autoNormalizeTeencode)
                 } header: {
                     Text("Gõ tắt & Tốc ký")
                 } footer: {
-                    Text("Hỗ trợ biến động {{date}}, {{time}}, {{datetime}} và tự gợi ý chữ tắt từ cụm từ bạn hay gõ.")
+                    Text("Hỗ trợ biến động {{date}}, {{iso_date}}, {{weekday}}, {{time}}, {{datetime}}, {{clipboard}}, {{uuid}}, {{cursor}} và tự gợi ý chữ tắt từ thói quen gõ.")
                 }
 
                 Section {
@@ -244,8 +290,9 @@ private struct KeyboardSettingsView: View {
                     }
 
                     Toggle("Hiển thị hàng phím số riêng phía trên", isOn: $settings.showNumberRow)
-                    Toggle("Tự viết hoa chữ cái đầu câu", isOn: $settings.autoCapitalization)
-                    Toggle("Nhấn đúp dấu cách chèn dấu chấm", isOn: $settings.doubleSpacePeriod)
+                    Toggle("Tự viết hoa đầu câu (tránh viết tắt TP., TS.)", isOn: $settings.autoCapitalization)
+                    Toggle("Nhấn đúp dấu cách chèn dấu chấm / dấu hỏi thông minh", isOn: $settings.doubleSpacePeriod)
+                    Toggle("Tự kéo sát dấu câu khi lỡ gõ cách thừa", isOn: $settings.smartPunctuationSpacing)
                     Toggle("Phản hồi rung xúc giác nhẹ (Haptics)", isOn: $settings.hapticFeedback)
                     Toggle("Âm thanh bấm phím hệ thống", isOn: $settings.keyClickSound)
                 } header: {
@@ -301,6 +348,12 @@ private struct KeyboardSettingsView: View {
                 }
 
                 Section {
+                    Toggle(isOn: $settings.clipboardHistoryEnabled) {
+                        HStack(spacing: 12) {
+                            SettingsBadgeIcon(symbol: "clock.arrow.circlepath", tint: .teal)
+                            Text("Lưu lịch sử Clipboard trên bàn phím")
+                        }
+                    }
                     NavigationLink {
                         IOSClipboardView()
                     } label: {
@@ -377,6 +430,27 @@ private struct IOSShortcutsView: View {
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
+                        }
+                    }
+                }
+            }
+
+            Section("Gói gõ tắt có sẵn") {
+                ForEach(ShortcutPack.builtinPacks, id: \.id) { pack in
+                    Button {
+                        let result = settings.importShortcuts(pack.entries)
+                        importSummary = "Đã cài gói “\(pack.title)”: +\(result.added) mới, \(result.replaced) cập nhật."
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(pack.title).foregroundStyle(.primary)
+                                Text("\(pack.summary) (\(pack.entries.count) mục)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "arrow.down.circle")
+                                .foregroundStyle(Color.accentColor)
                         }
                     }
                 }
@@ -713,6 +787,36 @@ private struct IOSClipboardView: View {
                                         }
                                     } label: {
                                         Label("Khôi phục dấu tiếng Việt (AI)", systemImage: "textformat")
+                                    }
+                                    Button {
+                                        statusBanner = "Đang chuẩn hoá teencode (AI)…"
+                                        Task { @MainActor in
+                                            do {
+                                                let output = try await WritingSuggestion.runTask(mode: .normalizeTeencode, input: item.text)
+                                                UIPasteboard.general.string = output.text
+                                                settings.recordClipboard(output.text)
+                                                statusBanner = "Đã dịch ngược teencode và chép vào Bộ nhớ tạm."
+                                            } catch {
+                                                statusBanner = error.localizedDescription
+                                            }
+                                        }
+                                    } label: {
+                                        Label("Dịch ngược teencode (AI)", systemImage: "text.bubble")
+                                    }
+                                    Button {
+                                        statusBanner = "Đang thêm dấu câu (AI)…"
+                                        Task { @MainActor in
+                                            do {
+                                                let output = try await WritingSuggestion.runTask(mode: .autoPunctuate, input: item.text)
+                                                UIPasteboard.general.string = output.text
+                                                settings.recordClipboard(output.text)
+                                                statusBanner = "Đã thêm dấu câu và chép vào Bộ nhớ tạm."
+                                            } catch {
+                                                statusBanner = error.localizedDescription
+                                            }
+                                        }
+                                    } label: {
+                                        Label("Tự thêm dấu câu & viết hoa (AI)", systemImage: "text.badge.checkmark")
                                     }
                                 }
                                 Button {

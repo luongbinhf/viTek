@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>com.apple.developer.ubiquity-kvstore-identifier</key>
-	<string>$(TeamIdentifierPrefix)$(CFBundleIdentifier)</string>
+	<string>$(TeamIdentifierPrefix)io.github.luongbinhf.viTek.kvs</string>
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>group.io.github.luongbinhf.viTek</string>

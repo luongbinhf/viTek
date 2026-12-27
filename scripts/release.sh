@@ -36,7 +36,8 @@ esac
 
 xcodegen generate --spec Apps/macOS/project.yml
 xcodebuild -quiet -project Apps/macOS/viTek.xcodeproj -scheme viTekInstaller -configuration Release \
-  -destination 'platform=macOS,arch=arm64' -derivedDataPath "$derived" "${signing[@]}" build
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath "$derived" \
+  SWIFT_TREAT_WARNINGS_AS_ERRORS=YES GCC_TREAT_WARNINGS_AS_ERRORS=YES "${signing[@]}" build
 
 mkdir -p "$dist"
 stage="$(mktemp -d "$dist/.stage.XXXXXX")"

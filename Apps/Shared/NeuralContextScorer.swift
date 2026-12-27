@@ -40,6 +40,15 @@ final class NeuralContextScorer: @unchecked Sendable {
         }.value
     }
 
+    /// Asynchronous background wrapper evaluating both language hint and domain off MainActor.
+    func evaluateContext(for context: String) async -> (hint: ContextLanguageHint, confidence: Double, domain: VocabularyDomain?) {
+        await Task.detached(priority: .utility) {
+            let lang = NeuralContextScorer.shared.languageHint(for: context)
+            let dom = NeuralContextScorer.shared.inferredDomain(for: context)
+            return (lang.hint, lang.confidence, dom)
+        }.value
+    }
+
     /// Evaluates sentence context (`>= 10` characters) to disambiguate mixed English/Vietnamese typing.
     func languageHint(for context: String) -> (hint: ContextLanguageHint, confidence: Double) {
         guard ProcessInfo.processInfo.thermalState != .critical else {
@@ -49,12 +58,12 @@ final class NeuralContextScorer: @unchecked Sendable {
         guard trimmed.count >= 10 else { return (.automatic, 0) }
         ensureLoaded()
 
+        // Hold lock across NLModel prediction so concurrent callers never race on one NLModel instance.
         lock.lock()
-        let model = languageModel
+        let hypotheses: [String: Double]? = languageModel?.predictedLabelHypotheses(for: trimmed, maximumCount: 2)
         lock.unlock()
-        guard let model else { return (.automatic, 0) }
+        guard let hypotheses else { return (.automatic, 0) }
 
-        let hypotheses = model.predictedLabelHypotheses(for: trimmed, maximumCount: 2)
         let enProb = hypotheses["en"] ?? 0
         let viProb = hypotheses["vi"] ?? 0
         if enProb >= 0.72, enProb > viProb {
@@ -78,13 +87,12 @@ final class NeuralContextScorer: @unchecked Sendable {
         ensureLoaded()
 
         lock.lock()
-        let model = domainModel
+        let hypotheses: [String: Double]? = domainModel?.predictedLabelHypotheses(for: trimmed, maximumCount: 2)
         lock.unlock()
-        guard let model else {
+        guard let hypotheses else {
             return SemanticRanker.inferDomain(from: context)
         }
 
-        let hypotheses = model.predictedLabelHypotheses(for: trimmed, maximumCount: 2)
         if let best = hypotheses.max(by: { $0.value < $1.value }),
            best.value >= 0.52,
            let domain = VocabularyDomain(rawValue: best.key),
@@ -100,7 +108,6 @@ final class NeuralContextScorer: @unchecked Sendable {
             lock.unlock()
             return
         }
-        loaded = true
         lock.unlock()
 
         let cfg = MLModelConfiguration()
@@ -112,6 +119,8 @@ final class NeuralContextScorer: @unchecked Sendable {
         lock.lock()
         languageModel = loadedLang
         domainModel = loadedDomain
+        // Only latch `loaded` when at least one model succeeded so transient failures can retry.
+        loaded = (loadedLang != nil || loadedDomain != nil)
         lock.unlock()
     }
 

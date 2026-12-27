@@ -44,4 +44,11 @@ import XCTest
         }
         XCTAssertTrue(shortcuts.waitForExistence(timeout: 5))
     }
+
+    func testClipboardDeepLinkOpensClipboardSheet() {
+        app.open(URL(string: "vitek://clipboard")!)
+        XCTAssertTrue(app.buttons["Đóng"].waitForExistence(timeout: 5))
+        app.buttons["Đóng"].tap()
+        XCTAssertTrue(app.textFields["Thử gõ vieetj"].waitForExistence(timeout: 5))
+    }
 }

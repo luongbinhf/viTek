@@ -95,6 +95,19 @@ struct SettingsView: View {
                 .navigationTitle(navigation.page.title)
         }
         .frame(minWidth: 680, idealWidth: 720, minHeight: 460, idealHeight: 540)
+        .background {
+            // Native macOS ⌘1–⌘5 tab switching across settings pages without affecting layout.
+            Group {
+                Button("") { navigation.page = .typing }.keyboardShortcut("1", modifiers: .command)
+                Button("") { navigation.page = .shortcuts }.keyboardShortcut("2", modifiers: .command)
+                Button("") { navigation.page = .clipboard }.keyboardShortcut("3", modifiers: .command)
+                Button("") { navigation.page = .dictionary }.keyboardShortcut("4", modifiers: .command)
+                Button("") { navigation.page = .about }.keyboardShortcut("5", modifiers: .command)
+            }
+            .opacity(0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 
     @ViewBuilder

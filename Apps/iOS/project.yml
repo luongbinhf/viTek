@@ -51,7 +51,7 @@ targets:
     entitlements:
       path: viTek/viTekMobile.entitlements
       properties:
-        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)io.github.luongbinhf.viTek.kvs
         com.apple.security.application-groups:
           - group.io.github.luongbinhf.viTek
     settings:

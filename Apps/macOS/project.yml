@@ -37,6 +37,10 @@ targets:
       - path: ../Shared/Models/VitekDomainClassifier.mlmodelc
         type: folder
         buildPhase: resources
+    entitlements:
+      path: viTek/viTek.entitlements
+      properties:
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)io.github.luongbinhf.viTek.kvs
     settings:
       base:
         PRODUCT_NAME: viTek
