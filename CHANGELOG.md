@@ -7,6 +7,11 @@ Mọi bản phát hành của **viTek** sử dụng quy tắc phiên bản **`YY
 ## `[Chưa phát hành]` *(đang phát triển trên nhánh `main`, kế thừa `20261128.1.001`)*
 
 ### Tính năng mới (WIP được rà soát & chuẩn hoá trong đợt audit)
+- **Phase 3 Đa nền tảng — Android IME & C11 JNI Bridge (`Apps/android/`):**
+  - Thêm cầu nối C11 JNI (`Apps/android/core-jni/vitek_jni.c`, `-Wall -Wextra -Werror`, `-Wl,-z,max-page-size=16384`) + `VitekCoreBridge.java` hỗ trợ đầy đủ Unicode 4-byte/emoji, `=calc`, `:emoji`, sửa đồng âm, 17 chế độ `TextConverter`, `resume` và `restoreRawKeys` (xác minh 10/10 trên JDK JVM qua `scripts/verify_android_jni.sh`).
+  - Thêm ứng dụng Android 100% offline (0 quyền `INTERNET`, không GMS/Firebase): `InputConnectionAdapter`, `TouchInputRouter`, `KeyPlaneView` (Canvas 120Hz + Foldable Split), `SuggestionStripView`, `VitekInputMethodService` (hỗ trợ bàn phím cứng Bluetooth/DeX), `MainActivity` Compose M3 2 tab, `build_rust_android.sh`, F-Droid recipe và CI `android-jni`.
+- **Phase 2 Đa nền tảng — Windows TSF COM Text Service (`Apps/windows/vitek-tsf/`):**
+  - Thêm adapter C++20 UTF-16 thuần `vitek_tsf_adapter` (0 `SendInput` Backspace giả) + COM TIP `ITfTextInputProcessorEx` (`vitek_tsf.dll`, hỗ trợ `IS_PASSWORD`, `TF_SD_READONLY`, `GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT`), kiểm thử 13/13 kịch bản UTF-16/surrogate-pair (`scripts/verify_windows_tsf.sh`), Winget/Scoop manifests và CI `windows-tsf`.
 - **Phase 1 Đa nền tảng — Linux `fcitx5-vitek` addon (MVP):**
   - Thêm adapter C++20 thuần `vitek_fcitx5_adapter` (0 phụ thuộc header Fcitx5) và plugin `InputMethodEngineV2` ([Apps/linux/fcitx5-vitek](Apps/linux/fcitx5-vitek)) liên kết trực tiếp `CoreRust/vitek-core` qua C11 ABI v1: Telex/VNI tự động, `SurroundingText` theo codepoint UTF-8, `CapabilityFlag::Password`/`Terminal`, nhớ `VI/EN` theo ứng dụng, `Tab`/`TabOrSpace`/`AltSpace`, `=calc`, `:emoji`, sửa đồng âm, dấu câu thông minh, sửa từ trước và `{{cursor}}`.
   - Thêm `CMakeLists.txt`, `vitek.conf.in`, `vitek-addon.conf.in`, icon vector `fcitx-vitek.svg`, packaging recipes Arch AUR (`PKGBUILD`) & Nix (`default.nix`), bộ test tích hợp C++20 (`scripts/verify_linux_fcitx5.sh`) và job CI `linux-fcitx5` (`ubuntu-latest`).

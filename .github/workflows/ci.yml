@@ -112,6 +112,31 @@ jobs:
       - name: Build Rust core, fcitx5-vitek addon & run tests
         run: scripts/verify_linux_fcitx5.sh --require-fcitx5
 
+  windows-tsf:
+    name: Windows TSF COM DLL & UTF-16 adapter tests
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Rust core, Windows TSF DLL & run tests
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path CoreRust/Cargo.toml -p vitek-core
+          cmake -S Apps/windows/vitek-tsf -B build-tsf -A x64
+          cmake --build build-tsf --config Release
+          ctest --test-dir build-tsf -C Release --output-on-failure
+          if (-not (Test-Path "build-tsf/Release/vitek_tsf.dll")) { throw "Missing vitek_tsf.dll" }
+          Get-Item "build-tsf/Release/vitek_tsf.dll", "build-tsf/Release/vitek_core.dll" | Select-Object Name, Length
+
+  android-jni:
+    name: Android C11 JNI bridge & JVM smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Android JNI smoke test on JDK
+        run: scripts/verify_android_jni.sh
+
   app:
     name: macOS input method build, installer smoke & QA checks
     runs-on: macos-26

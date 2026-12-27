@@ -125,7 +125,9 @@ viTek/
 │   │   ├── Config/Version.xcconfig
 │   │   └── viTek/           # VitekInputController, KeyMap, SettingsStore, SettingsWindow, icon PDF
 │   ├── iOS/                 # viTekMobile, viTekKeyboard, viTekWidgets, KeyboardLab
-│   └── linux/               # fcitx5-vitek addon (C++20 + CMake) liên kết CoreRust/vitek-core + Arch/Nix packaging
+│   ├── linux/               # fcitx5-vitek addon (C++20 + CMake) liên kết CoreRust/vitek-core + Arch/Nix packaging
+│   ├── windows/             # vitek-tsf COM TIP (C++20 UTF-16 ITfRange) + Winget/Scoop manifests
+│   └── android/             # Kotlin InputMethodService + Canvas 120Hz + C11 JNI bridge (16 KB aligned) + F-Droid
 ├── site/                    # trang giới thiệu GitHub Pages
 ├── docs/                    # ARCHITECTURE, ENGINE, UX, ROADMAP
 ├── .github/, scripts/       # CI, cài đặt dev, phát hành
