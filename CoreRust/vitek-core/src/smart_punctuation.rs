@@ -1,4 +1,5 @@
-//! Vietnamese smart punctuation matching `Sources/VitekSession/SmartPunctuation.swift`.
+//! Vietnamese smart punctuation & interrogative intent classifier (v2)
+//! matching `Sources/VitekSession/SmartPunctuation.swift`.
 
 use crate::text_converter;
 
@@ -7,33 +8,78 @@ const NON_TERMINAL_ABBREVS: &[&str] = &[
     "mr", "mrs", "ms", "dr", "prof", "vs", "etc", "eg", "ie", "vv", "v",
 ];
 
+const VOCATIVE_AND_POLITE_TAILS: &[&str] = &[
+    "a", "oi", "nhe", "nha", "ban", "anh", "chi", "em", "bac", "co", "chu", "thay", "cau",
+];
+
 const ACCENTED_Q_ENDINGS: &[&str] = &["nhỉ", "hả", "hử", "chăng", "chứ", "à"];
 const UNACCENTED_Q_ENDINGS: &[&str] = &["nhi", "ha", "hu", "chang"];
+
+const NON_Q_PREV: &[&str] = &["toi", "minh", "em", "anh", "chi", "no", "ho", "cung", "deu", "van", "tuyet"];
+
+const APPROX_MAY_NOUNS: &[&str] = &[
+    "hom", "ngay", "tuan", "thang", "nam", "lan", "ban", "anh", "chi", "dua", "nguoi", "cai",
+];
 
 const NON_QUESTION_PHRASES: &[&str] = &[
     "khong sao", "khong co gi", "khong dau", "khong gi", "khong lam sao",
     "khong can gi", "chang sao", "cha sao", "chua sao", "chang co gi", "cha co gi",
+    "co gi dau", "ai cung", "ai nay", "gi cung duoc", "dau cung duoc",
+    "sao cung duoc", "nao cung duoc", "di dau cung", "o dau cung", "lam gi cung",
+    "bat ke", "bat cu", "mien sao", "dieu gi do", "cai gi do", "o dau do",
+    "noi dau do", "can gi cu", "co gi cu", "muon gi cu", "lam gi cu",
 ];
 
-const Q_POLITE_ENDINGS: &[&str] = &["vay", "the", "day", "nhi", "nha", "nhe", "a", "oi", "roi", "ta"];
-const NON_Q_PREV: &[&str] = &["toi", "minh", "em", "anh", "chi", "no", "ho", "cung", "deu", "van"];
+const INDIRECT_UNCERTAINTY_OPENERS: &[&str] = &[
+    "toi khong biet", "minh khong biet", "em khong biet", "anh khong biet", "chi khong biet",
+    "khong biet", "chua biet", "khong ro", "chua ro", "khong hieu", "chua hieu",
+    "khong nho", "khong chac", "toi khong ro", "minh khong ro", "minh chua ro",
+];
+
+const QUESTION_OPENERS: &[&str] = &[
+    "cho minh hoi", "cho em hoi", "cho toi hoi", "cho anh hoi", "cho chi hoi",
+    "xin hoi", "ban cho hoi", "anh cho em hoi", "chi cho em hoi", "cho hoi",
+    "hoi chut", "hoi ti", "lieu co", "chang le", "le nao", "co phai",
+];
+
+const Q_POLITE_ENDINGS: &[&str] = &["vay", "the", "day", "nhi", "nha", "nhe", "a", "oi", "roi", "ta", "co"];
 
 const ACCENTED_INTERROGATIVES: &[&str] = &["sao", "đâu", "gì", "ai", "nào", "mấy", "bao", "không", "chưa"];
 const UNACCENTED_INTERROGATIVES: &[&str] = &["sao", "dau", "gi", "ai", "nao", "may", "bao", "khong", "chua"];
 
+const CHOICE_PREV_REJECT: &[&str] = &[
+    "rat", "kha", "qua", "that", "cung", "van", "thuong", "khong", "chang", "cha",
+    "moi", "cuc", "sieu", "bai", "phim", "sach", "truyen", "nhac", "cau", "y",
+    "tuong", "noi", "viet", "hat", "ve", "choi", "hoac",
+];
+
+const CHOICE_NEXT_REJECT: &[&str] = &[
+    "qua", "lam", "that", "tuyet", "ho", "di", "lam", "gap", "bi", "quen", "dung",
+    "xem", "nghe", "noi", "an", "uong", "ngu", "ngoi", "den", "ve", "mac", "phai",
+    "co", "duoc", "nhung", "ma", "va", "nen", "vi", "khi", "luc", "o", "trong", "tren",
+];
+
 const QUESTION_PHRASES: &[&str] = &[
-    "bao nhieu", "bao lau", "bao gio", "may gio", "tai sao", "vi sao",
-    "nhu the nao", "the nao", "o dau", "khi nao", "lam sao", "co phai",
-    "phai khong", "duoc khong", "dung khong", "hay khong", "hay chua",
-    "co gi", "lam gi", "cai gi", "luc nao", "hom nao", "ngay nao",
-    "that sao", "the sao", "vay sao", "ra sao", "sao vay", "sao the",
-    "sao lai", "sao khong", "sao chua", "sao roi",
+    "bao nhieu", "gia bao nhieu", "bao nhieu tien", "bao lau", "mat bao lau",
+    "bao gio", "may gio", "tai sao", "vi sao", "tai vi sao", "vi ly do gi",
+    "nhu the nao", "the nao", "ra sao", "o dau", "o cho nao", "khi nao",
+    "luc nao", "hom nao", "ngay nao", "chung nao", "lam sao", "cach nao", "kieu gi",
+    "co phai", "phai khong", "duoc khong", "dung khong", "on khong", "tien khong",
+    "ranh khong", "kip khong", "can khong", "thich khong", "biet khong", "nho khong",
+    "chac khong", "hay khong", "hay chua", "xong chua", "duoc chua", "on chua",
+    "ve chua", "toi chua", "den chua", "co gi", "lam gi", "cai gi", "chuyen gi",
+    "viec gi", "van de gi", "ai vay", "ai the", "ai day", "ai do", "cua ai", "voi ai",
+    "di dau", "tu dau", "den dau", "toi dau", "cai nao", "ben nao", "nguoi nao", "cho nao",
+    "that sao", "the sao", "vay sao", "sao vay", "sao the", "sao lai", "sao khong",
+    "sao chua", "sao roi", "sao co", "gi co", "dau co", "ai co",
 ];
 
 const COMMA_CONNECTORS: &[&str] = &[
     "tuy nhien", "vi vay", "do do", "ngoai ra", "mat khac", "ben canh do",
     "dac biet la", "vi du nhu", "noi chung", "nhung ma", "nguoc lai", "hon nua",
     "dong thoi", "cho nen", "the nhung", "mac du",
+    "boi vi", "truoc het", "sau do", "cuoi cung", "thuc te la",
+    "noi cach khac", "tom lai", "nhin chung",
 ];
 
 pub fn should_capitalize_next(context: &str) -> bool {
@@ -122,36 +168,101 @@ pub fn is_likely_vietnamese_question(text: &str) -> bool {
         .map(|s| text_converter::strip_vietnamese_accents(s))
         .collect();
     let has_accents = raw_tokens != tokens;
-    let raw_last = raw_tokens.last().unwrap();
-    let last = tokens.last().unwrap();
-    let prev = if tokens.len() >= 2 {
-        Some(tokens[tokens.len() - 2].as_str())
+    let joined = tokens.join(" ");
+
+    let mut core_end = tokens.len();
+    while core_end > 1 {
+        if core_end >= 2 {
+            let last_two = format!("{} {}", tokens[core_end - 2], tokens[core_end - 1]);
+            if last_two == "moi nguoi" || last_two == "ca nha" || last_two == "may ban" {
+                core_end -= 2;
+                continue;
+            }
+        }
+        if has_accents && ACCENTED_Q_ENDINGS.contains(&raw_tokens[core_end - 1].as_str()) {
+            break;
+        }
+        if VOCATIVE_AND_POLITE_TAILS.contains(&tokens[core_end - 1].as_str()) {
+            core_end -= 1;
+            continue;
+        }
+        break;
+    }
+    let core_raw_last = raw_tokens[core_end - 1].as_str();
+    let core_last = tokens[core_end - 1].as_str();
+    let core_prev = if core_end >= 2 {
+        Some(tokens[core_end - 2].as_str())
     } else {
         None
     };
-    let joined = tokens.join(" ");
+    let core_joined = tokens[..core_end].join(" ");
+    let raw_last = raw_tokens.last().unwrap().as_str();
+    let last = tokens.last().unwrap().as_str();
 
-    if has_accents {
-        if ACCENTED_Q_ENDINGS.contains(&raw_last.as_str()) {
-            return true;
-        }
-    } else if UNACCENTED_Q_ENDINGS.contains(&last.as_str()) {
+    // 1. Strong sentence-final interrogative particles
+    let explicit_end_particle = if has_accents {
+        ACCENTED_Q_ENDINGS.contains(&raw_last) || ACCENTED_Q_ENDINGS.contains(&core_raw_last)
+    } else {
+        UNACCENTED_Q_ENDINGS.contains(&last) || UNACCENTED_Q_ENDINGS.contains(&core_last)
+    };
+    if explicit_end_particle {
         return true;
     }
 
+    // 2. Non-question guards
     if NON_QUESTION_PHRASES.iter().any(|p| contains_phrase(&joined, p)) {
         return false;
     }
+    if is_indefinite_or_concessive(&raw_tokens, &tokens, &joined, has_accents) {
+        return false;
+    }
+    if starts_with_indirect_uncertainty(&joined) {
+        let has_tag = matches!(core_last, "khong" | "chua" | "sao") || explicit_end_particle;
+        if !has_tag {
+            return false;
+        }
+    }
+    if tokens.len() >= 3 && tokens[0] == "may" && APPROX_MAY_NOUNS.contains(&tokens[1].as_str()) {
+        let explicit_ask = matches!(
+            core_last,
+            "khong" | "chua" | "sao" | "vay" | "the" | "dau" | "gi"
+        ) || contains_phrase(&joined, "bao nhieu");
+        if !explicit_ask {
+            return false;
+        }
+    }
+    if contains_phrase(&joined, "biet bao") || contains_phrase(&joined, "biet may") {
+        return false;
+    }
+    if tokens.len() >= 3
+        && tokens[0] == "sao"
+        && tokens[1] == "ma"
+        && (matches!(last, "qua" | "lam") || matches!(core_last, "qua" | "lam"))
+    {
+        return false;
+    }
 
-    if (last == "khong" || last == "chua") && tokens.len() >= 2 {
-        if let Some(p) = prev {
+    // 3. Polite / direct question openers
+    if QUESTION_OPENERS
+        .iter()
+        .any(|o| joined == *o || joined.starts_with(&format!("{o} ")))
+    {
+        return true;
+    }
+
+    // 4. Clause-final `không` / `chưa` on peeled core
+    if matches!(core_last, "khong" | "chua") && core_end >= 2 {
+        if let Some(p) = core_prev {
             if !NON_Q_PREV.contains(&p) {
                 return true;
             }
         }
     }
 
-    if Q_POLITE_ENDINGS.contains(&last.as_str()) && tokens.len() >= 2 {
+    // 5. Confirmation/polite endings paired with interrogatives
+    if core_end >= 2
+        && (Q_POLITE_ENDINGS.contains(&core_last) || Q_POLITE_ENDINGS.contains(&last))
+    {
         let has_interrogative = raw_tokens
             .iter()
             .zip(tokens.iter())
@@ -160,11 +271,47 @@ pub fn is_likely_vietnamese_question(text: &str) -> bool {
             return true;
         }
     }
+    if has_accents
+        && (core_joined.ends_with("đúng chứ")
+            || core_joined.ends_with("phải chứ")
+            || core_joined.ends_with("thật à")
+            || core_joined.ends_with("thật hả")
+            || core_joined.ends_with("vậy à")
+            || core_joined.ends_with("thế à"))
+    {
+        return true;
+    }
+    if core_joined.ends_with("dung chu")
+        || core_joined.ends_with("phai chu")
+        || core_joined.ends_with("that a")
+        || core_joined.ends_with("that ha")
+        || core_joined.ends_with("vay a")
+        || core_joined.ends_with("the a")
+        || core_joined.ends_with("sao co")
+        || core_joined.ends_with("gi co")
+        || core_joined.ends_with("dau co")
+        || core_joined.ends_with("ai co")
+    {
+        if has_accents {
+            if matches!(core_raw_last, "à" | "hả" | "chứ" | "cơ") {
+                return true;
+            }
+        } else {
+            return true;
+        }
+    }
 
+    // 6. Multi-word question phrases
     if QUESTION_PHRASES.iter().any(|p| contains_phrase(&joined, p)) {
         return true;
     }
 
+    // 7. Alternative / choice questions (`A hay B` / `A hay là B`)
+    if is_choice_question(&raw_tokens, &tokens, core_end, has_accents) {
+        return true;
+    }
+
+    // 8. Direct interrogative words inside short clauses
     if tokens.len() <= 12 {
         if has_accents {
             if raw_tokens.iter().any(|t| t == "đâu" || t == "gì") {
@@ -208,6 +355,83 @@ fn is_interrogative(raw: &str, folded: &str, accented_clause: bool) -> bool {
     } else {
         UNACCENTED_INTERROGATIVES.contains(&folded)
     }
+}
+
+fn starts_with_indirect_uncertainty(joined: &str) -> bool {
+    INDIRECT_UNCERTAINTY_OPENERS
+        .iter()
+        .any(|o| joined == *o || joined.starts_with(&format!("{o} ")))
+}
+
+fn is_indefinite_or_concessive(
+    raw_tokens: &[String],
+    tokens: &[String],
+    joined: &str,
+    accented: bool,
+) -> bool {
+    for i in 0..tokens.len().saturating_sub(1) {
+        let cur = tokens[i].as_str();
+        let next = tokens[i + 1].as_str();
+        if next == "cung" && matches!(cur, "gi" | "dau" | "nao" | "sao" | "ai") {
+            if !accented || matches!(raw_tokens[i].as_str(), "gì" | "đâu" | "nào" | "sao" | "ai") {
+                return true;
+            }
+        }
+    }
+    if tokens.iter().any(|t| t == "du")
+        && (contains_phrase(joined, "the nao")
+            || contains_phrase(joined, "ra sao")
+            || contains_phrase(joined, "bao nhieu")
+            || contains_phrase(joined, "o dau"))
+    {
+        if !accented || raw_tokens.iter().any(|t| t == "dù") {
+            return true;
+        }
+    }
+    if (contains_phrase(joined, "khi nao")
+        || contains_phrase(joined, "bao gio")
+        || contains_phrase(joined, "luc nao")
+        || contains_phrase(joined, "o dau"))
+        && tokens.iter().any(|t| t == "thi")
+    {
+        if !accented || raw_tokens.iter().any(|t| t == "thì") {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_choice_question(
+    raw_tokens: &[String],
+    tokens: &[String],
+    core_end: usize,
+    accented: bool,
+) -> bool {
+    if !(3..=14).contains(&core_end) {
+        return false;
+    }
+    for i in 1..(core_end - 1) {
+        if accented {
+            if raw_tokens[i] != "hay" {
+                continue;
+            }
+        } else if tokens[i] != "hay" {
+            continue;
+        }
+        let prev = tokens[i - 1].as_str();
+        let next = tokens[i + 1].as_str();
+        if next == "la" && (!accented || raw_tokens[i + 1] == "là") {
+            if prev != "hoac" && i + 2 < core_end {
+                return true;
+            }
+            continue;
+        }
+        if CHOICE_PREV_REJECT.contains(&prev) || CHOICE_NEXT_REJECT.contains(&next) {
+            continue;
+        }
+        return true;
+    }
+    false
 }
 
 fn extract_last_clause(text: &str) -> &str {

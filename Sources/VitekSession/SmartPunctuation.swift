@@ -1,6 +1,7 @@
 import VitekEngine
 
-/// Pure-Swift, zero-Foundation Vietnamese smart punctuation and auto-capitalization engine.
+/// Pure-Swift, zero-Foundation Vietnamese smart punctuation, interrogative intent classifier,
+/// and auto-capitalization engine.
 ///
 /// Designed for both sub-microsecond real-time keystroke assistance (macOS & iOS) and
 /// deterministic offline passage punctuation cleanup (Quick Actions & Shortcuts).
@@ -86,8 +87,9 @@ public enum SmartPunctuation {
         return true
     }
 
-    /// True when a Vietnamese clause reads like a question based on interrogative particles and
-    /// question phrases (`không`, `chưa`, `à`, `nhỉ`, `sao`, `đâu`, `gì`, `bao nhiêu`, `mấy giờ`...).
+    /// Classifies whether a Vietnamese clause reads like a question (`SmartPunctuation` v2).
+    /// Handles vocative/polite tails, suppresses indefinite/concessive/indirect-speech/exclamation
+    /// false positives, and detects polite indirect questions and `A hay B` choice questions.
     public static func isLikelyVietnameseQuestion(_ text: String) -> Bool {
         let clause = extractLastClause(from: text)
         let rawTokens = clause.split { !$0.isLetter && !$0.isNumber }.map {
@@ -96,48 +98,137 @@ public enum SmartPunctuation {
         guard !rawTokens.isEmpty else { return false }
         let tokens = rawTokens.map { TextConverter.stripVietnameseAccents($0) }
         let hasAccentsInClause = rawTokens != tokens
-        let rawLast = rawTokens[rawTokens.count - 1]
-        let last = tokens[tokens.count - 1]
-        let prev = tokens.count >= 2 ? tokens[tokens.count - 2] : nil
         let joined = tokens.joined(separator: " ")
 
-        // 1. Strong sentence-final interrogative particles (preserve accents when clause is accented)
-        if hasAccentsInClause {
-            if accentedQuestionEndingParticles.contains(rawLast) {
-                return true
+        // Peel trailing vocatives & polite particles (`ạ`, `ơi`, `nhé`, `nha`, `anh`, `chị`, `em`, `bạn`, `mọi người`, `cả nhà`).
+        var coreEnd = tokens.count
+        while coreEnd > 1 {
+            if coreEnd >= 2 {
+                let lastTwo = "\(tokens[coreEnd - 2]) \(tokens[coreEnd - 1])"
+                if lastTwo == "moi nguoi" || lastTwo == "ca nha" || lastTwo == "may ban" {
+                    coreEnd -= 2
+                    continue
+                }
             }
-        } else if unaccentedQuestionEndingParticles.contains(last) {
+            if hasAccentsInClause && accentedQuestionEndingParticles.contains(rawTokens[coreEnd - 1]) {
+                break
+            }
+            if vocativeAndPoliteTails.contains(tokens[coreEnd - 1]) {
+                coreEnd -= 1
+                continue
+            }
+            break
+        }
+        let coreRawLast = rawTokens[coreEnd - 1]
+        let coreLast = tokens[coreEnd - 1]
+        let corePrev = coreEnd >= 2 ? tokens[coreEnd - 2] : nil
+        let coreJoined = tokens[..<coreEnd].joined(separator: " ")
+        let rawLast = rawTokens[rawTokens.count - 1]
+        let last = tokens[tokens.count - 1]
+
+        // 1. Strong sentence-final interrogative particles (checked both at raw end and peeled core end).
+        let explicitEndParticle: Bool
+        if hasAccentsInClause {
+            explicitEndParticle = accentedQuestionEndingParticles.contains(rawLast)
+                || accentedQuestionEndingParticles.contains(coreRawLast)
+        } else {
+            explicitEndParticle = unaccentedQuestionEndingParticles.contains(last)
+                || unaccentedQuestionEndingParticles.contains(coreLast)
+        }
+        if explicitEndParticle {
             return true
         }
 
-        // Guard common Vietnamese affirmative/negation statements containing interrogative-looking words
-        // (`không sao`, `không có gì`, `không đâu`, `chẳng có gì`).
+        // 2. Non-question guards BEFORE broad interrogative triggers (eliminates false `?`).
         for phrase in nonQuestionPhrases where containsPhrase(joined, phrase) {
             return false
         }
+        // Concessive & indefinite statements (`dù ... thế nào`, `bất kể`, `bất cứ`, `miễn sao`, `khi nào ... thì ...`)
+        if isIndefiniteOrConcessiveStatement(rawTokens: rawTokens, tokens: tokens, joined: joined, accented: hasAccentsInClause) {
+            return false
+        }
+        // Indirect/reported uncertainty (`tôi không biết ...`, `không rõ ...`, `chưa chắc ...`)
+        // unless ending with an explicit question tag (`không`, `chưa`, `nhỉ`, `à`, `hả`, `chứ`, `sao`).
+        if startsWithIndirectUncertainty(joined) {
+            let hasQuestionTag = (coreLast == "khong" || coreLast == "chua" || coreLast == "sao")
+                || explicitEndParticle
+            if !hasQuestionTag {
+                return false
+            }
+        }
+        // Approximate `mấy` quantity statements (`mấy hôm nay trời đẹp`, `mấy bạn này làm tốt lắm`).
+        if tokens.count >= 3, tokens[0] == "may", approxMayNouns.contains(tokens[1]) {
+            let explicitAsk = (coreLast == "khong" || coreLast == "chua" || coreLast == "sao"
+                || coreLast == "vay" || coreLast == "the" || coreLast == "dau" || coreLast == "gi")
+                || containsPhrase(joined, "bao nhieu")
+            if !explicitAsk {
+                return false
+            }
+        }
+        // Exclamations (`đẹp biết bao`, `sao mà vui quá`)
+        if containsPhrase(joined, "biet bao") || containsPhrase(joined, "biet may") {
+            return false
+        }
+        if tokens.count >= 3, tokens[0] == "sao", tokens[1] == "ma",
+           (last == "qua" || last == "lam" || coreLast == "qua" || coreLast == "lam") {
+            return false
+        }
 
-        // `không` / `chưa` at the end of a clause (`bạn khoẻ không`, `ăn cơm chưa`, `đi được không`)
-        if (last == "khong" || last == "chua"), tokens.count >= 2 {
-            // Avoid false positive on pure negation statements like `tôi không`, `cũng không`.
-            let nonQuestionPrev: Set<String> = ["toi", "minh", "em", "anh", "chi", "no", "ho", "cung", "deu", "van"]
-            if let prev, !nonQuestionPrev.contains(prev) {
+        // 3. Polite / direct question openers (`cho mình hỏi ...`, `xin hỏi ...`, `liệu có ...`, `chẳng lẽ ...`).
+        for opener in questionOpeners where joined == opener || joined.hasPrefix(opener + " ") {
+            return true
+        }
+
+        // 4. `không` / `chưa` at end of peeled core (`bạn ăn cơm chưa anh`, `tiện không ạ`).
+        if (coreLast == "khong" || coreLast == "chua"), coreEnd >= 2 {
+            if let corePrev, !nonQuestionPrev.contains(corePrev) {
                 return true
             }
         }
-        // `vậy` / `thế` / `nhé` / `nha` / `đấy` / `ạ` after a question word (`sao vậy`, `gì thế`, `đâu đấy`, `mấy giờ rồi ạ`)
-        if let prev, questionPoliteEndings.contains(last),
-           (isInterrogativeToken(raw: rawTokens[rawTokens.count - 2], folded: prev, accentedClause: hasAccentsInClause)
-            || zip(rawTokens, tokens).contains { isInterrogativeToken(raw: $0.0, folded: $0.1, accentedClause: hasAccentsInClause) }) {
+
+        // 5. Confirmation/polite endings paired with an interrogative word (`sao vậy`, `gì cơ`, `mấy giờ rồi ạ`, `đúng chứ`).
+        if coreEnd >= 2, questionPoliteEndings.contains(coreLast) || questionPoliteEndings.contains(last) {
+            let hasInterrogative = zip(rawTokens, tokens).contains {
+                isInterrogativeToken(raw: $0.0, folded: $0.1, accentedClause: hasAccentsInClause)
+            }
+            if hasInterrogative {
+                return true
+            }
+        }
+        if hasAccentsInClause && (coreJoined.hasSuffix("đúng chứ") || coreJoined.hasSuffix("phải chứ")
+            || coreJoined.hasSuffix("thật à") || coreJoined.hasSuffix("thật hả")
+            || coreJoined.hasSuffix("vậy à") || coreJoined.hasSuffix("thế à")) {
             return true
         }
-        // 2. Multi-word Vietnamese question phrases anywhere in the clause
+        if coreJoined.hasSuffix("dung chu") || coreJoined.hasSuffix("phai chu")
+            || coreJoined.hasSuffix("that a") || coreJoined.hasSuffix("that ha")
+            || coreJoined.hasSuffix("vay a") || coreJoined.hasSuffix("the a")
+            || coreJoined.hasSuffix("sao co") || coreJoined.hasSuffix("gi co")
+            || coreJoined.hasSuffix("dau co") || coreJoined.hasSuffix("ai co") {
+            // Avoid false positives for unaccented `"that a"` only when accented clause had `"thật à"` above
+            if hasAccentsInClause {
+                if rawTokens[coreEnd - 1] == "à" || rawTokens[coreEnd - 1] == "hả"
+                    || rawTokens[coreEnd - 1] == "chứ" || rawTokens[coreEnd - 1] == "cơ" {
+                    return true
+                }
+            } else {
+                return true
+            }
+        }
+
+        // 6. Multi-word Vietnamese question phrases anywhere in the clause.
         for phrase in questionPhrases where containsPhrase(joined, phrase) {
             return true
         }
-        // 3. Direct interrogative words inside short clauses (<= 12 words)
+
+        // 7. Alternative / choice questions (`A hay B` / `A hay là B`).
+        if isChoiceQuestion(rawTokens: rawTokens, tokens: tokens, coreEnd: coreEnd, accented: hasAccentsInClause) {
+            return true
+        }
+
+        // 8. Direct interrogative words inside short clauses (<= 12 words).
         if tokens.count <= 12 {
             if hasAccentsInClause {
-                // Only unambiguous accented interrogatives (`đâu`, `gì`), never `dầu` or noun `sao`.
                 if rawTokens.contains("đâu") || rawTokens.contains("gì") {
                     return true
                 }
@@ -192,6 +283,10 @@ public enum SmartPunctuation {
         "mr", "mrs", "ms", "dr", "prof", "vs", "etc", "eg", "ie", "vv", "v",
     ]
 
+    private static let vocativeAndPoliteTails: Set<String> = [
+        "a", "oi", "nhe", "nha", "ban", "anh", "chi", "em", "bac", "co", "chu", "thay", "cau",
+    ]
+
     private static let accentedQuestionEndingParticles: Set<String> = [
         "nhỉ", "hả", "hử", "chăng", "chứ", "à",
     ]
@@ -200,13 +295,37 @@ public enum SmartPunctuation {
         "nhi", "ha", "hu", "chang",
     ]
 
+    private static let nonQuestionPrev: Set<String> = [
+        "toi", "minh", "em", "anh", "chi", "no", "ho", "cung", "deu", "van", "tuyet",
+    ]
+
+    private static let approxMayNouns: Set<String> = [
+        "hom", "ngay", "tuan", "thang", "nam", "lan", "ban", "anh", "chi", "dua", "nguoi", "cai",
+    ]
+
     private static let nonQuestionPhrases: [String] = [
         "khong sao", "khong co gi", "khong dau", "khong gi", "khong lam sao",
         "khong can gi", "chang sao", "cha sao", "chua sao", "chang co gi", "cha co gi",
+        "co gi dau", "ai cung", "ai nay", "gi cung duoc", "dau cung duoc",
+        "sao cung duoc", "nao cung duoc", "di dau cung", "o dau cung", "lam gi cung",
+        "bat ke", "bat cu", "mien sao", "dieu gi do", "cai gi do", "o dau do",
+        "noi dau do", "can gi cu", "co gi cu", "muon gi cu", "lam gi cu",
+    ]
+
+    private static let indirectUncertaintyOpeners: [String] = [
+        "toi khong biet", "minh khong biet", "em khong biet", "anh khong biet", "chi khong biet",
+        "khong biet", "chua biet", "khong ro", "chua ro", "khong hieu", "chua hieu",
+        "khong nho", "khong chac", "toi khong ro", "minh khong ro", "minh chua ro",
+    ]
+
+    private static let questionOpeners: [String] = [
+        "cho minh hoi", "cho em hoi", "cho toi hoi", "cho anh hoi", "cho chi hoi",
+        "xin hoi", "ban cho hoi", "anh cho em hoi", "chi cho em hoi", "cho hoi",
+        "hoi chut", "hoi ti", "lieu co", "chang le", "le nao", "co phai",
     ]
 
     private static let questionPoliteEndings: Set<String> = [
-        "vay", "the", "day", "nhi", "nha", "nhe", "a", "oi", "roi", "ta",
+        "vay", "the", "day", "nhi", "nha", "nhe", "a", "oi", "roi", "ta", "co",
     ]
 
     private static let accentedInterrogatives: Set<String> = [
@@ -221,19 +340,109 @@ public enum SmartPunctuation {
         accentedClause ? accentedInterrogatives.contains(raw) : unaccentedInterrogatives.contains(folded)
     }
 
+    private static func startsWithIndirectUncertainty(_ joined: String) -> Bool {
+        indirectUncertaintyOpeners.contains { joined == $0 || joined.hasPrefix($0 + " ") }
+    }
+
+    private static func isIndefiniteOrConcessiveStatement(
+        rawTokens: [String],
+        tokens: [String],
+        joined: String,
+        accented: Bool
+    ) -> Bool {
+        // `gì cũng`, `đâu cũng`, `nào cũng`, `sao cũng`
+        for i in 0..<(tokens.count - 1) {
+            let cur = tokens[i]
+            let next = tokens[i + 1]
+            if next == "cung" && (cur == "gi" || cur == "dau" || cur == "nao" || cur == "sao" || cur == "ai") {
+                if !accented || rawTokens[i] == "gì" || rawTokens[i] == "đâu"
+                    || rawTokens[i] == "nào" || rawTokens[i] == "sao" || rawTokens[i] == "ai" {
+                    return true
+                }
+            }
+        }
+        // `dù ... thế nào / ra sao / bao nhiêu / ở đâu`
+        if tokens.contains("du"),
+           containsPhrase(joined, "the nao") || containsPhrase(joined, "ra sao")
+            || containsPhrase(joined, "bao nhieu") || containsPhrase(joined, "o dau") {
+            if !accented || rawTokens.contains("dù") {
+                return true
+            }
+        }
+        // `khi nào / bao giờ / lúc nào ... thì ...`
+        if (containsPhrase(joined, "khi nao") || containsPhrase(joined, "bao gio")
+            || containsPhrase(joined, "luc nao") || containsPhrase(joined, "o dau")),
+           tokens.contains("thi") {
+            if !accented || rawTokens.contains("thì") {
+                return true
+            }
+        }
+        return false
+    }
+
+    private static let choicePrevReject: Set<String> = [
+        "rat", "kha", "qua", "that", "cung", "van", "thuong", "khong", "chang", "cha",
+        "moi", "cuc", "sieu", "bai", "phim", "sach", "truyen", "nhac", "cau", "y",
+        "tuong", "noi", "viet", "hat", "ve", "choi", "hoac",
+    ]
+
+    private static let choiceNextReject: Set<String> = [
+        "qua", "lam", "that", "tuyet", "ho", "di", "lam", "gap", "bi", "quen", "dung",
+        "xem", "nghe", "noi", "an", "uong", "ngu", "ngoi", "den", "ve", "mac", "phai",
+        "co", "duoc", "nhung", "ma", "va", "nen", "vi", "khi", "luc", "o", "trong", "tren",
+    ]
+
+    private static func isChoiceQuestion(
+        rawTokens: [String],
+        tokens: [String],
+        coreEnd: Int,
+        accented: Bool
+    ) -> Bool {
+        guard (3...14).contains(coreEnd) else { return false }
+        for i in 1..<(coreEnd - 1) {
+            if accented {
+                guard rawTokens[i] == "hay" else { continue }
+            } else {
+                guard tokens[i] == "hay" else { continue }
+            }
+            let prev = tokens[i - 1]
+            let next = tokens[i + 1]
+            // Explicit `"hay là"` is a strong choice-question marker (unless preceded by `"hoặc"`).
+            if next == "la" && (!accented || rawTokens[i + 1] == "là") {
+                if prev != "hoac" && i + 2 < coreEnd {
+                    return true
+                }
+                continue
+            }
+            if choicePrevReject.contains(prev) || choiceNextReject.contains(next) {
+                continue
+            }
+            return true
+        }
+        return false
+    }
+
     private static let questionPhrases: [String] = [
-        "bao nhieu", "bao lau", "bao gio", "may gio", "tai sao", "vi sao",
-        "nhu the nao", "the nao", "o dau", "khi nao", "lam sao", "co phai",
-        "phai khong", "duoc khong", "dung khong", "hay khong", "hay chua",
-        "co gi", "lam gi", "cai gi", "luc nao", "hom nao", "ngay nao",
-        "that sao", "the sao", "vay sao", "ra sao", "sao vay", "sao the",
-        "sao lai", "sao khong", "sao chua", "sao roi",
+        "bao nhieu", "gia bao nhieu", "bao nhieu tien", "bao lau", "mat bao lau",
+        "bao gio", "may gio", "tai sao", "vi sao", "tai vi sao", "vi ly do gi",
+        "nhu the nao", "the nao", "ra sao", "o dau", "o cho nao", "khi nao",
+        "luc nao", "hom nao", "ngay nao", "chung nao", "lam sao", "cach nao", "kieu gi",
+        "co phai", "phai khong", "duoc khong", "dung khong", "on khong", "tien khong",
+        "ranh khong", "kip khong", "can khong", "thich khong", "biet khong", "nho khong",
+        "chac khong", "hay khong", "hay chua", "xong chua", "duoc chua", "on chua",
+        "ve chua", "toi chua", "den chua", "co gi", "lam gi", "cai gi", "chuyen gi",
+        "viec gi", "van de gi", "ai vay", "ai the", "ai day", "ai do", "cua ai", "voi ai",
+        "di dau", "tu dau", "den dau", "toi dau", "cai nao", "ben nao", "nguoi nao", "cho nao",
+        "that sao", "the sao", "vay sao", "sao vay", "sao the", "sao lai", "sao khong",
+        "sao chua", "sao roi", "sao co", "gi co", "dau co", "ai co",
     ]
 
     private static let commaConnectors: [String] = [
         "tuy nhien", "vi vay", "do do", "ngoai ra", "mat khac", "ben canh do",
         "dac biet la", "vi du nhu", "noi chung", "nhung ma", "nguoc lai", "hon nua",
         "dong thoi", "cho nen", "the nhung", "mac du",
+        "boi vi", "truoc het", "sau do", "cuoi cung", "thuc te la",
+        "noi cach khac", "tom lai", "nhin chung",
     ]
 
     private static func extractLastClause(from text: String) -> Substring {

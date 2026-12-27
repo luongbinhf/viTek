@@ -120,15 +120,28 @@ struct LexEdge {
     next: LexWord,
 }
 
+struct PhraseEdge {
+    before: Vec<String>,
+    last_before_lower: String,
+    first_remaining: String,
+    text: String,
+    domain: Domain,
+    priority: i32,
+}
+
 struct Lexicon {
     prefixes: HashMap<String, Vec<LexWord>>,
     continuations: HashMap<String, Vec<LexEdge>>,
+    phrase_continuations: HashMap<String, Vec<PhraseEdge>>,
+    exact_words: HashSet<String>,
 }
 
 static LEXICON: LazyLock<Lexicon> = LazyLock::new(|| {
     let mut prefixes: HashMap<String, Vec<LexWord>> = HashMap::new();
     let mut edges: HashMap<String, Vec<LexEdge>> = HashMap::new();
+    let mut phrase_edges: HashMap<String, Vec<PhraseEdge>> = HashMap::new();
     let mut unique: HashMap<(Domain, String), LexWord> = HashMap::new();
+    let mut exact_words: HashSet<String> = HashSet::new();
 
     for &(text, dom_id, prio) in generated_data::VOCABULARY_ENTRIES {
         let domain = Domain::from_u8(dom_id);
@@ -139,6 +152,7 @@ static LEXICON: LazyLock<Lexicon> = LazyLock::new(|| {
         let clamped = prio.clamp(0, 1_000);
         for (idx, &part) in parts.iter().enumerate() {
             let lower = part.to_lowercase();
+            exact_words.insert(lower.clone());
             let word = LexWord {
                 text: part.to_string(),
                 domain,
@@ -167,6 +181,30 @@ static LEXICON: LazyLock<Lexicon> = LazyLock::new(|| {
                     .push(edge);
             }
         }
+        if (3..=6).contains(&parts.len()) {
+            for split in 1..(parts.len() - 1) {
+                let rem_count = parts.len() - split;
+                if !(2..=3).contains(&rem_count) {
+                    continue;
+                }
+                let start = split.saturating_sub(3);
+                let prev_slice: Vec<String> = parts[start..split].iter().map(|s| s.to_lowercase()).collect();
+                let last_lower = prev_slice.last().unwrap().clone();
+                let remaining = &parts[split..];
+                let joined = remaining.join(" ");
+                phrase_edges
+                    .entry(spelling::lookup_key(parts[split - 1]))
+                    .or_default()
+                    .push(PhraseEdge {
+                        before: prev_slice,
+                        last_before_lower: last_lower,
+                        first_remaining: remaining[0].to_string(),
+                        text: joined,
+                        domain,
+                        priority: clamped,
+                    });
+            }
+        }
     }
 
     let mut sorted_words: Vec<LexWord> = unique.into_values().collect();
@@ -186,6 +224,8 @@ static LEXICON: LazyLock<Lexicon> = LazyLock::new(|| {
     Lexicon {
         prefixes,
         continuations: edges,
+        phrase_continuations: phrase_edges,
+        exact_words,
     }
 });
 
@@ -196,13 +236,24 @@ struct LexMatch {
 }
 
 impl Lexicon {
-    fn matches(&self, before: &[String], prefix: &str, domain: Option<Domain>) -> Vec<LexMatch> {
+    fn contains_exact_word(&self, word: &str) -> bool {
+        self.exact_words.contains(&word.to_lowercase())
+    }
+
+    fn matches(
+        &self,
+        before: &[String],
+        prefix: &str,
+        domain: Option<Domain>,
+        complete_phrases: bool,
+    ) -> Vec<LexMatch> {
         let mut matches = Vec::new();
         let mut inferred_domains: HashSet<Domain> = HashSet::new();
         let mut best_len = 0usize;
 
         if let Some(last) = before.last() {
-            if let Some(edge_list) = self.continuations.get(&spelling::lookup_key(last)) {
+            let last_key = spelling::lookup_key(last);
+            if let Some(edge_list) = self.continuations.get(&last_key) {
                 for edge in edge_list {
                     if before.len() < edge.before.len() {
                         continue;
@@ -241,6 +292,55 @@ impl Lexicon {
                         source: CandidateSource::Phrase,
                     });
                 }
+            }
+
+            if complete_phrases {
+                let mut best_phrase_len = 0usize;
+                let mut phrase_matches = Vec::new();
+                if let Some(p_list) = self.phrase_continuations.get(&last_key) {
+                    for edge in p_list {
+                        if before.len() < edge.before.len() {
+                            continue;
+                        }
+                        let tail = &before[before.len() - edge.before.len()..];
+                        let ctx_ok = tail.iter().zip(edge.before.iter()).all(|(typed, expected)| {
+                            typed.chars().count() == expected.chars().count()
+                                && spelling::word_continues(expected, typed)
+                        });
+                        if !ctx_ok {
+                            continue;
+                        }
+                        if prefix.is_empty() {
+                            if edge.before.len() == 1 {
+                                if last != &edge.last_before_lower {
+                                    continue;
+                                }
+                                if before.len() != 1
+                                    && edge.domain != Domain::General
+                                    && Some(edge.domain) != domain
+                                {
+                                    continue;
+                                }
+                            }
+                        } else if !spelling::word_continues(&edge.first_remaining, prefix) {
+                            continue;
+                        }
+                        if edge.before.len() < best_phrase_len {
+                            continue;
+                        }
+                        if edge.before.len() > best_phrase_len {
+                            phrase_matches.clear();
+                            best_phrase_len = edge.before.len();
+                        }
+                        inferred_domains.insert(edge.domain);
+                        phrase_matches.push(LexMatch {
+                            text: edge.text.clone(),
+                            score: edge.before.len() as i32 * 10_000 + edge.priority + 300,
+                            source: CandidateSource::Phrase,
+                        });
+                    }
+                }
+                matches.extend(phrase_matches);
             }
         }
 
@@ -431,53 +531,65 @@ fn homophone_match(text: &str) -> Option<(String, usize, bool, String)> {
         return None;
     }
     let chars: Vec<char> = core.chars().collect();
-    let mut idx = chars.len();
-    while idx > 0 && chars[idx - 1].is_alphabetic() {
-        idx -= 1;
+    let mut word_starts: Vec<usize> = Vec::with_capacity(3);
+    let mut cursor = chars.len();
+    for k in 0..3 {
+        let mut w_start = cursor;
+        while w_start > 0 && chars[w_start - 1].is_alphabetic() {
+            w_start -= 1;
+        }
+        if w_start >= cursor {
+            break;
+        }
+        word_starts.push(w_start);
+        if k < 2 {
+            if w_start == 0 || chars[w_start - 1] != ' ' {
+                break;
+            }
+            cursor = w_start - 1;
+        }
     }
-    let w2_start = idx;
-    if w2_start == 0 || chars[w2_start - 1] != ' ' {
-        return None;
-    }
-    let space_idx = w2_start - 1;
-    let mut w1_start = space_idx;
-    while w1_start > 0 && chars[w1_start - 1].is_alphabetic() {
-        w1_start -= 1;
-    }
-    if w1_start == space_idx {
-        return None;
-    }
-    if w1_start > 0 && (chars[w1_start - 1].is_alphabetic() || chars[w1_start - 1].is_numeric()) {
+    if word_starts.len() < 2 {
         return None;
     }
 
-    let slice: String = chars[w1_start..].iter().collect();
-    let lower = text_converter::lowercase_vietnamese(&slice);
-    let &fixed = HOMOPHONES.get(lower.as_str())?;
-    if fixed == lower {
-        return None;
+    // Try 3-word match first (fixes `vô hình chung`, `lổi chính tả`, etc.), then 2-word match.
+    for take in (2..=word_starts.len()).rev() {
+        let start = word_starts[take - 1];
+        if start > 0 && (chars[start - 1].is_alphabetic() || chars[start - 1].is_numeric()) {
+            continue;
+        }
+        let slice: String = chars[start..].iter().collect();
+        let lower = text_converter::lowercase_vietnamese(&slice);
+        let Some(&fixed) = HOMOPHONES.get(lower.as_str()) else {
+            continue;
+        };
+        if fixed == lower {
+            continue;
+        }
+        let is_all_upper = slice.chars().count() > 1
+            && slice == text_converter::uppercase_vietnamese(&slice)
+            && slice != lower;
+        let formatted = if is_all_upper {
+            text_converter::uppercase_vietnamese(fixed)
+        } else if slice.chars().next().map(|c| c.is_uppercase()).unwrap_or(false) {
+            let mut fc = fixed.chars();
+            let h = fc.next().unwrap();
+            let mut out = text_converter::uppercase_vietnamese(&h.to_string());
+            out.push_str(fc.as_str());
+            out
+        } else {
+            fixed.to_string()
+        };
+        let matched_suffix = if trailing_space {
+            format!("{slice} ")
+        } else {
+            slice
+        };
+        let utf16_len = matched_suffix.encode_utf16().count();
+        return Some((formatted, utf16_len, trailing_space, matched_suffix));
     }
-    let is_all_upper = slice.chars().count() > 1
-        && slice == text_converter::uppercase_vietnamese(&slice)
-        && slice != lower;
-    let formatted = if is_all_upper {
-        text_converter::uppercase_vietnamese(fixed)
-    } else if slice.chars().next().map(|c| c.is_uppercase()).unwrap_or(false) {
-        let mut fc = fixed.chars();
-        let h = fc.next().unwrap();
-        let mut out = text_converter::uppercase_vietnamese(&h.to_string());
-        out.push_str(fc.as_str());
-        out
-    } else {
-        fixed.to_string()
-    };
-    let matched_suffix = if trailing_space {
-        format!("{slice} ")
-    } else {
-        slice
-    };
-    let utf16_len = matched_suffix.encode_utf16().count();
-    Some((formatted, utf16_len, trailing_space, matched_suffix))
+    None
 }
 
 // MARK: - CodeCompletion
@@ -826,6 +938,17 @@ pub fn suggest(
     raw_prefix: Option<&str>,
     limit: usize,
 ) -> Vec<WordCandidate> {
+    suggest_with_options(context, prefix, shortcuts, raw_prefix, limit, false)
+}
+
+pub fn suggest_with_options(
+    context: &str,
+    prefix: &str,
+    shortcuts: Option<&Shortcuts>,
+    raw_prefix: Option<&str>,
+    limit: usize,
+    complete_phrases: bool,
+) -> Vec<WordCandidate> {
     if limit == 0 || prefix.chars().count() > 80 {
         return Vec::new();
     }
@@ -904,7 +1027,7 @@ pub fn suggest(
                 && prefix == prefix.to_uppercase();
 
             let local: Vec<WordCandidate> = LEXICON
-                .matches(&previous, prefix, effective_domain)
+                .matches(&previous, prefix, effective_domain, complete_phrases)
                 .into_iter()
                 .filter_map(|m| {
                     let text = format_match(&m.text, prefix, &lower_prefix, cap, upper)?;
@@ -970,6 +1093,12 @@ pub fn suggest(
                 }
                 phrases
             } else {
+                if complete_phrases && !prefix.is_empty() && teencode_matches.is_empty() {
+                    let has_diacritic = spelling::lookup_key(prefix) != lower_prefix;
+                    if (prefix.chars().count() < 3 && !has_diacritic) || LEXICON.contains_exact_word(prefix) {
+                        return Vec::new();
+                    }
+                }
                 let mut all = local;
                 all.extend(teencode_matches);
                 all.extend(emoji);

@@ -149,7 +149,9 @@ public struct PersonalFrequency: Sendable, Equatable {
                     guard prefix.isEmpty || Spelling.word(next, continues: prefix),
                           let formatted = Suggestions.formatMatch(next, prefix: prefix, lowerPrefix: lowerPrefix,
                                                                   capitalise: capitalise, uppercase: uppercase) else { continue }
-                    let score = 1_400 + min(count * 50, 400)
+                    // Personal 3-word trigrams outrank generic 1-word lexicon bigrams (`phê → duyệt`)
+                    // while letting 2+/3-word dictionary phrases (`cơ sở dữ → liệu`) win ties.
+                    let score = 15_000 + min(count * 100, 1_000)
                     results.append(WordCandidate(text: formatted, source: .phrase, score: score, appendsSpace: true))
                 }
             }

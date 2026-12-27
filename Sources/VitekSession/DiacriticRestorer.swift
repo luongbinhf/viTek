@@ -237,6 +237,19 @@ public enum DiacriticRestorer {
             "mã số thuế", "xuất hóa đơn", "thanh toán trực", "toán trực tuyến",
             "kiểm tra lại", "để mình kiểm", "chuyển khoản ngân", "khoản ngân hàng",
             "số điện thoại", "bảo vệ môi", "vệ môi trường", "trí tuệ nhân", "tuệ nhân tạo",
+            "vui lòng gửi", "gửi lại giúp", "cho mình hỏi", "bạn ăn cơm", "ăn cơm chưa",
+            "hôm nay bận", "bận không bạn", "rảnh không bạn", "báo cáo tổng", "cáo tổng kết",
+            "kế hoạch triển", "hoạch triển khai", "triển khai dự", "khai dự án",
+            "tối ưu hiệu", "ưu hiệu năng", "xử lý lỗi", "lý lỗi chính", "lỗi chính tả",
+            "tài liệu kỹ", "liệu kỹ thuật", "giao diện người", "diện người dùng",
+            "chính sách bảo", "sách bảo mật", "xác nhận chuyển", "nhận chuyển khoản",
+            "hợp đồng hợp", "đồng hợp tác", "kỹ năng giao", "năng giao tiếp",
+            "chăm sóc sức", "sóc sức khỏe", "bạn đi đâu", "đang làm gì",
+            "có thể giúp", "thể giúp gì", "rất mong nhận", "mong nhận được",
+            "nhận được phản", "được phản hồi", "đồng bộ dữ", "bộ dữ liệu",
+            "sao lưu dữ", "lưu dữ liệu", "bản phát hành", "phát hành mới",
+            "hoàn thành đúng", "thành đúng hạn", "kiểm soát chất", "soát chất lượng",
+            "tư vấn miễn", "vấn miễn phí", "miễn phí vận", "phí vận chuyển",
         ]
         for triple in everydayTrigrams {
             let parts = triple.split(separator: " ").map(String.init)

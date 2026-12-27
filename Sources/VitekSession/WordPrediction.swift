@@ -31,7 +31,8 @@ public struct WordCandidate: Sendable, Equatable {
     }
 }
 
-/// Non-intrusive Vietnamese homophone spelling suggestions for high-frequency confusions.
+/// Non-intrusive Vietnamese homophone and common spelling suggestions (2-word and 3-word phrases).
+/// Every entry is project-authored from standard Vietnamese orthography (SOURCES.md compliant).
 public enum HomophoneHints {
     public static let allPairs: [String: String] = pairs
 
@@ -42,99 +43,370 @@ public enum HomophoneHints {
         "chính sác": "chính xác",
         "sác suất": "xác suất",
         "xác xuất": "xác suất",
-        "chuẩn đoán": "chẩn đoán",
-        "chau chuốt": "trau chuốt",
+        "sát xuất": "xác suất",
         "sát nhập": "sáp nhập",
+        "xác nhập": "sáp nhập",
         "suất sắc": "xuất sắc",
         "xơ suất": "sơ suất",
         "sơ xuất": "sơ suất",
-        "tựu chung": "tựu trung",
-        "chường hợp": "trường hợp",
         "kết suất": "kết xuất",
         "xắp xếp": "sắp xếp",
         "sắp sếp": "sắp xếp",
-        "lãng mạng": "lãng mạn",
-        "trí mạng": "chí mạng",
+        "xắp sếp": "sắp xếp",
         "sáng lạng": "sáng lạn",
         "xán lạng": "sáng lạn",
-        "khắc khe": "khắt khe",
         "suôn sẽ": "suôn sẻ",
         "xôn sao": "xôn xao",
-        "đọc giả": "độc giả",
-        "chuyền thuyết": "truyền thuyết",
-        "phát triễn": "phát triển",
-        "nghiêm ngặc": "nghiêm ngặt",
-        "dành giật": "giành giật",
-        "giành dụm": "dành dụm",
-        "thăm quan": "tham quan",
-        "chỉnh chu": "chỉn chu",
-        "dư giả": "dư dả",
-        "bàn hoàng": "bàng hoàng",
-        "dành mạch": "rành mạch",
-        "vô hình chung": "vô hình trung",
         "xung sướng": "sung sướng",
         "cọ sát": "cọ xát",
         "súc phạm": "xúc phạm",
-        "dục dịch": "rục rịch",
-        "chậm chễ": "chậm trễ",
         "đường xá": "đường sá",
-        "chăn trở": "trăn trở",
-        "dục dã": "giục giã",
         "sứng đáng": "xứng đáng",
         "chia sẽ": "chia sẻ",
         "sây dựng": "xây dựng",
         "kiểm xuát": "kiểm soát",
-        "xác nhập": "sáp nhập",
-        "sát xuất": "xác suất",
+        "sản suát": "sản xuất",
+        "sản suất": "sản xuất",
+        "xuất xắc": "xuất sắc",
+        "xắc xảo": "sắc sảo",
+        "sắc sỡ": "sặc sỡ",
+        "xử dụng": "sử dụng",
+        "xự kiện": "sự kiện",
+        "xuất xỉ": "xấp xỉ",
+        "sắp xỉ": "xấp xỉ",
+        "sâm phạm": "xâm phạm",
+        "sâm nhập": "xâm nhập",
+        "sát sảo": "sắc sảo",
+        "xâu sắc": "sâu sắc",
+        "xâu xa": "sâu xa",
+        "sương xáo": "xương sáo",
+        "xôi nổi": "sôi nổi",
+        "sao xuyến": "xao xuyến",
+        "sao lãng": "xao lãng",
+        "xẵn sàng": "sẵn sàng",
+        "xở thích": "sở thích",
+        "xở hữu": "sở hữu",
+        "xạch sẽ": "sạch sẽ",
+        "sạch xẽ": "sạch sẽ",
+        "xáng tạo": "sáng tạo",
+        "xáng suốt": "sáng suốt",
+        "sơ xài": "sơ sài",
+        "xơ sài": "sơ sài",
+        "xem xet": "xem xét",
+        "xem sét": "xem xét",
+        "xửa chữa": "sửa chữa",
+        "xửa đổi": "sửa đổi",
+        "xuốt ngày": "suốt ngày",
+        "bức xức": "bức xúc",
+        "bức súc": "bức xúc",
+        "cảm súc": "cảm xúc",
+        "sinh xôi": "sinh sôi",
+        "sổ xố": "xổ số",
+        "sổ số": "xổ số",
+        "xắc suất": "xác suất",
+        "xức khỏe": "sức khỏe",
+        "số xánh": "so sánh",
+        "so xánh": "so sánh",
+        "sếp hạng": "xếp hạng",
+        "xay sát": "xây xát",
+        "hồ xơ": "hồ sơ",
+        "kỹ xư": "kỹ sư",
+        "bác xĩ": "bác sĩ",
+        "lịch xự": "lịch sự",
+        "công xở": "công sở",
+        "nhân xự": "nhân sự",
+        "chính xách": "chính sách",
+        "ngân xách": "ngân sách",
+        "xả hội": "xã hội",
+        "xổ tay": "sổ tay",
+        "xản phẩm": "sản phẩm",
+        "xuốt đời": "suốt đời",
+        "mục xở": "mục sở",
+        "xắp tới": "sắp tới",
+        "tối xầm": "tối sầm",
+        "màu xắc": "màu sắc",
+        "hiệu xuất": "hiệu suất",
+        "năng xuất": "năng suất",
+        "tần xuất": "tần suất",
+        "sét xử": "xét xử",
+        "sét nghiệm": "xét nghiệm",
+        "đề suất": "đề xuất",
+        "phát xình": "phát sinh",
+        "tương sứng": "tương xứng",
+        "xuất sưởng": "xuất xưởng",
+        "xao nhãng": "sao nhãng",
+        "tựu chung": "tựu trung",
+        "vô hình chung": "vô hình trung",
+        "chường hợp": "trường hợp",
+        "chau chuốt": "trau chuốt",
+        "trí mạng": "chí mạng",
+        "chuyền thuyết": "truyền thuyết",
+        "chậm chễ": "chậm trễ",
+        "chăn trở": "trăn trở",
+        "trăn chối": "trăn trối",
+        "chau dồi": "trau dồi",
+        "trỉnh sửa": "chỉnh sửa",
+        "truẩn bị": "chuẩn bị",
+        "trân chọng": "trân trọng",
+        "chân trọng": "trân trọng",
+        "chách nhiệm": "trách nhiệm",
+        "chương chình": "chương trình",
+        "trương trình": "chương trình",
+        "chiển khai": "triển khai",
+        "chực tiếp": "trực tiếp",
+        "chực tuyến": "trực tuyến",
+        "chuyền tải": "truyền tải",
+        "chuyền thông": "truyền thông",
+        "trất lượng": "chất lượng",
+        "trính tả": "chính tả",
+        "trính xác": "chính xác",
+        "trân thành": "chân thành",
+        "trọn lựa": "chọn lựa",
+        "trăm sóc": "chăm sóc",
+        "trủ động": "chủ động",
+        "trủ đề": "chủ đề",
+        "trứng minh": "chứng minh",
+        "chắc trắn": "chắc chắn",
+        "trắc chắn": "chắc chắn",
+        "tập chung": "tập trung",
+        "chung tâm": "trung tâm",
+        "chung thực": "trung thực",
+        "chung thành": "trung thành",
+        "chung bình": "trung bình",
+        "tình chạng": "tình trạng",
+        "hiện chạng": "hiện trạng",
+        "chạng thái": "trạng thái",
+        "chì hoãn": "trì hoãn",
+        "phát chiển": "phát triển",
+        "hỗ chợ": "hỗ trợ",
+        "bổ chợ": "bổ trợ",
+        "cạnh chanh": "cạnh tranh",
+        "triết khấu": "chiết khấu",
+        "chao đổi": "trao đổi",
+        "chải nghiệm": "trải nghiệm",
+        "chanh luận": "tranh luận",
+        "chiệu chứng": "triệu chứng",
+        "chở ngại": "trở ngại",
+        "dành giật": "giành giật",
+        "giành dụm": "dành dụm",
+        "dành mạch": "rành mạch",
+        "dục dịch": "rục rịch",
+        "dục dã": "giục giã",
+        "dải quyết": "giải quyết",
+        "giữ liệu": "dữ liệu",
+        "giự án": "dự án",
+        "diao diện": "giao diện",
+        "diao tiếp": "giao tiếp",
+        "diao hàng": "giao hàng",
+        "diảm giá": "giảm giá",
+        "diải thích": "giải thích",
+        "diải pháp": "giải pháp",
+        "dàng buộc": "ràng buộc",
+        "giàng buộc": "ràng buộc",
+        "dõ dàng": "rõ ràng",
+        "rõ dàng": "rõ ràng",
+        "dút kinh nghiệm": "rút kinh nghiệm",
+        "rành riêng": "dành riêng",
+        "giành riêng": "dành riêng",
+        "dành giải": "giành giải",
+        "rủi do": "rủi ro",
+        "dủi ro": "rủi ro",
+        "dắc rối": "rắc rối",
+        "giắc rối": "rắc rối",
+        "gióng nhau": "giống nhau",
+        "dống nhau": "giống nhau",
+        "rễ ràng": "dễ dàng",
+        "dễ rạng": "dễ dàng",
+        "giá chị": "giá trị",
+        "dá trị": "giá trị",
+        "dám sát": "giám sát",
+        "rám sát": "giám sát",
+        "diúp đỡ": "giúp đỡ",
+        "dữ gìn": "giữ gìn",
+        "dữ vững": "giữ vững",
+        "giớ thiệu": "giới thiệu",
+        "dới thiệu": "giới thiệu",
+        "dới hạn": "giới hạn",
+        "diảm thiểu": "giảm thiểu",
+        "chỉnh chu": "chỉn chu",
+        "dư giả": "dư dả",
+        "phát triễn": "phát triển",
+        "lổi chính tả": "lỗi chính tả",
+        "lổi kỹ thuật": "lỗi kỹ thuật",
+        "lổi hệ thống": "lỗi hệ thống",
+        "sữa lỗi": "sửa lỗi",
+        "sữa chữa": "sửa chữa",
+        "sữa đổi": "sửa đổi",
+        "sữa sang": "sửa sang",
+        "hổ trợ": "hỗ trợ",
+        "mã hoã": "mã hóa",
+        "dữ liểu": "dữ liệu",
+        "tổ chửc": "tổ chức",
+        "biểu diển": "biểu diễn",
+        "diển đàn": "diễn đàn",
+        "diển ra": "diễn ra",
+        "miển phí": "miễn phí",
+        "hướng dẩn": "hướng dẫn",
+        "nổ lực": "nỗ lực",
+        "dẩn dắt": "dẫn dắt",
+        "rỏ ràng": "rõ ràng",
+        "rỏ rệt": "rõ rệt",
+        "sẳn sàng": "sẵn sàng",
+        "đãm bảo": "đảm bảo",
+        "mẩu mã": "mẫu mã",
+        "mẫu mả": "mẫu mã",
+        "cải cãch": "cải cách",
+        "tìm hiễu": "tìm hiểu",
+        "hiễu rõ": "hiểu rõ",
+        "cảm nghiể": "cảm nghĩ",
+        "suy nghiể": "suy nghĩ",
+        "cơ sỡ": "cơ sở",
+        "vững chải": "vững chãi",
+        "rãnh rỗi": "rảnh rỗi",
+        "lảng phí": "lãng phí",
+        "khão sát": "khảo sát",
+        "kỷ lưỡng": "kỹ lưỡng",
+        "kỷ thuật": "kỹ thuật",
+        "kỷ năng": "kỹ năng",
+        "kỹ niệm": "kỷ niệm",
+        "kỹ luật": "kỷ luật",
+        "mỷ phẩm": "mỹ phẩm",
+        "mỷ thuật": "mỹ thuật",
+        "mổi ngày": "mỗi ngày",
+        "tỉ mĩ": "tỉ mỉ",
+        "tỷ mĩ": "tỉ mỉ",
+        "bồi dưởng": "bồi dưỡng",
+        "dinh dưởng": "dinh dưỡng",
+        "ảnh hưỡng": "ảnh hưởng",
+        "kiễm tra": "kiểm tra",
+        "kiểm soat": "kiểm soát",
+        "tiểu chuẩn": "tiêu chuẩn",
+        "nhắc nhỡ": "nhắc nhở",
+        "chỉ dẩn": "chỉ dẫn",
+        "cũng cố": "củng cố",
+        "bài bãn": "bài bản",
+        "quãn lý": "quản lý",
+        "lể phép": "lễ phép",
+        "lịch lảm": "lịch lãm",
+        "chuẩn đoán": "chẩn đoán",
+        "lãng mạng": "lãng mạn",
+        "khắc khe": "khắt khe",
+        "đọc giả": "độc giả",
+        "nghiêm ngặc": "nghiêm ngặt",
+        "thăm quan": "tham quan",
+        "bàn hoàng": "bàng hoàng",
+        "bắc buộc": "bắt buộc",
+        "bắt buột": "bắt buộc",
+        "ràng buột": "ràng buộc",
+        "cần thiếc": "cần thiết",
+        "kiểm sót": "kiểm soát",
+        "suy sét": "suy xét",
+        "lựa chon": "lựa chọn",
+        "hoàn tấc": "hoàn tất",
+        "nhận sét": "nhận xét",
+        "lăng lực": "năng lực",
+        "nỗn lộn": "lộn xộn",
+        "lội dung": "nội dung",
+        "nưu ý": "lưu ý",
+        "niên hệ": "liên hệ",
+        "lâng cấp": "nâng cấp",
+        "đặt biệt": "đặc biệt",
+        "đặc biệc": "đặc biệt",
+        "khác biệc": "khác biệt",
+        "phân biệc": "phân biệt",
+        "tuyệc vời": "tuyệt vời",
+        "kết thút": "kết thúc",
+        "tiếp tụt": "tiếp tục",
+        "mụt tiêu": "mục tiêu",
+        "mụt lục": "mục lục",
+        "công việt": "công việc",
+        "chất lượn": "chất lượng",
+        "số lượn": "số lượng",
+        "bạn đoc": "bạn đọc",
+        "mạnh mẻ": "mạnh mẽ",
+        "rộng rải": "rộng rãi",
+        "gần gủi": "gần gũi",
+        "củ kỹ": "cũ kỹ",
+        "cũ kỷ": "cũ kỹ",
+        "dể hiểu": "dễ hiểu",
+        "dể dàng": "dễ dàng",
+        "ngắn gộn": "ngắn gọn",
+        "đầy đũ": "đầy đủ",
+        "khác hẵn": "khác hẳn",
+        "hẵn hoi": "hẳn hoi",
+        "rất sẳn": "rất sẵn",
+        "giường như": "dường như",
+        "bởi zậy": "bởi vậy",
+        "sử phạt": "xử phạt",
+        "chở lại": "trở lại",
+        "chải qua": "trải qua",
+        "kiến chúc": "kiến trúc",
+        "khẩn chương": "khẩn trương",
+        "khẳn định": "khẳng định",
+        "khẳng đinh": "khẳng định",
+        "khắt phục": "khắc phục",
+        "vững trắc": "vững chắc",
+        "bằng trứng": "bằng chứng",
+        "giấu hiệu": "dấu hiệu",
+        "gộn gàng": "gọn gàng",
+        "chừ phi": "trừ phi",
     ]
 
-    /// Returns a replacement candidate when the trailing 2-word phrase in `text` (with or without
-    /// a single trailing space) matches a common Vietnamese homophone misspelling.
+    /// Returns a replacement candidate when the trailing 3-word or 2-word phrase in `text`
+    /// (with or without a single trailing space) matches a common Vietnamese homophone/spelling error.
     public static func match(in text: String) -> (correction: String, utf16Length: Int, trailingSpace: Bool, matchedSuffix: String)? {
         guard !text.isEmpty else { return nil }
         let trailingSpace = text.hasSuffix(" ")
         let core = trailingSpace ? text.dropLast() : text[...]
         guard let lastChar = core.last, lastChar.isLetter else { return nil }
 
-        // Extract the last two letter-only words separated by a single space.
-        var idx = core.endIndex
-        while idx > core.startIndex {
-            let prev = core.index(before: idx)
-            if core[prev].isLetter { idx = prev } else { break }
+        // Collect up to 3 trailing letter-only words separated by single spaces.
+        var wordStarts: [Substring.Index] = []
+        var cursor = core.endIndex
+        for k in 0..<3 {
+            var wStart = cursor
+            while wStart > core.startIndex {
+                let prev = core.index(before: wStart)
+                if core[prev].isLetter { wStart = prev } else { break }
+            }
+            guard wStart < cursor else { break }
+            wordStarts.append(wStart)
+            if k < 2 {
+                guard wStart > core.startIndex else { break }
+                let spaceIdx = core.index(before: wStart)
+                guard core[spaceIdx] == " " else { break }
+                cursor = spaceIdx
+            }
         }
-        let word2Start = idx
-        guard word2Start > core.startIndex else { return nil }
-        let spaceIdx = core.index(before: word2Start)
-        guard core[spaceIdx] == " " else { return nil }
-        var w1Start = spaceIdx
-        while w1Start > core.startIndex {
-            let prev = core.index(before: w1Start)
-            if core[prev].isLetter { w1Start = prev } else { break }
-        }
-        guard w1Start < spaceIdx else { return nil }
-        // Ensure word1 begins at a word boundary.
-        if w1Start > core.startIndex {
-            let beforeW1 = core[core.index(before: w1Start)]
-            if beforeW1.isLetter || beforeW1.isNumber { return nil }
-        }
+        guard wordStarts.count >= 2 else { return nil }
 
-        let slice = core[w1Start..<core.endIndex]
-        let sliceStr = String(slice)
-        let lower = TextConverter.lowercaseVietnamese(sliceStr)
-        guard let fixed = pairs[lower], fixed != lower else { return nil }
-        let formatted: String
-        let isAllUpper = sliceStr.count > 1
-            && sliceStr == TextConverter.uppercaseVietnamese(sliceStr)
-            && sliceStr != lower
-        if isAllUpper {
-            formatted = TextConverter.uppercaseVietnamese(fixed)
-        } else if let first = sliceStr.first, first.isUppercase {
-            formatted = TextConverter.uppercaseVietnamese(String(fixed.prefix(1))) + fixed.dropFirst()
-        } else {
-            formatted = fixed
+        // Try 3-word match first (fixes `vô hình chung`, `lổi chính tả`, `dút kinh nghiệm`, etc.),
+        // then fall back to 2-word match.
+        for take in stride(from: wordStarts.count, through: 2, by: -1) {
+            let start = wordStarts[take - 1]
+            // Require a true word boundary before the first word of the matched phrase.
+            if start > core.startIndex {
+                let before = core[core.index(before: start)]
+                if before.isLetter || before.isNumber { continue }
+            }
+            let sliceStr = String(core[start..<core.endIndex])
+            let lower = TextConverter.lowercaseVietnamese(sliceStr)
+            guard let fixed = pairs[lower], fixed != lower else { continue }
+            let formatted: String
+            let isAllUpper = sliceStr.count > 1
+                && sliceStr == TextConverter.uppercaseVietnamese(sliceStr)
+                && sliceStr != lower
+            if isAllUpper {
+                formatted = TextConverter.uppercaseVietnamese(fixed)
+            } else if let first = sliceStr.first, first.isUppercase {
+                formatted = TextConverter.uppercaseVietnamese(String(fixed.prefix(1))) + fixed.dropFirst()
+            } else {
+                formatted = fixed
+            }
+            let matchedSuffix = trailingSpace ? sliceStr + " " : sliceStr
+            return (formatted, matchedSuffix.utf16.count, trailingSpace, matchedSuffix)
         }
-        let matchedSuffix = trailingSpace ? sliceStr + " " : sliceStr
-        return (formatted, matchedSuffix.utf16.count, trailingSpace, matchedSuffix)
+        return nil
     }
 }
 
@@ -173,7 +445,8 @@ public enum WordPrediction {
                                systemCandidates: [String] = [],
                                shortcuts: Shortcuts? = nil,
                                rawPrefix: String? = nil,
-                               limit: Int = 5) -> [WordCandidate] {
+                               limit: Int = 5,
+                               completePhrases: Bool = false) -> [WordCandidate] {
         guard limit > 0 else { return [] }
         guard prefix.count <= 80, Terminology.prefixLength(context: context, prefix: prefix) != nil else { return [] }
         let bounded = context.suffix(contextLimit)
@@ -239,7 +512,12 @@ public enum WordPrediction {
             let capitalise = prefix.first?.isUppercase == true
             let uppercase = prefix.count > 1 && prefix != lowerPrefix && prefix == prefix.uppercased()
             let personalMatches = personal?.matches(before: previous, prefix: prefix, limit: limit) ?? []
-            let local = lexicon.matches(before: previous, prefix: prefix, domain: effectiveDomain).compactMap { match -> WordCandidate? in
+            let local = lexicon.matches(
+                before: previous,
+                prefix: prefix,
+                domain: effectiveDomain,
+                completePhrases: completePhrases
+            ).compactMap { match -> WordCandidate? in
                 guard let text = Suggestions.formatMatch(match.text, prefix: prefix, lowerPrefix: lowerPrefix,
                                                          capitalise: capitalise, uppercase: uppercase) else { return nil }
                 return WordCandidate(text: text, source: match.source, score: match.score, appendsSpace: true)
@@ -281,6 +559,16 @@ public enum WordPrediction {
             if !phrases.isEmpty {
                 candidates = phrases + (prefix.isEmpty ? emoji : [])
             } else {
+                if completePhrases && !prefix.isEmpty {
+                    let hasDiacritic = Spelling.lookupKey(prefix) != lowerPrefix
+                    let hasPersonalContext = personalMatches.contains { $0.source == .phrase }
+                    if !hasPersonalContext && teencodeMatches.isEmpty {
+                        // Suppress noisy 2-letter ASCII prefixes and already-complete dictionary words.
+                        if (prefix.count < 3 && !hasDiacritic) || lexicon.containsExactWord(prefix) {
+                            return []
+                        }
+                    }
+                }
                 let system = (prefix.count < 2 ? [] : Suggestions.prepare(systemCandidates, prefix: prefix, limit: 32)).enumerated().map {
                     WordCandidate(text: $0.element, source: .system, score: -$0.offset - 1, appendsSpace: true)
                 }
