@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">viTek</string>
+    <string name="ime_name">viTek Keyboard</string>
+    <string name="subtype_vi">Tiếng Việt (viTek)</string>
+    <string name="subtype_en">English (viTek)</string>
+</resources>

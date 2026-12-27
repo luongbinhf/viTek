@@ -1,0 +1,91 @@
+import io.github.luongbinhf.vitek.core.VitekCoreBridge;
+import io.github.luongbinhf.vitek.core.VitekCoreBridge.Candidate;
+import io.github.luongbinhf.vitek.core.VitekCoreBridge.Command;
+import io.github.luongbinhf.vitek.core.VitekCoreBridge.KeyResult;
+import java.util.List;
+
+public final class VitekJniSmokeTest {
+    private static void check(boolean cond, String msg) {
+        if (!cond) throw new AssertionError("FAIL: " + msg);
+    }
+
+    private static String typeAscii(VitekCoreBridge bridge, String keys) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < keys.length(); i++) {
+            char ch = keys.charAt(i);
+            KeyResult res = bridge.handleKey(ch, VitekCoreBridge.EVENT_CHARACTER);
+            for (Command cmd : res.commands) {
+                if (cmd.kind == Command.Kind.INSERT) out.append(cmd.text);
+            }
+            if (res.passThrough) out.append(ch);
+        }
+        for (Command cmd : bridge.flush()) {
+            if (cmd.kind == Command.Kind.INSERT) out.append(cmd.text);
+        }
+        return out.toString();
+    }
+
+    public static void main(String[] args) {
+        // 1. ABI & version
+        check(VitekCoreBridge.abiVersion() == 1, "ABI version == 1");
+        check(!VitekCoreBridge.coreVersion().isEmpty(), "core version non-empty");
+
+        try (VitekCoreBridge bridge = new VitekCoreBridge()) {
+            // 2. Telex typing
+            check(typeAscii(bridge, "Tooi yeeu tieengs Vieetj Nam ").equals("Tôi yêu tiếng Việt Nam "), "Telex sentence");
+            // 3. VNI auto-detect
+            check(typeAscii(bridge, "Tie6ng1 Vie65t ").equals("Tiếng Việt "), "VNI auto-detect");
+
+            // 4. Shortcuts + {{cursor}} backtrack
+            check(bridge.setShortcuts(new String[]{"md"}, new String[]{"[{{cursor}}](url)"}) == 1, "setShortcuts");
+            bridge.handleKey('m', VitekCoreBridge.EVENT_CHARACTER);
+            bridge.handleKey('d', VitekCoreBridge.EVENT_CHARACTER);
+            KeyResult trig = bridge.handleKey(' ', VitekCoreBridge.EVENT_CHARACTER);
+            check(trig.commands.size() == 2, "shortcut command count");
+            check(trig.commands.get(0).text.equals("[](url) "), "shortcut insert");
+            check(trig.commands.get(1).backUtf16 == 7 && trig.commands.get(1).backChars == 7, "cursor backtrack");
+
+            // 5. Restore raw keys
+            bridge.handleKey('v', VitekCoreBridge.EVENT_CHARACTER);
+            bridge.handleKey('i', VitekCoreBridge.EVENT_CHARACTER);
+            bridge.handleKey('e', VitekCoreBridge.EVENT_CHARACTER);
+            bridge.handleKey('e', VitekCoreBridge.EVENT_CHARACTER);
+            bridge.handleKey('t', VitekCoreBridge.EVENT_CHARACTER);
+            bridge.handleKey('j', VitekCoreBridge.EVENT_CHARACTER);
+            check(bridge.composition().equals("việt"), "composition việt");
+            List<Command> restored = bridge.restoreRawKeys();
+            check(restored.size() == 1 && restored.get(0).text.equals("vieetj"), "restore raw keys");
+
+            // 6. Resume previous word
+            check(bridge.resume("viêt"), "resume viêt");
+            bridge.handleKey('j', VitekCoreBridge.EVENT_CHARACTER);
+            check(bridge.composition().equals("việt"), "resumed composition việt");
+            bridge.discard();
+
+            // 7. Inline calculator dual-output
+            check("540.000".equals(VitekCoreBridge.inlineCalculate("=45k*12")), "inlineCalculate");
+            List<Candidate> calcCands = bridge.suggest("=45k*12", "", 2);
+            check(calcCands.size() == 2, "calc dual output size");
+            check("540.000".equals(calcCands.get(0).text), "calc #1");
+            check("Năm trăm bốn mươi nghìn".equals(calcCands.get(1).text), "calc #2");
+
+            // 8. Emoji shortcode (4-byte UTF-8 / UTF-16 surrogate pair!)
+            List<Candidate> emojiCands = bridge.suggest(":cuoi", "", 3);
+            check(!emojiCands.isEmpty() && emojiCands.get(0).text.equals("😂"), "emoji shortcode 😂");
+
+            // 9. Homophone correction
+            List<Candidate> homoCands = bridge.suggest("chỉnh chu ", "", 2);
+            check(!homoCands.isEmpty() && homoCands.get(0).text.equals("chỉn chu"), "homophone fix");
+
+            // 10. Converters & Smart Punctuation
+            check("Toi yeu tieng Viet".equals(VitekCoreBridge.convertText("Tôi yêu tiếng Việt", 2)), "strip accents");
+            check("cơ sở dữ liệu".equals(VitekCoreBridge.convertText("co so du lieu", 10)), "restore diacritics");
+            check("bo-go-tieng-viet".equals(VitekCoreBridge.convertText("Bộ gõ tiếng Việt", 15)), "url slug");
+            check("? ".equals(VitekCoreBridge.smartDoubleSpace("bạn khỏe không")), "smart double space question");
+            check(VitekCoreBridge.smartShouldSnapLeft(',', "chào bạn "), "smart snap left");
+            check(VitekCoreBridge.smartShouldCapitalize("Xin chào. "), "smart capitalize");
+        }
+
+        System.out.println("PASS VitekJniSmokeTest (10/10 JNI scenarios)");
+    }
+}
