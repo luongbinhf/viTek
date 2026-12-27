@@ -470,7 +470,7 @@ AdapterResponse VitekFcitx5Adapter::toggle_vietnamese(const FocusContext &focus)
     if (focus.is_password) {
         return resp;
     }
-    const bool current = vitek_session_is_vietnamese(handle_.get());
+    const bool current = effective_vietnamese(focus);
     const bool next = !current;
     const std::string app = program_basename(focus.program);
     if (config_.remember_app_mode && !app.empty() && !is_excluded_program(focus)) {
@@ -479,6 +479,7 @@ AdapterResponse VitekFcitx5Adapter::toggle_vietnamese(const FocusContext &focus)
         config_.vietnamese_enabled = next;
     }
     sync_core_mode(next, resp);
+    resp.status_changed = true;
     clear_candidates(resp);
     resp.pass_through = false;
     return resp;
