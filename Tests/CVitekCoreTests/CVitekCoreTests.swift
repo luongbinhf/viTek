@@ -1,0 +1,165 @@
+import CVitekCore
+import CVitekCoreHeaders
+import Foundation
+import Testing
+import VitekEngine
+import VitekSession
+
+@Suite struct CVitekCoreTests {
+    private let root = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    private func decodeCString(_ buf: [CChar]) -> String {
+        buf.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+    }
+
+    @Test func abiVersionAndDefaultsMatchRepository() throws {
+        #expect(vitek_core_abi_version() == 1)
+        let expectedVersion = try String(contentsOf: root.appendingPathComponent("VERSION"), encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        #expect(String(cString: vitek_core_version()) == expectedVersion)
+
+        let defaults = vitek_options_default()
+        let swiftDefaults = EngineOptions()
+        #expect(defaults.struct_size == UInt32(MemoryLayout<VitekOptions>.size))
+        #expect((defaults.spell_check != 0) == swiftDefaults.spellCheck)
+        #expect((defaults.restore_invalid_words != 0) == swiftDefaults.restoreInvalidWords)
+        #expect((defaults.keep_english_words != 0) == swiftDefaults.keepEnglishWords)
+        #expect((defaults.quick_telex_w != 0) == swiftDefaults.quickTelexW)
+        #expect((defaults.smart_typo_recovery != 0) == swiftDefaults.smartTypoRecovery)
+    }
+
+    @Test func typingLifecycleShortcutsEscapeResumeAndCustomWords() {
+        var opts = vitek_options_default()
+        opts.automatically_detects_method = 1
+        guard let handle = vitek_session_create(&opts) else {
+            Issue.record("vitek_session_create returned nil")
+            return
+        }
+        defer { vitek_session_destroy(handle) }
+
+        #expect(vitek_session_is_vietnamese(handle))
+        #expect(!vitek_session_is_composing(handle))
+
+        // Register custom shortcut with {{cursor}} and custom English word
+        "md".withCString { abbr in
+            "[{{cursor}}](url)".withCString { exp in
+                var abbrs: [UnsafePointer<CChar>?] = [abbr]
+                var exps: [UnsafePointer<CChar>?] = [exp]
+                #expect(vitek_session_set_shortcuts(handle, &abbrs, &exps, 1) == 1)
+            }
+        }
+        "vitek".withCString { word in
+            var words: [UnsafePointer<CChar>?] = [word]
+            #expect(vitek_session_set_custom_english_words(handle, &words, 1) == 1)
+        }
+
+        var cmds = [VitekCommand](repeating: VitekCommand(), count: 8)
+        var passThrough = false
+
+        // Escape raw-key restore
+        for ch in "vieetj" {
+            _ = vitek_session_handle_key(handle, ch.unicodeScalars.first!.value, VITEK_EVENT_CHARACTER.rawValue, &passThrough, &cmds, 8)
+        }
+        #expect(vitek_session_is_composing(handle))
+        var compBuf = [CChar](repeating: 0, count: 64)
+        let compLen = vitek_session_composition(handle, &compBuf, 64)
+        #expect(compLen > 0)
+        #expect(decodeCString(compBuf) == "việt")
+
+        let restoredCount = vitek_session_restore_raw_keys(handle, &cmds, 8)
+        #expect(restoredCount == 1)
+        #expect(String(cString: cmds[0].text_utf8!) == "vieetj")
+        #expect(!vitek_session_is_composing(handle))
+
+        // Resume committed word and edit tone
+        #expect("viêt".withCString { vitek_session_resume(handle, $0) })
+        let n = vitek_session_handle_key(handle, Character("j").unicodeScalars.first!.value, VITEK_EVENT_CHARACTER.rawValue, &passThrough, &cmds, 8)
+        #expect(n == 1)
+        #expect(String(cString: cmds[0].text_utf8!) == "việt")
+        vitek_session_discard(handle)
+        #expect(!vitek_session_is_composing(handle))
+
+        // Shortcut with {{cursor}}
+        for ch in "md " {
+            let count = vitek_session_handle_key(handle, ch.unicodeScalars.first!.value, VITEK_EVENT_CHARACTER.rawValue, &passThrough, &cmds, 8)
+            if ch == " " {
+                #expect(count == 2)
+                #expect(cmds[0].kind == VITEK_CMD_INSERT.rawValue)
+                #expect(String(cString: cmds[0].text_utf8!) == "[](url) ")
+                #expect(cmds[1].kind == VITEK_CMD_MOVE_CARET_LEFT.rawValue)
+                #expect(cmds[1].back_utf16 == 7)
+                #expect(cmds[1].back_chars == 7)
+            }
+        }
+
+        // Toggle VI -> EN
+        _ = vitek_session_set_vietnamese(handle, false, &cmds, 8)
+        #expect(!vitek_session_is_vietnamese(handle))
+    }
+
+    @Test func suggestionsCalculatorEmojiAndHomophoneViaCABI() {
+        guard let handle = vitek_session_create(nil) else {
+            Issue.record("vitek_session_create returned nil")
+            return
+        }
+        defer { vitek_session_destroy(handle) }
+
+        var cands = [VitekCandidate](repeating: VitekCandidate(), count: 5)
+        let calcCount = "=45k*12".withCString { ctx in
+            "".withCString { pfx in
+                vitek_session_suggest(handle, ctx, pfx, 3, &cands, 5)
+            }
+        }
+        #expect(calcCount == 2)
+        #expect(String(cString: cands[0].text_utf8!) == "540.000")
+        #expect(cands[0].source == VITEK_CANDIDATE_CALCULATION.rawValue)
+        #expect(String(cString: cands[1].text_utf8!) == "Năm trăm bốn mươi nghìn")
+        #expect(String(cString: cands[0].expected_suffix_utf8!) == "=45k*12")
+
+        let emojiCount = "Xin chào :cuoi".withCString { ctx in
+            "".withCString { pfx in
+                vitek_session_suggest(handle, ctx, pfx, 3, &cands, 5)
+            }
+        }
+        #expect(emojiCount >= 1)
+        #expect(cands[0].source == VITEK_CANDIDATE_EMOJI.rawValue)
+        #expect(String(cString: cands[0].text_utf8!) == "😂")
+
+        let fixCount = "chỉnh chu ".withCString { ctx in
+            "".withCString { pfx in
+                vitek_session_suggest(handle, ctx, pfx, 3, &cands, 5)
+            }
+        }
+        #expect(fixCount >= 1)
+        #expect(String(cString: cands[0].text_utf8!) == "chỉn chu")
+        #expect(cands[0].source == VITEK_CANDIDATE_CORRECTION.rawValue)
+    }
+
+    @Test func conversionsSmartPunctuationAndNullSafety() {
+        #expect(vitek_convert_text(nil, VITEK_CONVERT_STRIP_ACCENTS.rawValue, nil, 0) == -1)
+        #expect(vitek_convert_text("abc", 999, nil, 0) == -1)
+        #expect(vitek_session_is_vietnamese(nil) == false)
+        #expect(vitek_session_resume(nil, "việt") == false)
+        vitek_session_destroy(nil)
+
+        let text = "Tôi yêu tiếng Việt"
+        let needed = text.withCString { vitek_convert_text($0, VITEK_CONVERT_STRIP_ACCENTS.rawValue, nil, 0) }
+        var buf = [CChar](repeating: 0, count: Int(needed) + 1)
+        _ = text.withCString { vitek_convert_text($0, VITEK_CONVERT_STRIP_ACCENTS.rawValue, &buf, Int32(buf.count)) }
+        #expect(decodeCString(buf) == "Toi yeu tieng Viet")
+
+        var calcBuf = [CChar](repeating: 0, count: 32)
+        let calcLen = "=45k*12".withCString { vitek_inline_calculate($0, &calcBuf, 32) }
+        #expect(calcLen > 0)
+        #expect(decodeCString(calcBuf) == "540.000")
+
+        #expect("Xin chào. ".withCString { vitek_smart_should_capitalize($0) })
+        #expect(!"Tại TP. ".withCString { vitek_smart_should_capitalize($0) })
+        #expect("chào bạn ".withCString { vitek_smart_should_snap_left(UInt32(UInt8(ascii: ",")), $0) })
+
+        var punctBuf = [CChar](repeating: 0, count: 8)
+        _ = "bạn khỏe không".withCString { vitek_smart_double_space_punctuation($0, &punctBuf, 8) }
+        #expect(decodeCString(punctBuf) == "? ")
+    }
+}

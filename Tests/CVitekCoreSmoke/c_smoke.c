@@ -1,0 +1,99 @@
+#include "vitek_core.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static void type_utf8_ascii(VitekSessionHandle *handle, const char *keys, char *out, size_t out_cap) {
+    out[0] = '\0';
+    size_t out_len = 0;
+    char marked[256] = {0};
+    VitekCommand cmds[8];
+
+    for (size_t i = 0; keys[i] != '\0'; ++i) {
+        bool pass = false;
+        int32_t n = vitek_session_handle_key(handle, (uint32_t)(unsigned char)keys[i],
+                                             VITEK_EVENT_CHARACTER, &pass, cmds, 8);
+        for (int32_t j = 0; j < n && j < 8; ++j) {
+            if (cmds[j].kind == VITEK_CMD_MARK && cmds[j].text_utf8 != NULL) {
+                strncpy(marked, cmds[j].text_utf8, sizeof(marked) - 1);
+                marked[sizeof(marked) - 1] = '\0';
+            } else if (cmds[j].kind == VITEK_CMD_INSERT && cmds[j].text_utf8 != NULL) {
+                marked[0] = '\0';
+                size_t len = strlen(cmds[j].text_utf8);
+                assert(out_len + len < out_cap);
+                memcpy(out + out_len, cmds[j].text_utf8, len);
+                out_len += len;
+                out[out_len] = '\0';
+            }
+        }
+        if (pass) {
+            assert(out_len + 1 < out_cap);
+            out[out_len++] = keys[i];
+            out[out_len] = '\0';
+        }
+    }
+
+    int32_t tail = vitek_session_flush(handle, cmds, 8);
+    for (int32_t j = 0; j < tail && j < 8; ++j) {
+        if (cmds[j].kind == VITEK_CMD_INSERT && cmds[j].text_utf8 != NULL) {
+            size_t len = strlen(cmds[j].text_utf8);
+            assert(out_len + len < out_cap);
+            memcpy(out + out_len, cmds[j].text_utf8, len);
+            out_len += len;
+            out[out_len] = '\0';
+        }
+    }
+}
+
+int main(void) {
+    assert(vitek_core_abi_version() == VITEK_CORE_ABI_VERSION);
+    assert(vitek_core_version() != NULL && strlen(vitek_core_version()) > 0);
+
+    VitekOptions opts = vitek_options_default();
+    opts.automatically_detects_method = 1;
+    VitekSessionHandle *handle = vitek_session_create(&opts);
+    assert(handle != NULL);
+
+    char out[256];
+    type_utf8_ascii(handle, "Tooi yeeu tieengs Vieetj Nam ", out, sizeof(out));
+    assert(strcmp(out, "Tôi yêu tiếng Việt Nam ") == 0);
+
+    type_utf8_ascii(handle, "Tie6ng1 Vie65t ", out, sizeof(out));
+    assert(strcmp(out, "Tiếng Việt ") == 0);
+
+    const char *abbrs[] = {"md"};
+    const char *exps[] = {"[{{cursor}}](url)"};
+    assert(vitek_session_set_shortcuts(handle, abbrs, exps, 1) == 1);
+
+    VitekCommand cmds[8];
+    bool pass = false;
+    (void)vitek_session_handle_key(handle, 'm', VITEK_EVENT_CHARACTER, &pass, cmds, 8);
+    (void)vitek_session_handle_key(handle, 'd', VITEK_EVENT_CHARACTER, &pass, cmds, 8);
+    int32_t n = vitek_session_handle_key(handle, ' ', VITEK_EVENT_CHARACTER, &pass, cmds, 8);
+    assert(n == 2);
+    assert(cmds[0].kind == VITEK_CMD_INSERT && strcmp(cmds[0].text_utf8, "[](url) ") == 0);
+    assert(cmds[1].kind == VITEK_CMD_MOVE_CARET_LEFT && cmds[1].back_utf16 == 7 && cmds[1].back_chars == 7);
+
+    char conv[128];
+    assert(vitek_convert_text("Tôi yêu tiếng Việt", VITEK_CONVERT_STRIP_ACCENTS, conv, sizeof(conv)) > 0);
+    assert(strcmp(conv, "Toi yeu tieng Viet") == 0);
+
+    assert(vitek_convert_text("co so du lieu", VITEK_CONVERT_RESTORE_DIACRITICS_OFFLINE, conv, sizeof(conv)) > 0);
+    assert(strcmp(conv, "cơ sở dữ liệu") == 0);
+
+    char calc[64];
+    assert(vitek_inline_calculate("=45k*12", calc, sizeof(calc)) > 0);
+    assert(strcmp(calc, "540.000") == 0);
+
+    VitekCandidate cands[4];
+    int32_t nc = vitek_session_suggest(handle, "=45k*12", "", 2, cands, 4);
+    assert(nc == 2);
+    assert(strcmp(cands[0].text_utf8, "540.000") == 0);
+    assert(strcmp(cands[1].text_utf8, "Năm trăm bốn mươi nghìn") == 0);
+
+    vitek_session_destroy(handle);
+    printf("PASS C11 ABI smoke test (ABI v%u, core %s)\n", vitek_core_abi_version(), vitek_core_version());
+    return 0;
+}

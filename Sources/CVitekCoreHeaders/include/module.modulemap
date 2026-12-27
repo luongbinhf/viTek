@@ -1,0 +1,4 @@
+module CVitekCoreHeaders {
+    header "vitek_core.h"
+    export *
+}
