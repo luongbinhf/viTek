@@ -301,6 +301,31 @@ void test_complete_phrases_opt_in() {
     assert(found);
 }
 
+void test_backup_export_and_merge_roundtrip() {
+    VitekTsfAdapter adapter;
+    adapter.set_shortcuts({{"ko", "không"}, {"old", "cũ"}});
+    adapter.set_custom_english_words({"vitek"});
+    const std::string exported = adapter.export_backup_json(100);
+    assert(!exported.empty());
+    assert(exported.find("\"ko\": \"không\"") != std::string::npos);
+
+    const std::string incoming =
+        "{\"formatVersion\":1,\"exportedAt\":200,"
+        "\"settings\":{\"toneStyle\":\"traditional\",\"autoNormalizeTeencode\":\"1\"},"
+        "\"shortcuts\":{\"brb\":\"be right back\"},"
+        "\"customEnglishWords\":[\"rust\"],"
+        "\"deletedShortcuts\":{\"old\":150}}";
+    std::string merged;
+    assert(adapter.import_and_merge_backup_json(incoming, &merged));
+    assert(adapter.config().tone_style == VITEK_TONE_TRADITIONAL);
+    assert(adapter.config().auto_normalize_teencode);
+    assert(merged.find("\"old\": \"cũ\"") == std::string::npos);
+    assert(merged.find("\"deletedShortcuts\"") != std::string::npos);
+    assert(merged.find("\"brb\": \"be right back\"") != std::string::npos);
+    assert(merged.find("\"rust\"") != std::string::npos);
+    assert(!adapter.import_and_merge_backup_json("{\"formatVersion\":99}"));
+}
+
 } // namespace
 
 int main() {
@@ -320,7 +345,8 @@ int main() {
     test_smart_punctuation_and_edit_previous_word();
     test_composition_terminated_cleanup();
     test_complete_phrases_opt_in();
+    test_backup_export_and_merge_roundtrip();
 
-    std::cout << "PASS tsf_adapter_test (16/16 scenarios)\n";
+    std::cout << "PASS tsf_adapter_test (17/17 scenarios)\n";
     return 0;
 }

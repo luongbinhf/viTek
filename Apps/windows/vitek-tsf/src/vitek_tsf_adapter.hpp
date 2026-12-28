@@ -133,6 +133,10 @@ public:
     void set_shortcuts(const std::vector<std::pair<std::string, std::string>> &entries);
     void set_custom_english_words(const std::vector<std::string> &words);
 
+    // Cross-platform `.vitekbackup` v1 JSON export/import & tombstone-safe merge via C11 ABI.
+    std::string export_backup_json(std::int64_t exported_at_epoch = 0) const;
+    bool import_and_merge_backup_json(const std::string &incoming_json, std::string *merged_out = nullptr);
+
     bool effective_vietnamese(const WindowsFocusContext &focus) const;
     bool is_vietnamese() const;
     bool is_composing() const;
@@ -185,6 +189,8 @@ private:
     std::unique_ptr<VitekSessionHandle, SessionDeleter> handle_;
     std::unordered_set<std::string> excluded_set_;
     std::unordered_map<std::string, bool> per_app_modes_;
+    std::vector<std::pair<std::string, std::string>> shortcuts_;
+    std::vector<std::string> custom_english_words_;
     std::string last_exe_;
     std::string composition_utf8_;
     std::u16string displayed_utf16_;

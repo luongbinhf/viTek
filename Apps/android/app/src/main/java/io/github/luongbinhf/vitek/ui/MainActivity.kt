@@ -1,10 +1,13 @@
 package io.github.luongbinhf.vitek.ui
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -27,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.luongbinhf.vitek.core.VitekCoreBridge
 
 /**
  * Minimal 2-tab Material 3 Expressive companion app matching iOS ViTekApp (Bàn phím & Cài đặt).
@@ -106,10 +111,69 @@ private fun KeyboardTab() {
 
 @Composable
 private fun SettingsTab() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("vitek_backup_v1", Context.MODE_PRIVATE) }
+    var backupStatus by remember { mutableStateOf<String?>(null) }
+
+    val defaultLocalBackup = """{"formatVersion":1,"exportedAt":0,"settings":{},"shortcuts":{},"customEnglishWords":[],"pinnedClipboard":[]}"""
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val stored = prefs.getString("bundle_json", defaultLocalBackup) ?: defaultLocalBackup
+            val normalized = runCatching { VitekCoreBridge.validateBackup(stored) }.getOrNull() ?: stored
+            context.contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.write(normalized.toByteArray(Charsets.UTF_8))
+            }
+            backupStatus = "Đã xuất tệp .vitekbackup (đã tự động lọc mật khẩu & OTP)."
+        }.onFailure {
+            backupStatus = "Không thể xuất tệp: ${it.localizedMessage}"
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val incoming = context.contentResolver.openInputStream(uri)?.use { stream ->
+                stream.readBytes().toString(Charsets.UTF_8)
+            } ?: error("Không thể đọc tệp.")
+            val local = prefs.getString("bundle_json", defaultLocalBackup) ?: defaultLocalBackup
+            val merged = VitekCoreBridge.mergeBackup(local, incoming)
+            if (merged == null) {
+                backupStatus = "Tệp sao lưu không hợp lệ hoặc phiên bản không được hỗ trợ."
+            } else {
+                prefs.edit().putString("bundle_json", merged).apply()
+                backupStatus = "Đã nhập & gộp tệp .vitekbackup thành công (chống hồi sinh mục đã xoá)."
+            }
+        }.onFailure {
+            backupStatus = "Không thể nhập tệp: ${it.localizedMessage}"
+        }
+    }
+
     Text("Quyền riêng tư & Kiến trúc", style = MaterialTheme.typography.titleLarge)
     Text("• Lõi Rust thuần std (CoreRust/vitek-core) qua C11 ABI v1.")
     Text("• Không có GMS, Firebase hay analytics.")
     Text("• Gõ trực tiếp không gạch chân (không dùng setComposingText).")
     Text("• Thanh gợi ý mặc định tắt để gõ tập trung, không gây rối mắt.")
     Text("• Tự tắt học từ trên ô mật khẩu và chế độ ẩn danh trình duyệt.")
+
+    Text("Sao lưu đa nền tảng (.vitekbackup)", style = MaterialTheme.typography.titleMedium)
+    Button(
+        onClick = { exportLauncher.launch("viTek-backup.vitekbackup") },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text("Xuất tệp .vitekbackup…")
+    }
+    OutlinedButton(
+        onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text("Nhập & Gộp .vitekbackup…")
+    }
+    backupStatus?.let { status ->
+        Text(status, style = MaterialTheme.typography.bodySmall)
+    }
 }

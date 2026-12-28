@@ -367,6 +367,7 @@ void VitekFcitx5Adapter::set_config(const AdapterConfig &config) {
 }
 
 void VitekFcitx5Adapter::set_shortcuts(const std::vector<std::pair<std::string, std::string>> &entries) {
+    shortcuts_ = entries;
     if (entries.empty()) {
         (void)vitek_session_set_shortcuts(handle_.get(), nullptr, nullptr, 0);
         return;
@@ -388,6 +389,7 @@ void VitekFcitx5Adapter::set_shortcuts(const std::vector<std::pair<std::string, 
 }
 
 void VitekFcitx5Adapter::set_custom_english_words(const std::vector<std::string> &words) {
+    custom_english_words_ = words;
     if (words.empty()) {
         (void)vitek_session_set_custom_english_words(handle_.get(), nullptr, 0);
         return;
@@ -1051,6 +1053,231 @@ void VitekFcitx5Adapter::pop_context_codepoint() {
             break;
         }
     }
+}
+
+namespace {
+
+std::string json_escape_str(std::string_view input) {
+    std::string out;
+    out.reserve(input.size() + 8);
+    for (unsigned char ch : input) {
+        switch (ch) {
+        case '"': out.append("\\\""); break;
+        case '\\': out.append("\\\\"); break;
+        case '\n': out.append("\\n"); break;
+        case '\r': out.append("\\r"); break;
+        case '\t': out.append("\\t"); break;
+        default: out.push_back(static_cast<char>(ch)); break;
+        }
+    }
+    return out;
+}
+
+std::string extract_json_string(const std::string &json, std::size_t &pos) {
+    if (pos >= json.size() || json[pos] != '"') {
+        return {};
+    }
+    ++pos;
+    std::string out;
+    while (pos < json.size()) {
+        const char ch = json[pos++];
+        if (ch == '"') {
+            return out;
+        }
+        if (ch == '\\' && pos < json.size()) {
+            const char esc = json[pos++];
+            switch (esc) {
+            case '"': out.push_back('"'); break;
+            case '\\': out.push_back('\\'); break;
+            case '/': out.push_back('/'); break;
+            case 'n': out.push_back('\n'); break;
+            case 'r': out.push_back('\r'); break;
+            case 't': out.push_back('\t'); break;
+            default: out.push_back(esc); break;
+            }
+        } else {
+            out.push_back(ch);
+        }
+    }
+    return out;
+}
+
+std::optional<std::size_t> find_top_section(const std::string &json, std::string_view key, char opener) {
+    const std::string needle = "  \"" + std::string(key) + "\": ";
+    std::size_t pos = json.find(needle);
+    if (pos == std::string::npos) {
+        return std::nullopt;
+    }
+    pos += needle.size();
+    while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t')) {
+        ++pos;
+    }
+    if (pos < json.size() && json[pos] == opener) {
+        return pos;
+    }
+    return std::nullopt;
+}
+
+std::vector<std::pair<std::string, std::string>> parse_canonical_string_map(
+    const std::string &json,
+    std::string_view key
+) {
+    std::vector<std::pair<std::string, std::string>> out;
+    const auto start_opt = find_top_section(json, key, '{');
+    if (!start_opt) {
+        return out;
+    }
+    std::size_t pos = *start_opt + 1;
+    while (pos < json.size()) {
+        while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\n' || json[pos] == '\r' || json[pos] == '\t' || json[pos] == ',')) {
+            ++pos;
+        }
+        if (pos >= json.size() || json[pos] == '}') {
+            break;
+        }
+        if (json[pos] != '"') {
+            break;
+        }
+        std::string k = extract_json_string(json, pos);
+        while (pos < json.size() && (json[pos] == ' ' || json[pos] == ':')) {
+            ++pos;
+        }
+        if (pos < json.size() && json[pos] == '"') {
+            std::string v = extract_json_string(json, pos);
+            out.emplace_back(std::move(k), std::move(v));
+        }
+    }
+    return out;
+}
+
+std::vector<std::string> parse_canonical_string_array(const std::string &json, std::string_view key) {
+    std::vector<std::string> out;
+    const auto start_opt = find_top_section(json, key, '[');
+    if (!start_opt) {
+        return out;
+    }
+    std::size_t pos = *start_opt + 1;
+    while (pos < json.size()) {
+        while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\n' || json[pos] == '\r' || json[pos] == '\t' || json[pos] == ',')) {
+            ++pos;
+        }
+        if (pos >= json.size() || json[pos] == ']') {
+            break;
+        }
+        if (json[pos] == '"') {
+            out.push_back(extract_json_string(json, pos));
+        } else {
+            break;
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+std::string VitekFcitx5Adapter::export_backup_json(std::int64_t exported_at_epoch) const {
+    const char *accept_str = "tab";
+    if (config_.suggestion_accept_mode == SuggestionAcceptMode::TabOrSpace) {
+        accept_str = "tabOrSpace";
+    } else if (config_.suggestion_accept_mode == SuggestionAcceptMode::AltSpace) {
+        accept_str = "optionSpace";
+    }
+    std::string raw = "{\n";
+    raw.append("  \"formatVersion\": 1,\n");
+    raw.append("  \"exportedAt\": " + std::to_string(exported_at_epoch < 0 ? 0 : exported_at_epoch) + ",\n");
+    raw.append("  \"settings\": {\n");
+    raw.append("    \"toneStyle\": \"" + std::string(config_.tone_style == VITEK_TONE_TRADITIONAL ? "traditional" : "modern") + "\",\n");
+    raw.append("    \"spellCheck\": \"" + std::string(config_.spell_check ? "1" : "0") + "\",\n");
+    raw.append("    \"restoreInvalidWords\": \"" + std::string(config_.restore_invalid_words ? "1" : "0") + "\",\n");
+    raw.append("    \"keepEnglishWords\": \"" + std::string(config_.keep_english_words ? "1" : "0") + "\",\n");
+    raw.append("    \"quickStartConsonants\": \"" + std::string(config_.quick_start_consonants ? "1" : "0") + "\",\n");
+    raw.append("    \"quickEndConsonants\": \"" + std::string(config_.quick_end_consonants ? "1" : "0") + "\",\n");
+    raw.append("    \"smartTypoRecovery\": \"" + std::string(config_.smart_typo_recovery ? "1" : "0") + "\",\n");
+    raw.append("    \"shortcutsInEnglishMode\": \"" + std::string(config_.shortcuts_in_english_mode ? "1" : "0") + "\",\n");
+    raw.append("    \"doubleSpacePeriod\": \"" + std::string(config_.double_space_period ? "1" : "0") + "\",\n");
+    raw.append("    \"autoNormalizeTeencode\": \"" + std::string(config_.auto_normalize_teencode ? "1" : "0") + "\",\n");
+    raw.append("    \"suggestionAcceptKey\": \"" + std::string(accept_str) + "\"\n");
+    raw.append("  },\n");
+    raw.append("  \"shortcuts\": {");
+    for (std::size_t i = 0; i < shortcuts_.size(); ++i) {
+        if (i > 0) {
+            raw.append(",");
+        }
+        raw.append("\"" + json_escape_str(shortcuts_[i].first) + "\":\"" + json_escape_str(shortcuts_[i].second) + "\"");
+    }
+    raw.append("},\n  \"customEnglishWords\": [");
+    for (std::size_t i = 0; i < custom_english_words_.size(); ++i) {
+        if (i > 0) {
+            raw.append(",");
+        }
+        raw.append("\"" + json_escape_str(custom_english_words_[i]) + "\"");
+    }
+    raw.append("],\n  \"pinnedClipboard\": []\n}\n");
+
+    const std::int32_t needed = vitek_backup_validate_and_normalize(raw.c_str(), nullptr, 0);
+    if (needed < 0) {
+        return {};
+    }
+    std::string normalized(static_cast<std::size_t>(needed), '\0');
+    (void)vitek_backup_validate_and_normalize(raw.c_str(), normalized.data(), needed + 1);
+    return normalized;
+}
+
+bool VitekFcitx5Adapter::import_and_merge_backup_json(
+    const std::string &incoming_json,
+    std::string *merged_out
+) {
+    const std::string local_json = export_backup_json(0);
+    if (local_json.empty()) {
+        return false;
+    }
+    const std::int32_t needed = vitek_backup_merge(local_json.c_str(), incoming_json.c_str(), nullptr, 0);
+    if (needed < 0) {
+        return false;
+    }
+    std::string merged(static_cast<std::size_t>(needed), '\0');
+    (void)vitek_backup_merge(local_json.c_str(), incoming_json.c_str(), merged.data(), needed + 1);
+
+    AdapterConfig next_cfg = config_;
+    for (const auto &[k, v] : parse_canonical_string_map(merged, "settings")) {
+        const bool flag = (v == "1" || v == "true");
+        if (k == "toneStyle") {
+            next_cfg.tone_style = (v == "traditional") ? VITEK_TONE_TRADITIONAL : VITEK_TONE_MODERN;
+        } else if (k == "spellCheck") {
+            next_cfg.spell_check = flag;
+        } else if (k == "restoreInvalidWords") {
+            next_cfg.restore_invalid_words = flag;
+        } else if (k == "keepEnglishWords") {
+            next_cfg.keep_english_words = flag;
+        } else if (k == "quickStartConsonants") {
+            next_cfg.quick_start_consonants = flag;
+        } else if (k == "quickEndConsonants") {
+            next_cfg.quick_end_consonants = flag;
+        } else if (k == "smartTypoRecovery") {
+            next_cfg.smart_typo_recovery = flag;
+        } else if (k == "shortcutsInEnglishMode") {
+            next_cfg.shortcuts_in_english_mode = flag;
+        } else if (k == "doubleSpacePeriod") {
+            next_cfg.double_space_period = flag;
+        } else if (k == "autoNormalizeTeencode") {
+            next_cfg.auto_normalize_teencode = flag;
+        } else if (k == "suggestionAcceptKey") {
+            if (v == "tabOrSpace") {
+                next_cfg.suggestion_accept_mode = SuggestionAcceptMode::TabOrSpace;
+            } else if (v == "optionSpace") {
+                next_cfg.suggestion_accept_mode = SuggestionAcceptMode::AltSpace;
+            } else {
+                next_cfg.suggestion_accept_mode = SuggestionAcceptMode::Tab;
+            }
+        }
+    }
+    set_config(next_cfg);
+    set_shortcuts(parse_canonical_string_map(merged, "shortcuts"));
+    set_custom_english_words(parse_canonical_string_array(merged, "customEnglishWords"));
+    if (merged_out != nullptr) {
+        *merged_out = std::move(merged);
+    }
+    return true;
 }
 
 } // namespace vitek::fcitx5_host
