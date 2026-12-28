@@ -9,16 +9,16 @@ Tài liệu này mô tả kiến trúc lõi dùng chung, trạng thái hiện t�
 ## 1. Kiến trúc Đích: Spec-Locked Dual-Core, Native Hosts
 
 - **Apple (`macOS`, `iOS`, `iPadOS`):** Giữ **100% Swift 6 Native** (`VitekEngine`, `VitekSession`), không FFI, tối ưu cho `IMKInputController`, `UIInputViewController`, Liquid Glass và giới hạn bộ nhớ chặt của iOS extension.
-- **Linux, Windows & Android:** Dùng chung crate **Rust thuần `std` (`CoreRust/vitek-core`, 0 dependency bên thứ ba, ~959 KB stripped)** xuất **C11 ABI v1** (`Sources/CVitekCoreHeaders/include/vitek_core.h`). Nhờ đó nhị phân siêu nhẹ, đáp ứng RAM `< 25 MB` trên Android, đóng gói TSF COM DLL gọn trên Windows và build tái lập được trên **F-Droid**.
-- **Khoá tương đương 100%:** Bảng dữ liệu Rust được sinh tự động bằng `scripts/generate_rust_data.py` (`--check` trong CI) từ nguồn Swift chuẩn. Cả lõi Swift (`CVitekCore`) lẫn Rust (`CoreRust/vitek-core`) đều bắt buộc vượt qua **100% `spec/test-vectors.json` (1.096 vector vàng)** và cùng smoke test C11 `Tests/CVitekCoreSmoke/c_smoke.c`.
+- **Linux, Windows & Android:** Dùng chung crate **Rust thuần `std` (`CoreRust/vitek-core`, 0 dependency bên thứ ba, ~991 KB stripped)** xuất **C11 ABI v1** (`Sources/CVitekCoreHeaders/include/vitek_core.h`). Nhờ đó nhị phân siêu nhẹ, đáp ứng RAM `< 25 MB` trên Android, đóng gói TSF COM DLL gọn trên Windows và build tái lập được trên **F-Droid**.
+- **Khoá tương đương 100%:** Bảng dữ liệu Rust được sinh tự động bằng `scripts/generate_rust_data.py` (`--check` trong CI) từ nguồn Swift chuẩn. Cả lõi Swift (`CVitekCore`) lẫn Rust (`CoreRust/vitek-core`) đều bắt buộc vượt qua **100% `spec/test-vectors.json` (1.098 vector vàng)** và cùng smoke test C11 `Tests/CVitekCoreSmoke/c_smoke.c`.
 
 ```text
-   Sources/VitekEngine  ·  Sources/VitekSession  ·  spec/test-vectors.json (1.096 vector)
+   Sources/VitekEngine  ·  Sources/VitekSession  ·  spec/test-vectors.json (1.098 vector)
                 │                                              │
                 │ (Swift 6 Native, 0 FFI)                      │ generate_rust_data.py +
                 ▼                                              │ 100% golden parity
      Apple (macOS / iOS / iPadOS)                              ▼
-   IMKInputController / UIInputView             CoreRust/vitek-core (0 dep, ~959 KB)
+   IMKInputController / UIInputView             CoreRust/vitek-core (0 dep, ~991 KB)
                                                       C11 ABI v1 (vitek_core.h)
                                                  ┌─────────────┼─────────────┐
                                                  ▼             ▼             ▼
@@ -49,7 +49,7 @@ int32_t             vitek_convert_text(const char *text_utf8, uint32_t mode, cha
 
 ### 1.2 Bộ kiểm thử vàng (`spec/test-vectors.json`)
 
-Sinh bằng `swift run vitek-spec --generate spec/test-vectors.json` — **1.096 vector**: `typing` (1.003), `shortcuts` (6), `conversions` (19 chế độ), `smartPunctuation` (35), `predictions` (13), `languageMode` (5), `suggestionShortcuts` (11), `backups` (4).
+Sinh bằng `swift run vitek-spec --generate spec/test-vectors.json` — **1.098 vector**: `typing` (1.003), `shortcuts` (6), `conversions` (19 chế độ), `smartPunctuation` (35), `predictions` (13), `languageMode` (5), `suggestionShortcuts` (11), `backups` (6 — gồm chống hồi sinh tombstone).
 
 ---
 
@@ -73,9 +73,9 @@ Sinh bằng `swift run vitek-spec --generate spec/test-vectors.json` — **1.096
 - **Đóng gói & CI:** `Apps/android/scripts/build_rust_android.sh`, công thức **F-Droid** tái lập (`Apps/android/fdroid/`), `scripts/verify_android_jni.sh` (**10/10 kịch bản JVM pass**), CI `android-jni`.
 - **Bước kế tiếp:** Build APK đa ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`), kiểm định cold-start `< 120 ms` / RAM PSS `< 25 MB` / 16 KB page trên máy Android 15+/16+ và máy gập thật.
 
-### 2.4 Đồng bộ Đa nền tảng (Phase 4 — `.vitekbackup` v1 đã hoàn tất Swift ↔ Rust ↔ C11 ABI ↔ macOS/iOS/Android JNI)
+### 2.4 Đồng bộ Đa nền tảng (Phase 4 — `.vitekbackup` v1 tombstone-safe đã hoàn tất trên cả 5 nền tảng & CLI)
 - **Apple:** Giữ nguyên `iCloud KVS` (`CloudSettingsSync`, mặc định tắt/opt-in).
-- **Đa nền tảng (Mac · iOS · Linux · Windows · Android):** Đã hoàn thiện `VitekBackupBundle` v1 **tương đương từng byte** giữa Swift (`Sources/VitekSession/Storage/VitekBackup.swift`) và Rust (`CoreRust/vitek-core/src/storage/backup.rs`), xuất qua C11 ABI (`vitek_backup_validate_and_normalize`, `vitek_backup_merge`), Android JNI (`validateBackup`, `mergeBackup`), cùng nút **Xuất/Nhập & Gộp `.vitekbackup`** ngay trong Cài đặt **macOS** và **iOS** (tự động lọc mật khẩu, API key & mã OTP). Bước tiếp theo: gắn UI nhập/xuất trên Linux/Windows/Android + tuỳ chọn **E2EE Folder/WebDAV Sync**.
+- **Đa nền tảng (Mac · iOS · Linux · Windows · Android · CLI):** Đã hoàn thiện `VitekBackupBundle` v1 **tương đương từng byte** giữa Swift (`Sources/VitekSession/Storage/VitekBackup.swift`) và Rust (`CoreRust/vitek-core/src/storage/backup.rs`), hỗ trợ **tombstone chống hồi sinh** (`deletedShortcuts`, `deletedCustomEnglishWords`, `deletedPinnedClipboard`), tự động lọc mật khẩu, API key & mã OTP, đã nối vào **macOS**, **iOS**, **Linux (`fcitx5-vitek`)**, **Windows (`vitek-tsf`)**, **Android (`MainActivity` SAF + C11 JNI)** và **`vitek` CLI** (`--backup-validate`, `--backup-merge`). Bước tiếp theo: tuỳ chọn **E2EE Folder/WebDAV Sync**.
 
 ---
 
@@ -83,12 +83,12 @@ Sinh bằng `swift run vitek-spec --generate spec/test-vectors.json` — **1.096
 
 | Giai đoạn | Trạng thái | Đầu ra chính | Cổng nghiệm thu |
 |---|---|---|---|
-| **Phase 0 — C11 ABI & Vector vàng** | ✅ **Hoàn tất** | `CVitekCoreHeaders`, `CVitekCore`, `vitek-spec`, `spec/test-vectors.json`, `verify_c_abi.sh` | 1.096/1.096 vector khớp Swift & C11 ABI; CI `linux-core` |
-| **Phase 0.5 — Lõi Rust (`CoreRust/vitek-core`)** | ✅ **Hoàn tất** | Crate Rust 0 dependency (~959 KB stripped), `generate_rust_data.py`, `verify_rust_c_abi.sh` | 1.096/1.096 vector (`golden_spec.rs`) + `c_smoke.c`; CI `rust-core` |
-| **Phase 1 — Linux (`fcitx5-vitek`)** | 🚧 **MVP hoàn tất** | Adapter C++20 + `vitek_session_suggest_ex` + plugin `InputMethodEngineV2`, `PKGBUILD`, `default.nix`, `verify_linux_fcitx5.sh` | 15/15 kịch bản pass; kế tiếp: desktop QA & `ibus-vitek` |
-| **Phase 2 — Windows (`vitek-tsf`)** | 🚧 **MVP hoàn tất** | Adapter C++20 UTF-16 không gạch chân + `vitek_session_suggest_ex` + COM `ITfTextInputProcessorEx`, Winget/Scoop, `verify_windows_tsf.sh` | 16/16 kịch bản pass; kế tiếp: WinUI 3, overlay & Authenticode |
-| **Phase 3 — Android (`viTek Keyboard`)** | 🚧 **MVP hoàn tất** | C11 JNI 16 KB aligned + `nativeSuggestEx` + `nativeValidateBackup`/`nativeMergeBackup`, `DirectCommittedState`, Canvas 120Hz, Compose M3, 0 `INTERNET`, F-Droid, `verify_android_jni.sh` | 12/12 kịch bản JVM pass; kế tiếp: APK đa ABI & kiểm thử máy thật |
-| **Phase 4 — Đồng bộ `.vitekbackup` & E2EE** | 🚧 **`.vitekbackup` v1 xong** | Swift ↔ Rust ↔ C11 ABI ↔ Android JNI + UI Xuất/Nhập macOS & iOS (lọc secret + OTP) | 4/4 golden vector + `VitekBackupTests` + `backup::tests`; kế tiếp: E2EE Sync |
+| **Phase 0 — C11 ABI & Vector vàng** | ✅ **Hoàn tất** | `CVitekCoreHeaders`, `CVitekCore`, `vitek-spec`, `spec/test-vectors.json`, `verify_c_abi.sh` | 1.098/1.098 vector khớp Swift & C11 ABI; CI `linux-core` |
+| **Phase 0.5 — Lõi Rust (`CoreRust/vitek-core`)** | ✅ **Hoàn tất** | Crate Rust 0 dependency (~991 KB stripped), `generate_rust_data.py`, `verify_rust_c_abi.sh` | 1.098/1.098 vector (`golden_spec.rs`) + `c_smoke.c`; CI `rust-core` |
+| **Phase 1 — Linux (`fcitx5-vitek`)** | 🚧 **MVP hoàn tất** | Adapter C++20 + `vitek_session_suggest_ex` + `.vitekbackup` v1 + plugin `InputMethodEngineV2`, `PKGBUILD`, `default.nix`, `verify_linux_fcitx5.sh` | 16/16 kịch bản pass; kế tiếp: desktop QA & `ibus-vitek` |
+| **Phase 2 — Windows (`vitek-tsf`)** | 🚧 **MVP hoàn tất** | Adapter C++20 UTF-16 không gạch chân + `vitek_session_suggest_ex` + `.vitekbackup` v1 + COM `ITfTextInputProcessorEx`, Winget/Scoop, `verify_windows_tsf.sh` | 17/17 kịch bản pass; kế tiếp: WinUI 3, overlay & Authenticode |
+| **Phase 3 — Android (`viTek Keyboard`)** | 🚧 **MVP hoàn tất** | C11 JNI 16 KB aligned + `nativeSuggestEx` + `nativeValidateBackup`/`nativeMergeBackup` + Compose SAF, `DirectCommittedState`, Canvas 120Hz, 0 `INTERNET`, F-Droid | 12/12 kịch bản JVM pass; kế tiếp: APK đa ABI & kiểm thử máy thật |
+| **Phase 4 — Đồng bộ `.vitekbackup` & E2EE** | ✅ **`.vitekbackup` v1 xong** | Tombstone-safe JSON v1 khớp từng byte trên Swift, Rust, C11 ABI, 5 OS & `vitek` CLI (lọc secret + OTP) | 6/6 golden vector + `VitekBackupTests` + `backup::tests` (4/4); kế tiếp: E2EE Sync |
 
 ---
 
