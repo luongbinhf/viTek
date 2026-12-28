@@ -597,9 +597,22 @@ private func buildSpec() -> GoldenSpec {
         local: try! VitekBackupBundle.decode(rawDirtyBackup),
         incoming: try! VitekBackupBundle.decode(rawIncomingBackup)
     ).encode()
+    let rawTombstoneLocal = #"{"formatVersion":1,"exportedAt":100,"shortcuts":{"old":"cũ","keep":"ok"},"customEnglishWords":["legacy","vitek"],"pinnedClipboard":[{"text":"Snippet cũ","alias":"cũ","ts":90}]}"#
+    let rawTombstoneDel = #"{"formatVersion":1,"exportedAt":150,"deletedShortcuts":{"old":150},"deletedCustomEnglishWords":{"Legacy":150},"deletedPinnedClipboard":{"Snippet cũ":150}}"#
+    let rawTombstoneRecreate = #"{"formatVersion":1,"exportedAt":250,"shortcuts":{"old":"mới"},"customEnglishWords":["legacy"],"pinnedClipboard":[{"text":"Snippet cũ","alias":"mới","ts":250}]}"#
+    let mergedTombstone = VitekBackupBundle.merge(
+        local: try! VitekBackupBundle.decode(rawTombstoneLocal),
+        incoming: try! VitekBackupBundle.decode(rawTombstoneDel)
+    ).encode()
+    let recreatedTombstone = VitekBackupBundle.merge(
+        local: try! VitekBackupBundle.decode(mergedTombstone),
+        incoming: try! VitekBackupBundle.decode(rawTombstoneRecreate)
+    ).encode()
     let backups: [BackupVector] = [
         BackupVector(name: "normalize_strip_secrets_and_otp", kind: "normalize", input: rawDirtyBackup, incoming: nil, expected: normalizedDirty, expectedValid: true),
         BackupVector(name: "merge_timestamp_precedence", kind: "merge", input: rawDirtyBackup, incoming: rawIncomingBackup, expected: mergedBackup, expectedValid: true),
+        BackupVector(name: "merge_tombstone_no_resurrection", kind: "merge", input: rawTombstoneLocal, incoming: rawTombstoneDel, expected: mergedTombstone, expectedValid: true),
+        BackupVector(name: "merge_newer_recreation_clears_tombstone", kind: "merge", input: mergedTombstone, incoming: rawTombstoneRecreate, expected: recreatedTombstone, expectedValid: true),
         BackupVector(name: "reject_future_version", kind: "reject", input: #"{"formatVersion":99}"#, incoming: nil, expected: nil, expectedValid: false),
         BackupVector(name: "reject_trailing_junk", kind: "reject", input: #"{"formatVersion":1} trailing"#, incoming: nil, expected: nil, expectedValid: false),
     ]

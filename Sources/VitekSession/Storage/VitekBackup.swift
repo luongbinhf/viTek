@@ -17,6 +17,7 @@ public enum VitekBackupError: Error, Equatable, Sendable {
 public struct VitekBackupBundle: Sendable, Equatable {
     public static let currentFormatVersion = 1
     public static let maxBundleUTF8Bytes = 2 * 1_024 * 1_024
+    public static let maxTombstones = 200
 
     public let formatVersion: Int
     public let exportedAt: Int
@@ -24,6 +25,9 @@ public struct VitekBackupBundle: Sendable, Equatable {
     public var shortcuts: [String: String]
     public var customEnglishWords: [String]
     public var pinnedClipboard: [ClipboardItem]
+    public var deletedShortcuts: [String: Int]
+    public var deletedCustomEnglishWords: [String: Int]
+    public var deletedPinnedClipboard: [String: Int]
 
     public init(
         formatVersion: Int = Self.currentFormatVersion,
@@ -31,7 +35,10 @@ public struct VitekBackupBundle: Sendable, Equatable {
         settings: [String: String] = [:],
         shortcuts: [String: String] = [:],
         customEnglishWords: [String] = [],
-        pinnedClipboard: [ClipboardItem] = []
+        pinnedClipboard: [ClipboardItem] = [],
+        deletedShortcuts: [String: Int] = [:],
+        deletedCustomEnglishWords: [String: Int] = [:],
+        deletedPinnedClipboard: [String: Int] = [:]
     ) {
         self.formatVersion = formatVersion
         self.exportedAt = max(0, exportedAt)
@@ -39,6 +46,9 @@ public struct VitekBackupBundle: Sendable, Equatable {
         self.shortcuts = shortcuts
         self.customEnglishWords = Self.normalizeWords(customEnglishWords)
         self.pinnedClipboard = Self.sanitizePinned(pinnedClipboard)
+        self.deletedShortcuts = Self.sanitizeTombstones(deletedShortcuts, lowercased: false, filterSecrets: false)
+        self.deletedCustomEnglishWords = Self.sanitizeTombstones(deletedCustomEnglishWords, lowercased: true, filterSecrets: false)
+        self.deletedPinnedClipboard = Self.sanitizeTombstones(deletedPinnedClipboard, lowercased: false, filterSecrets: true)
     }
 
     public static func merge(local: VitekBackupBundle, incoming: VitekBackupBundle) -> VitekBackupBundle {
@@ -51,20 +61,49 @@ public struct VitekBackupBundle: Sendable, Equatable {
             }
         }
 
-        var mergedShortcuts = local.shortcuts
-        for (k, v) in incoming.shortcuts {
-            if incomingWins || mergedShortcuts[k] == nil {
+        // Union tombstones keeping newest deletion timestamp per key.
+        var delShortcuts = unionTombstones(local.deletedShortcuts, incoming.deletedShortcuts)
+        var mergedShortcuts: [String: String] = [:]
+        for (k, v) in local.shortcuts {
+            if local.exportedAt > (delShortcuts[k] ?? -1) {
                 mergedShortcuts[k] = v
             }
         }
+        for (k, v) in incoming.shortcuts {
+            if incoming.exportedAt > (delShortcuts[k] ?? -1) {
+                if incomingWins || mergedShortcuts[k] == nil {
+                    mergedShortcuts[k] = v
+                }
+            }
+        }
+        for key in mergedShortcuts.keys {
+            delShortcuts.removeValue(forKey: key)
+        }
 
-        let mergedWords = normalizeWords(local.customEnglishWords + incoming.customEnglishWords)
+        var delWords = unionTombstones(local.deletedCustomEnglishWords, incoming.deletedCustomEnglishWords)
+        var survivingWords = Set<String>()
+        for word in local.customEnglishWords where local.exportedAt > (delWords[word] ?? -1) {
+            survivingWords.insert(word)
+        }
+        for word in incoming.customEnglishWords where incoming.exportedAt > (delWords[word] ?? -1) {
+            survivingWords.insert(word)
+        }
+        for word in survivingWords {
+            delWords.removeValue(forKey: word)
+        }
+        let mergedWords = survivingWords.sorted()
 
+        var delPinned = unionTombstones(local.deletedPinnedClipboard, incoming.deletedPinnedClipboard)
         var byText: [String: ClipboardItem] = [:]
         for item in sanitizePinned(local.pinnedClipboard) {
-            byText[item.text] = item
+            let effTS = item.timestamp > 0 ? item.timestamp : local.exportedAt
+            if effTS > (delPinned[item.text] ?? -1) {
+                byText[item.text] = item
+            }
         }
         for item in sanitizePinned(incoming.pinnedClipboard) {
+            let effTS = item.timestamp > 0 ? item.timestamp : incoming.exportedAt
+            guard effTS > (delPinned[item.text] ?? -1) else { continue }
             if let existing = byText[item.text] {
                 if item.timestamp > existing.timestamp || (item.timestamp == existing.timestamp && incomingWins) {
                     byText[item.text] = item
@@ -72,6 +111,9 @@ public struct VitekBackupBundle: Sendable, Equatable {
             } else {
                 byText[item.text] = item
             }
+        }
+        for text in byText.keys {
+            delPinned.removeValue(forKey: text)
         }
         let mergedPinned = Array(
             byText.values
@@ -88,7 +130,10 @@ public struct VitekBackupBundle: Sendable, Equatable {
             settings: mergedSettings,
             shortcuts: mergedShortcuts,
             customEnglishWords: mergedWords,
-            pinnedClipboard: mergedPinned
+            pinnedClipboard: mergedPinned,
+            deletedShortcuts: delShortcuts,
+            deletedCustomEnglishWords: delWords,
+            deletedPinnedClipboard: delPinned
         )
     }
 
@@ -135,6 +180,21 @@ public struct VitekBackupBundle: Sendable, Equatable {
                 out.append(idx + 1 < pinned.count ? ",\n" : "\n")
             }
             out.append("  ]")
+        }
+        let delShortcuts = Self.sanitizeTombstones(deletedShortcuts, lowercased: false, filterSecrets: false)
+        if !delShortcuts.isEmpty {
+            out.append(",\n  \"deletedShortcuts\": ")
+            appendIntMap(delShortcuts, to: &out)
+        }
+        let delWords = Self.sanitizeTombstones(deletedCustomEnglishWords, lowercased: true, filterSecrets: false)
+        if !delWords.isEmpty {
+            out.append(",\n  \"deletedCustomEnglishWords\": ")
+            appendIntMap(delWords, to: &out)
+        }
+        let delPinned = Self.sanitizeTombstones(deletedPinnedClipboard, lowercased: false, filterSecrets: true)
+        if !delPinned.isEmpty {
+            out.append(",\n  \"deletedPinnedClipboard\": ")
+            appendIntMap(delPinned, to: &out)
         }
         out.append("\n}\n")
         return out
@@ -227,13 +287,20 @@ public struct VitekBackupBundle: Sendable, Equatable {
             }
         }
 
+        let delShortcuts = try decodeIntMap(map["deletedShortcuts"], field: "deletedShortcuts")
+        let delWords = try decodeIntMap(map["deletedCustomEnglishWords"], field: "deletedCustomEnglishWords")
+        let delPinned = try decodeIntMap(map["deletedPinnedClipboard"], field: "deletedPinnedClipboard")
+
         return VitekBackupBundle(
             formatVersion: version,
             exportedAt: exportedAt,
             settings: settings,
             shortcuts: shortcuts,
             customEnglishWords: words,
-            pinnedClipboard: pinned
+            pinnedClipboard: pinned,
+            deletedShortcuts: delShortcuts,
+            deletedCustomEnglishWords: delWords,
+            deletedPinnedClipboard: delPinned
         )
     }
 
@@ -270,6 +337,65 @@ public struct VitekBackupBundle: Sendable, Equatable {
             if out.count >= ClipboardHistory.maxPinned { break }
         }
         return out
+    }
+
+    private static func unionTombstones(_ a: [String: Int], _ b: [String: Int]) -> [String: Int] {
+        var out = a
+        for (k, v) in b {
+            out[k] = max(out[k] ?? 0, max(0, v))
+        }
+        return out
+    }
+
+    private static func sanitizeTombstones(_ raw: [String: Int], lowercased: Bool, filterSecrets: Bool) -> [String: Int] {
+        var cleaned: [String: Int] = [:]
+        for (rawKey, ts) in raw {
+            let trimmed = rawKey.trimmingCharactersSimple()
+            let key = lowercased ? TextConverter.lowercaseVietnamese(trimmed) : trimmed
+            guard !key.isEmpty, key.utf8.count <= ClipboardHistory.maxCloudItemUTF8Bytes else { continue }
+            if filterSecrets {
+                if ClipboardHistory.looksLikeSecret(key) || ClipboardItem(text: key, isPinned: true).kind == .otp {
+                    continue
+                }
+            }
+            cleaned[key] = max(cleaned[key] ?? 0, max(0, ts))
+        }
+        if cleaned.count <= maxTombstones { return cleaned }
+        let kept = cleaned.sorted {
+            if $0.value != $1.value { return $0.value > $1.value }
+            return $0.key < $1.key
+        }.prefix(maxTombstones)
+        var capped: [String: Int] = [:]
+        for (k, v) in kept { capped[k] = v }
+        return capped
+    }
+
+    private static func decodeIntMap(_ value: JSONValue?, field: String) throws -> [String: Int] {
+        guard let value else { return [:] }
+        guard case .object(let obj) = value else {
+            throw VitekBackupError.malformedJSON("\(field) must be object")
+        }
+        var out: [String: Int] = [:]
+        out.reserveCapacity(obj.count)
+        for (k, v) in obj {
+            guard case .int(let n) = v else {
+                throw VitekBackupError.malformedJSON("\(field).\(k) must be integer")
+            }
+            out[k] = max(0, n)
+        }
+        return out
+    }
+
+    private func appendIntMap(_ map: [String: Int], to out: inout String) {
+        let sortedKeys = map.keys.sorted()
+        out.append("{\n")
+        for (idx, key) in sortedKeys.enumerated() {
+            out.append("    \"")
+            appendEscaped(key, to: &out)
+            out.append("\": \(map[key] ?? 0)")
+            out.append(idx + 1 < sortedKeys.count ? ",\n" : "\n")
+        }
+        out.append("  }")
     }
 
     private static func decodeStringMap(_ value: JSONValue?, field: String) throws -> [String: String] {

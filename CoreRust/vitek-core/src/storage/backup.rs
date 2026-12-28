@@ -12,6 +12,7 @@ pub const MAX_PINNED: usize = 25;
 pub const MAX_ITEM_UTF8_BYTES: usize = 8192;
 pub const MAX_CLOUD_ITEM_UTF8_BYTES: usize = 2048;
 pub const MAX_ALIAS_CHARS: usize = 60;
+pub const MAX_TOMBSTONES: usize = 200;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BackupError {
@@ -36,6 +37,9 @@ pub struct VitekBackupBundle {
     pub shortcuts: BTreeMap<String, String>,
     pub custom_english_words: Vec<String>,
     pub pinned_clipboard: Vec<ClipboardSnippet>,
+    pub deleted_shortcuts: BTreeMap<String, i64>,
+    pub deleted_custom_english_words: BTreeMap<String, i64>,
+    pub deleted_pinned_clipboard: BTreeMap<String, i64>,
 }
 
 impl VitekBackupBundle {
@@ -47,6 +51,31 @@ impl VitekBackupBundle {
         custom_english_words: Vec<String>,
         pinned_clipboard: Vec<ClipboardSnippet>,
     ) -> Self {
+        Self::with_tombstones(
+            format_version,
+            exported_at,
+            settings,
+            shortcuts,
+            custom_english_words,
+            pinned_clipboard,
+            BTreeMap::new(),
+            BTreeMap::new(),
+            BTreeMap::new(),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_tombstones(
+        format_version: i32,
+        exported_at: i64,
+        settings: BTreeMap<String, String>,
+        shortcuts: BTreeMap<String, String>,
+        custom_english_words: Vec<String>,
+        pinned_clipboard: Vec<ClipboardSnippet>,
+        deleted_shortcuts: BTreeMap<String, i64>,
+        deleted_custom_english_words: BTreeMap<String, i64>,
+        deleted_pinned_clipboard: BTreeMap<String, i64>,
+    ) -> Self {
         Self {
             format_version,
             exported_at: exported_at.max(0),
@@ -54,6 +83,9 @@ impl VitekBackupBundle {
             shortcuts,
             custom_english_words: normalize_words(custom_english_words),
             pinned_clipboard: sanitize_pinned(pinned_clipboard),
+            deleted_shortcuts: sanitize_tombstones(deleted_shortcuts, false, false),
+            deleted_custom_english_words: sanitize_tombstones(deleted_custom_english_words, true, false),
+            deleted_pinned_clipboard: sanitize_tombstones(deleted_pinned_clipboard, false, true),
         }
     }
 
@@ -67,22 +99,60 @@ impl VitekBackupBundle {
             }
         }
 
-        let mut merged_shortcuts = local.shortcuts.clone();
-        for (k, v) in &incoming.shortcuts {
-            if incoming_wins || !merged_shortcuts.contains_key(k) {
+        let mut del_shortcuts = union_tombstones(&local.deleted_shortcuts, &incoming.deleted_shortcuts);
+        let mut merged_shortcuts = BTreeMap::new();
+        for (k, v) in &local.shortcuts {
+            let del_ts = del_shortcuts.get(k).copied().unwrap_or(-1);
+            if local.exported_at > del_ts {
                 merged_shortcuts.insert(k.clone(), v.clone());
             }
         }
+        for (k, v) in &incoming.shortcuts {
+            let del_ts = del_shortcuts.get(k).copied().unwrap_or(-1);
+            if incoming.exported_at > del_ts && (incoming_wins || !merged_shortcuts.contains_key(k)) {
+                merged_shortcuts.insert(k.clone(), v.clone());
+            }
+        }
+        for k in merged_shortcuts.keys() {
+            del_shortcuts.remove(k);
+        }
 
-        let mut all_words = local.custom_english_words.clone();
-        all_words.extend(incoming.custom_english_words.iter().cloned());
-        let merged_words = normalize_words(all_words);
+        let mut del_words =
+            union_tombstones(&local.deleted_custom_english_words, &incoming.deleted_custom_english_words);
+        let mut surviving_words = BTreeSet::new();
+        for w in &local.custom_english_words {
+            let del_ts = del_words.get(w).copied().unwrap_or(-1);
+            if local.exported_at > del_ts {
+                surviving_words.insert(w.clone());
+            }
+        }
+        for w in &incoming.custom_english_words {
+            let del_ts = del_words.get(w).copied().unwrap_or(-1);
+            if incoming.exported_at > del_ts {
+                surviving_words.insert(w.clone());
+            }
+        }
+        for w in &surviving_words {
+            del_words.remove(w);
+        }
+        let merged_words: Vec<String> = surviving_words.into_iter().collect();
 
+        let mut del_pinned =
+            union_tombstones(&local.deleted_pinned_clipboard, &incoming.deleted_pinned_clipboard);
         let mut by_text: HashMap<String, ClipboardSnippet> = HashMap::new();
         for item in sanitize_pinned(local.pinned_clipboard.clone()) {
-            by_text.insert(item.text.clone(), item);
+            let eff_ts = if item.timestamp > 0 { item.timestamp } else { local.exported_at };
+            let del_ts = del_pinned.get(&item.text).copied().unwrap_or(-1);
+            if eff_ts > del_ts {
+                by_text.insert(item.text.clone(), item);
+            }
         }
         for item in sanitize_pinned(incoming.pinned_clipboard.clone()) {
+            let eff_ts = if item.timestamp > 0 { item.timestamp } else { incoming.exported_at };
+            let del_ts = del_pinned.get(&item.text).copied().unwrap_or(-1);
+            if eff_ts <= del_ts {
+                continue;
+            }
             match by_text.get(&item.text) {
                 Some(existing) => {
                     if item.timestamp > existing.timestamp
@@ -96,17 +166,23 @@ impl VitekBackupBundle {
                 }
             }
         }
+        for text in by_text.keys() {
+            del_pinned.remove(text);
+        }
         let mut merged_pinned: Vec<ClipboardSnippet> = by_text.into_values().collect();
         merged_pinned.sort_by(|a, b| b.timestamp.cmp(&a.timestamp).then_with(|| a.text.cmp(&b.text)));
         merged_pinned.truncate(MAX_PINNED);
 
-        Self::new(
+        Self::with_tombstones(
             CURRENT_FORMAT_VERSION,
             local.exported_at.max(incoming.exported_at),
             merged_settings,
             merged_shortcuts,
             merged_words,
             merged_pinned,
+            del_shortcuts,
+            del_words,
+            del_pinned,
         )
     }
 
@@ -161,6 +237,21 @@ impl VitekBackupBundle {
                 }
             }
             out.push_str("  ]");
+        }
+        let del_shortcuts = sanitize_tombstones(self.deleted_shortcuts.clone(), false, false);
+        if !del_shortcuts.is_empty() {
+            out.push_str(",\n  \"deletedShortcuts\": ");
+            append_int_map(&del_shortcuts, &mut out);
+        }
+        let del_words = sanitize_tombstones(self.deleted_custom_english_words.clone(), true, false);
+        if !del_words.is_empty() {
+            out.push_str(",\n  \"deletedCustomEnglishWords\": ");
+            append_int_map(&del_words, &mut out);
+        }
+        let del_pinned = sanitize_tombstones(self.deleted_pinned_clipboard.clone(), false, true);
+        if !del_pinned.is_empty() {
+            out.push_str(",\n  \"deletedPinnedClipboard\": ");
+            append_int_map(&del_pinned, &mut out);
         }
         out.push_str("\n}\n");
         out
@@ -246,13 +337,20 @@ impl VitekBackupBundle {
             }
         }
 
-        Ok(Self::new(
+        let del_shortcuts = decode_int_map(map.get("deletedShortcuts"))?;
+        let del_words = decode_int_map(map.get("deletedCustomEnglishWords"))?;
+        let del_pinned = decode_int_map(map.get("deletedPinnedClipboard"))?;
+
+        Ok(Self::with_tombstones(
             format_version,
             exported_at,
             settings,
             shortcuts,
             words,
             pinned,
+            del_shortcuts,
+            del_words,
+            del_pinned,
         ))
     }
 }
@@ -382,6 +480,85 @@ fn sanitize_pinned(items: Vec<ClipboardSnippet>) -> Vec<ClipboardSnippet> {
         }
     }
     out
+}
+
+fn union_tombstones(a: &BTreeMap<String, i64>, b: &BTreeMap<String, i64>) -> BTreeMap<String, i64> {
+    let mut out = a.clone();
+    for (k, &v) in b {
+        let clamped = v.max(0);
+        let entry = out.entry(k.clone()).or_insert(0);
+        if clamped > *entry {
+            *entry = clamped;
+        }
+    }
+    out
+}
+
+fn sanitize_tombstones(
+    raw: BTreeMap<String, i64>,
+    lowercased: bool,
+    filter_secrets: bool,
+) -> BTreeMap<String, i64> {
+    let mut cleaned: BTreeMap<String, i64> = BTreeMap::new();
+    for (raw_key, ts) in raw {
+        let trimmed = raw_key.trim();
+        let key = if lowercased {
+            text_converter::lowercase_vietnamese(trimmed)
+        } else {
+            trimmed.to_string()
+        };
+        if key.is_empty() || key.len() > MAX_CLOUD_ITEM_UTF8_BYTES {
+            continue;
+        }
+        if filter_secrets && (looks_like_secret(&key) || looks_like_otp(&key)) {
+            continue;
+        }
+        let clamped = ts.max(0);
+        let entry = cleaned.entry(key).or_insert(0);
+        if clamped > *entry {
+            *entry = clamped;
+        }
+    }
+    if cleaned.len() <= MAX_TOMBSTONES {
+        return cleaned;
+    }
+    let mut entries: Vec<(String, i64)> = cleaned.into_iter().collect();
+    entries.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    entries.truncate(MAX_TOMBSTONES);
+    entries.into_iter().collect()
+}
+
+fn decode_int_map(val: Option<&JsonVal>) -> Result<BTreeMap<String, i64>, BackupError> {
+    let Some(v) = val else {
+        return Ok(BTreeMap::new());
+    };
+    let JsonVal::Object(obj) = v else {
+        return Err(BackupError::MalformedJson("expected object map"));
+    };
+    let mut out = BTreeMap::new();
+    for (k, val) in obj {
+        let JsonVal::Int(n) = val else {
+            return Err(BackupError::MalformedJson("map value must be integer"));
+        };
+        out.insert(k.clone(), (*n).max(0));
+    }
+    Ok(out)
+}
+
+fn append_int_map(map: &BTreeMap<String, i64>, out: &mut String) {
+    out.push_str("{\n");
+    let total = map.len();
+    for (idx, (k, v)) in map.iter().enumerate() {
+        out.push_str("    \"");
+        append_escaped(k, out);
+        out.push_str(&format!("\": {v}"));
+        if idx + 1 < total {
+            out.push_str(",\n");
+        } else {
+            out.push('\n');
+        }
+    }
+    out.push_str("  }");
 }
 
 fn decode_string_map(val: Option<&JsonVal>) -> Result<BTreeMap<String, String>, BackupError> {
@@ -717,5 +894,33 @@ mod tests {
         assert_eq!(merged.custom_english_words, vec!["rust", "swift"]);
         assert_eq!(merged.pinned_clipboard.len(), 2);
         assert_eq!(merged.pinned_clipboard[0].alias, "new");
+    }
+
+    #[test]
+    fn tombstones_prevent_resurrection_and_clear_on_newer_recreation() {
+        let older = VitekBackupBundle::decode(
+            r#"{"formatVersion":1,"exportedAt":100,"shortcuts":{"old":"giá trị cũ","keep":"ok"},"customEnglishWords":["legacy","vitek"],"pinnedClipboard":[{"text":"Snippet cũ","alias":"cũ","ts":90}]}"#,
+        )
+        .unwrap();
+        let deleter = VitekBackupBundle::decode(
+            r#"{"formatVersion":1,"exportedAt":150,"deletedShortcuts":{"old":150},"deletedCustomEnglishWords":{"Legacy":150},"deletedPinnedClipboard":{"Snippet cũ":150}}"#,
+        )
+        .unwrap();
+        let merged = VitekBackupBundle::merge(&older, &deleter);
+        assert!(!merged.shortcuts.contains_key("old"));
+        assert_eq!(merged.shortcuts.get("keep").map(String::as_str), Some("ok"));
+        assert_eq!(merged.custom_english_words, vec!["vitek"]);
+        assert!(merged.pinned_clipboard.is_empty());
+        assert!(merged.encode().contains("\"deletedShortcuts\""));
+
+        let recreated = VitekBackupBundle::decode(
+            r#"{"formatVersion":1,"exportedAt":250,"shortcuts":{"old":"giá trị mới"},"customEnglishWords":["legacy"],"pinnedClipboard":[{"text":"Snippet cũ","alias":"mới","ts":250}]}"#,
+        )
+        .unwrap();
+        let after = VitekBackupBundle::merge(&merged, &recreated);
+        assert_eq!(after.shortcuts.get("old").map(String::as_str), Some("giá trị mới"));
+        assert_eq!(after.custom_english_words, vec!["legacy", "vitek"]);
+        assert_eq!(after.pinned_clipboard.len(), 1);
+        assert!(!after.encode().contains("deletedShortcuts"));
     }
 }

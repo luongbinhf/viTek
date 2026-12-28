@@ -114,5 +114,46 @@ import VitekSession
         #expect(merged.customEnglishWords == ["rust", "swift", "vitek"])
         #expect(merged.pinnedClipboard.map(\.text) == ["Mẫu email A", "Mẫu email C", "Mẫu email B"])
         #expect(merged.pinnedClipboard[0].alias == "A mới")
+        #expect(!merged.encode().contains("deletedShortcuts"))
+    }
+
+    @Test func tombstonesPreventResurrectionAndClearOnNewerRecreation() throws {
+        let older = VitekBackupBundle(
+            exportedAt: 100,
+            shortcuts: ["old": "giá trị cũ", "keep": "ok"],
+            customEnglishWords: ["legacy", "vitek"],
+            pinnedClipboard: [
+                ClipboardItem(text: "Snippet cũ", alias: "cũ", isPinned: true, timestamp: 90),
+            ]
+        )
+        let deleter = VitekBackupBundle(
+            exportedAt: 150,
+            deletedShortcuts: ["old": 150],
+            deletedCustomEnglishWords: ["Legacy": 150],
+            deletedPinnedClipboard: ["Snippet cũ": 150, "482910": 150]
+        )
+        let merged = VitekBackupBundle.merge(local: older, incoming: deleter)
+        #expect(merged.shortcuts["old"] == nil)
+        #expect(merged.shortcuts["keep"] == "ok")
+        #expect(merged.customEnglishWords == ["vitek"])
+        #expect(merged.pinnedClipboard.isEmpty)
+        let encodedMerged = merged.encode()
+        #expect(encodedMerged.contains("\"deletedShortcuts\""))
+        #expect(!encodedMerged.contains("482910"))
+
+        let recreated = VitekBackupBundle(
+            exportedAt: 250,
+            shortcuts: ["old": "giá trị mới"],
+            customEnglishWords: ["legacy"],
+            pinnedClipboard: [
+                ClipboardItem(text: "Snippet cũ", alias: "mới", isPinned: true, timestamp: 250),
+            ]
+        )
+        let after = VitekBackupBundle.merge(local: merged, incoming: recreated)
+        #expect(after.shortcuts["old"] == "giá trị mới")
+        #expect(after.customEnglishWords == ["legacy", "vitek"])
+        #expect(after.pinnedClipboard.count == 1)
+        #expect(!after.encode().contains("deletedShortcuts"))
+        #expect(try VitekBackupBundle.decode(encodedMerged) == merged)
     }
 }

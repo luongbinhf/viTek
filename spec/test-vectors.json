@@ -17,6 +17,22 @@
       "name" : "merge_timestamp_precedence"
     },
     {
+      "expected" : "{\n  \"formatVersion\": 1,\n  \"exportedAt\": 150,\n  \"settings\": {},\n  \"shortcuts\": {\n    \"keep\": \"ok\"\n  },\n  \"customEnglishWords\": [\n    \"vitek\"\n  ],\n  \"pinnedClipboard\": [],\n  \"deletedShortcuts\": {\n    \"old\": 150\n  },\n  \"deletedCustomEnglishWords\": {\n    \"legacy\": 150\n  },\n  \"deletedPinnedClipboard\": {\n    \"Snippet cũ\": 150\n  }\n}\n",
+      "expectedValid" : true,
+      "incoming" : "{\"formatVersion\":1,\"exportedAt\":150,\"deletedShortcuts\":{\"old\":150},\"deletedCustomEnglishWords\":{\"Legacy\":150},\"deletedPinnedClipboard\":{\"Snippet cũ\":150}}",
+      "input" : "{\"formatVersion\":1,\"exportedAt\":100,\"shortcuts\":{\"old\":\"cũ\",\"keep\":\"ok\"},\"customEnglishWords\":[\"legacy\",\"vitek\"],\"pinnedClipboard\":[{\"text\":\"Snippet cũ\",\"alias\":\"cũ\",\"ts\":90}]}",
+      "kind" : "merge",
+      "name" : "merge_tombstone_no_resurrection"
+    },
+    {
+      "expected" : "{\n  \"formatVersion\": 1,\n  \"exportedAt\": 250,\n  \"settings\": {},\n  \"shortcuts\": {\n    \"keep\": \"ok\",\n    \"old\": \"mới\"\n  },\n  \"customEnglishWords\": [\n    \"legacy\",\n    \"vitek\"\n  ],\n  \"pinnedClipboard\": [\n    {\"text\": \"Snippet cũ\", \"alias\": \"mới\", \"ts\": 250}\n  ]\n}\n",
+      "expectedValid" : true,
+      "incoming" : "{\"formatVersion\":1,\"exportedAt\":250,\"shortcuts\":{\"old\":\"mới\"},\"customEnglishWords\":[\"legacy\"],\"pinnedClipboard\":[{\"text\":\"Snippet cũ\",\"alias\":\"mới\",\"ts\":250}]}",
+      "input" : "{\n  \"formatVersion\": 1,\n  \"exportedAt\": 150,\n  \"settings\": {},\n  \"shortcuts\": {\n    \"keep\": \"ok\"\n  },\n  \"customEnglishWords\": [\n    \"vitek\"\n  ],\n  \"pinnedClipboard\": [],\n  \"deletedShortcuts\": {\n    \"old\": 150\n  },\n  \"deletedCustomEnglishWords\": {\n    \"legacy\": 150\n  },\n  \"deletedPinnedClipboard\": {\n    \"Snippet cũ\": 150\n  }\n}\n",
+      "kind" : "merge",
+      "name" : "merge_newer_recreation_clears_tombstone"
+    },
+    {
       "expectedValid" : false,
       "input" : "{\"formatVersion\":99}",
       "kind" : "reject",
