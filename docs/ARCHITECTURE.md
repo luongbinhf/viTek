@@ -11,7 +11,7 @@ viTek là bộ gõ tiếng Việt theo kiến trúc đích **Spec-Locked Dual-Co
 2. **Engine là hàm thuần.** Engine không biết gì về macOS, iOS, sự kiện hay luồng. Nó nhận ký tự và trả lại chữ. Mọi quyết định "từ này là gì" nằm ở engine, nên kiểm thử được hoàn toàn bằng `swift test` mà không cần host.
 3. **Logic soạn thảo nằm ở lõi/session, host thực thi lệnh.** Các quyết định từ vựng, chính tả, gõ tắt, `{{cursor}}`, chế độ ngôn ngữ (`LanguageModeResolver`) và các policy chạm (`TouchInputRouter`) nằm trong `VitekSession` để kiểm thử bằng `swift test`. Trên macOS `DocumentSession` sở hữu giao dịch sửa chữ và `HostCommand`; trên iOS `KeyboardViewController` áp `HostCommand` qua `UITextDocumentProxy` (kèm các panel chrome như emoji/clipboard của extension).
 4. **Sửa văn bản có xác minh.** `DocumentSession` chèn chữ đã chốt bằng `insertText` khi đọc lại được vùng chọn và chữ đang sở hữu. Mỗi phím kiểm lại con trỏ, vùng chọn và văn bản; các ô tìm kiếm vì thế nhận chữ trước Space, không phải chờ hết composition. Ứng dụng không đọc được từ đầu dùng marked text làm đường tương thích. Không Backspace giả hay phát lại phím. Đường nhập chữ không cần quyền Trợ năng. Khi quyền hệ thống hiện có cho phép, một CGEventTap chỉ nhận `flagsChanged`, trả nguyên sự kiện và đếm lần nhấn Command trên luồng riêng; IMK dùng định danh này một lần để chốt trước shortcut, kể cả khi đã nhả nhanh, đồng thời bỏ callback trùng đến muộn. Tap không nhận phím chữ và không gọi client; nếu không tạo được tap, dùng đường an toàn chỉ chốt khi Command còn giữ. Quyền Trợ năng còn hỗ trợ vị trí thanh gợi ý (tap chạy ở chế độ `.listenOnly` và tự retry sau khi được cấp quyền). Không đoán vùng thay thế khi mất readback giữa từ.
-5. **Kiến trúc Spec-Locked Dual-Core.** Hệ sinh thái Apple (`macOS`, `iOS`, `iPadOS`) chạy 100% Swift 6 Native (`SWIFT_STRICT_CONCURRENCY = complete`, SwiftPM, XcodeGen) không FFI. Linux, Windows và Android dùng chung lõi Rust thuần `std` (`CoreRust/vitek-core`, 0 dependency, ~814 KB stripped) xuất C11 ABI v1 (`vitek_core.h`), khoá tương đương 100% bằng `spec/test-vectors.json` (1.057 vector).
+5. **Kiến trúc Spec-Locked Dual-Core.** Hệ sinh thái Apple (`macOS`, `iOS`, `iPadOS`) chạy 100% Swift 6 Native (`SWIFT_STRICT_CONCURRENCY = complete`, SwiftPM, XcodeGen) không FFI. Linux, Windows và Android dùng chung lõi Rust thuần `std` (`CoreRust/vitek-core`, 0 dependency, ~959 KB stripped) xuất C11 ABI v1 (`vitek_core.h`), khoá tương đương 100% bằng `spec/test-vectors.json` (1.096 vector).
 6. **Kiểm thử trước khi tin.** Mỗi quy tắc chính tả có ca kiểm thử do chính dự án viết. Một hành vi chưa có test thì coi như chưa có.
 
 ## 2. Kiến trúc
@@ -208,3 +208,13 @@ Nhập và xuất trong tab Gõ tắt của cửa sổ cài đặt (`ShortcutFil
 Bộ cài GUI và `scripts/install_dev.sh` dùng chung `Installation.update`: kiểm payload trước, chuyển sang nguồn ASCII nếu cần, yêu cầu tiến trình cũ dừng bình thường, chờ dừng thành công rồi thay bundle nguyên tử. Không force-kill bộ gõ hoặc `TextInputMenuAgent`, không xóa bundle đang chạy trước khi bản mới sẵn sàng. Công cụ cài dòng lệnh báo lỗi với exit code, không để lỗi Swift thoát lên thành crash.
 
 Đăng ký/bật/chọn nguồn nhập phải kiểm OSStatus. Sau chọn, `InputMethodConnection` dùng nonce mới, phiên bản và đường dẫn bundle để kiểm server đang trả lời, có giới hạn thời gian và hủy được. Phản hồi đi qua distributed notifications; công cụ CLI phải phục vụ run loop để nhận chúng. Đây là xác nhận tiến trình server, không thay thế kiểm phím trong từng ứng dụng. Ô mật khẩu/ô hạn chế nguồn nhập và client bên thứ ba giữ kết nối cũ vẫn cần kiểm riêng; không tuyên bố đã sửa mọi nguyên nhân viTek bị xám.
+
+## 12. Tổ chức Thư mục theo Miền Chức năng
+
+| Module | Thư mục con |
+|---|---|
+| `Sources/VitekSession/` | `Session/`, `Prediction/`, `NLP/`, `Shortcuts/`, `English/`, `Storage/` |
+| `Tests/VitekSessionTests/` | `Session/`, `Prediction/`, `NLP/`, `Shortcuts/`, `Storage/` |
+| `CoreRust/vitek-core/src/` | `lib.rs`, `ffi.rs`, `generated_data.rs`, `engine/`, `session/`, `nlp/`, `storage/` (dùng `#[path = "..."]` giữ nguyên đường dẫn crate công khai) |
+| `Apps/macOS/viTek/` | `main.swift`, `Info.plist`, bundle resources + `Controller/`, `Panels/`, `Settings/`, `Writing/` |
+| `Apps/Shared/` | `Localizable.xcstrings`, `PrivacyInfo.xcprivacy`, `BrandMascot.png`, `Models/` + `Brand/`, `Settings/`, `Intelligence/`, `Intents/` |
