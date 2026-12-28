@@ -4,6 +4,20 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val vitekVersionName = (project.findProperty("vitekVersionName") as String?) ?: "20261128.1.1"
+val vitekVersionCode = (project.findProperty("vitekVersionCode") as String?)?.toIntOrNull() ?: 1
+
+val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH").orEmpty()
+val releaseKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD").orEmpty()
+val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS").orEmpty()
+val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD").orEmpty()
+val hasReleaseSigning =
+    releaseKeystorePath.isNotEmpty() &&
+        releaseKeystorePassword.isNotEmpty() &&
+        releaseKeyAlias.isNotEmpty() &&
+        releaseKeyPassword.isNotEmpty() &&
+        file(releaseKeystorePath).exists()
+
 android {
     namespace = "io.github.luongbinhf.vitek"
     compileSdk = 35
@@ -12,8 +26,8 @@ android {
         applicationId = "io.github.luongbinhf.vitek"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "20261128.1.1"
+        versionCode = vitekVersionCode
+        versionName = vitekVersionName
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -52,10 +66,28 @@ android {
         jvmTarget = "17"
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 }

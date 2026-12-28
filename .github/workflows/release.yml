@@ -10,14 +10,17 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    name: Build & Publish viTek macOS DMG and verify iOS
+  build-macos:
+    name: Build macOS DMG & verify iOS
     runs-on: macos-26
     timeout-minutes: 40
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Verify version, tag match, and Swift tests
+        id: ver
         env:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
@@ -27,6 +30,7 @@ jobs:
             echo "::error::Tag '$REF_NAME' does not match VERSION '$version'."
             exit 1
           fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           swift test -Xswiftc -warnings-as-errors
           swift run -c release vitek-eval
           swift run -c release vitek-bench
@@ -81,15 +85,321 @@ jobs:
       - name: Verify iOS Simulator Release build & App Store checks
         run: scripts/verify_appstore.sh
 
+      - name: Upload macOS release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          retention-days: 1
+          path: |
+            dist/viTek-*.dmg
+            dist/viTek-*.dmg.sha256
+            dist/vitek.rb
+
+  build-linux:
+    name: Build Linux fcitx5-vitek package
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify version and tag match
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version="$(scripts/version.sh check)"
+          if [[ "$REF_TYPE" == "tag" && "$REF_NAME" != "$version" ]]; then
+            echo "::error::Tag '$REF_NAME' does not match VERSION '$version'."
+            exit 1
+          fi
+
+      - name: Install Fcitx5 & CMake build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev
+
+      - name: Verify & test Rust core and fcitx5-vitek addon
+        run: scripts/verify_linux_fcitx5.sh --require-fcitx5
+
+      - name: Stage & archive fcitx5-vitek tarball
+        run: |
+          version="$(scripts/version.sh check)"
+          pkg_name="fcitx5-vitek-$version-linux-x86_64"
+          stage="$RUNNER_TEMP/stage-linux"
+          mkdir -p "$stage/$pkg_name" dist
+
+          cmake -S Apps/linux/fcitx5-vitek -B build-linux -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DVITEK_BUILD_FCITX5_ADDON=ON \
+            -DVITEK_CORE_LIB_DIR="$PWD/CoreRust/target/release"
+          cmake --build build-linux
+          DESTDIR="$stage/$pkg_name" cmake --install build-linux
+
+          cp LICENSE "$stage/$pkg_name/LICENSE"
+          cp Apps/linux/fcitx5-vitek/README.md "$stage/$pkg_name/README.md"
+          cat > "$stage/$pkg_name/install.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          DIR="$(cd "$(dirname "$0")" && pwd)"
+          if [[ -n "${PREFIX:-}" ]]; then
+            DEST="$PREFIX"
+          elif [[ "$(id -u)" -eq 0 ]]; then
+            DEST="/usr"
+          else
+            DEST="$HOME/.local"
+          fi
+          mkdir -p "$DEST"
+          cp -r "$DIR/usr/"* "$DEST/"
+          echo "Installed fcitx5-vitek into $DEST. Run 'fcitx5 -r' to reload Fcitx5."
+          EOF
+          chmod +x "$stage/$pkg_name/install.sh"
+
+          archive="viTek-$version-linux-x86_64-fcitx5.tar.gz"
+          tar -C "$stage" -czf "dist/$archive" "$pkg_name"
+          (cd dist && sha256sum "$archive" > "$archive.sha256")
+          ls -lh dist/
+
+      - name: Upload Linux release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          retention-days: 1
+          path: |
+            dist/viTek-*-linux-x86_64-fcitx5.tar.gz
+            dist/viTek-*-linux-x86_64-fcitx5.tar.gz.sha256
+
+  build-windows:
+    name: Build Windows TSF COM DLL archive
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify version, tag match, and generated Rust data
+        shell: bash
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version="$(scripts/version.sh check)"
+          if [[ "$REF_TYPE" == "tag" && "$REF_NAME" != "$version" ]]; then
+            echo "::error::Tag '$REF_NAME' does not match VERSION '$version'."
+            exit 1
+          fi
+          python3 -I scripts/generate_rust_data.py --check
+
+      - name: Test Rust core & build Windows TSF DLL
+        shell: pwsh
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo test --release --manifest-path CoreRust/Cargo.toml
+          cargo build --release --manifest-path CoreRust/Cargo.toml -p vitek-core
+          cmake -S Apps/windows/vitek-tsf -B build-tsf -A x64
+          cmake --build build-tsf --config Release
+          ctest --test-dir build-tsf -C Release --output-on-failure --timeout 60
+
+      - name: Stage & zip Windows TSF package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content -Raw VERSION).Trim()
+          $pkgDir = Join-Path $env:RUNNER_TEMP "stage-windows/viTek-$version-win-x64"
+          New-Item -ItemType Directory -Force -Path $pkgDir, "dist" | Out-Null
+
+          Copy-Item "build-tsf/Release/vitek_tsf.dll" $pkgDir
+          Copy-Item "build-tsf/Release/vitek_core.dll" $pkgDir
+          Copy-Item "LICENSE" (Join-Path $pkgDir "LICENSE")
+          Copy-Item "Apps/windows/vitek-tsf/README.md" (Join-Path $pkgDir "README.md")
+
+          @'
+          $ErrorActionPreference = 'Stop'
+          regsvr32 /s "$PSScriptRoot\vitek_tsf.dll"
+          Write-Host "Registered viTek TSF input method ($PSScriptRoot\vitek_tsf.dll)."
+          '@ | Set-Content -Path (Join-Path $pkgDir "install.ps1") -Encoding utf8NoBOM
+
+          @'
+          $ErrorActionPreference = 'Stop'
+          regsvr32 /u /s "$PSScriptRoot\vitek_tsf.dll"
+          Write-Host "Unregistered viTek TSF input method."
+          '@ | Set-Content -Path (Join-Path $pkgDir "uninstall.ps1") -Encoding utf8NoBOM
+
+          $archive = "viTek-$version-win-x64.zip"
+          $zipPath = Join-Path "dist" $archive
+          Compress-Archive -Path "$pkgDir/*" -DestinationPath $zipPath -Force
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText((Join-Path "dist" "$archive.sha256"), "$hash  $archive`n", (New-Object System.Text.UTF8Encoding($false)))
+          Get-Item "dist/$archive", "dist/$archive.sha256" | Select-Object Name, Length
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          retention-days: 1
+          path: |
+            dist/viTek-*-win-x64.zip
+            dist/viTek-*-win-x64.zip.sha256
+
+  build-android:
+    name: Build Android APK (arm64-v8a, armeabi-v7a, x86_64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify version, tag match, and compute Android versionCode
+        id: ver
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version="$(scripts/version.sh check)"
+          if [[ "$REF_TYPE" == "tag" && "$REF_NAME" != "$version" ]]; then
+            echo "::error::Tag '$REF_NAME' does not match VERSION '$version'."
+            exit 1
+          fi
+          read -r android_name android_code < <(python3 - "$version" <<'PY'
+          import sys
+          ymd, minor, build = (int(x) for x in sys.argv[1].split('.'))
+          print(f"{ymd}.{minor}.{build}", (ymd - 20260000) * 10000 + minor * 1000 + build)
+          PY
+          )
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "android_name=$android_name" >> "$GITHUB_OUTPUT"
+          echo "android_code=$android_code" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Install Android SDK 35, CMake 3.22.1 & NDK 27.2.12479018
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" "ndk;27.2.12479018"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Run Android JNI JVM smoke test
+        run: scripts/verify_android_jni.sh
+
+      - name: Cross-compile Rust core for Android ABIs
+        run: bash Apps/android/scripts/build_rust_android.sh
+
+      - name: Assemble Android release APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_NAME: ${{ steps.ver.outputs.android_name }}
+          ANDROID_CODE: ${{ steps.ver.outputs.android_code }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          if [[ -n "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/vitek-release.jks"
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/vitek-release.jks"
+          fi
+          gradle -p Apps/android assembleRelease \
+            -PvitekVersionName="$ANDROID_NAME" \
+            -PvitekVersionCode="$ANDROID_CODE" \
+            --no-daemon
+          mkdir -p dist
+          out_dir="Apps/android/app/build/outputs/apk/release"
+          if [[ -f "$out_dir/app-release.apk" ]]; then
+            apk="viTek-$VERSION-android.apk"
+            cp "$out_dir/app-release.apk" "dist/$apk"
+          elif [[ -f "$out_dir/app-release-unsigned.apk" ]]; then
+            apk="viTek-$VERSION-android-unsigned.apk"
+            cp "$out_dir/app-release-unsigned.apk" "dist/$apk"
+          else
+            echo "::error::Expected APK not found under $out_dir"
+            ls -la "$out_dir" || true
+            exit 1
+          fi
+          (cd dist && sha256sum "$apk" > "$apk.sha256")
+          echo "apk_path=dist/$apk" >> "$GITHUB_ENV"
+
+      - name: Verify APK native ABIs and zero INTERNET permission
+        run: |
+          contents="$(unzip -l "$apk_path")"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            grep -q "lib/$abi/libvitek_core.so" <<< "$contents" || { echo "::error::Missing lib/$abi/libvitek_core.so"; exit 1; }
+            grep -q "lib/$abi/libvitek_jni.so" <<< "$contents" || { echo "::error::Missing lib/$abi/libvitek_jni.so"; exit 1; }
+          done
+          perms="$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump permissions "$apk_path")"
+          echo "$perms"
+          if grep -q "android.permission.INTERNET" <<< "$perms"; then
+            echo "::error::Offline violation: android.permission.INTERNET found in APK!"
+            exit 1
+          fi
+          ls -lh dist/
+
+      - name: Upload Android release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          retention-days: 1
+          path: |
+            dist/viTek-*-android*.apk
+            dist/viTek-*-android*.apk.sha256
+
+  publish:
+    name: Publish multi-platform release artifacts
+    needs: [build-macos, build-linux, build-windows, build-android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all platform release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Generate combined SHA256SUMS.txt
+        run: |
+          (cd dist && cat $(ls -1 *.sha256 | sort) > SHA256SUMS.txt)
+          ls -lh dist/
+          cat dist/SHA256SUMS.txt
+
       - name: Upload dry-run artifacts (workflow_dispatch only)
         if: ${{ github.ref_type != 'tag' }}
         uses: actions/upload-artifact@v4
         with:
           name: vitek-release-dryrun
-          path: |
-            dist/viTek-*.dmg
-            dist/viTek-*.dmg.sha256
-            dist/vitek.rb
+          retention-days: 14
+          path: dist/*
+
+      - name: Write dry-run summary
+        if: ${{ github.ref_type != 'tag' }}
+        run: |
+          {
+            echo "### viTek Multi-Platform Release Dry-Run"
+            echo ""
+            echo "| File | Size |"
+            echo "|---|---|"
+            for f in dist/*; do
+              echo "| \`$(basename "$f")\` | $(du -h "$f" | awk '{print $1}') |"
+            done
+            echo ""
+            echo '```text'
+            cat dist/SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish immutable GitHub Release (tag pushes only)
         if: ${{ github.ref_type == 'tag' }}
@@ -97,15 +407,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          version="$(scripts/version.sh check)"
+          version="${{ needs.build-macos.outputs.version }}"
           if gh release view "$version" >/dev/null 2>&1; then
-            echo "::error::Release '$version' already exists; refusing to --clobber published DMG/SHA-256 assets. Bump VERSION and create a new tag."
+            echo "::error::Release '$version' already exists; refusing to --clobber published release assets. Bump VERSION and create a new tag."
             exit 1
           fi
-          gh release create "$version" \
-            "dist/viTek-$version.dmg" \
-            "dist/viTek-$version.dmg.sha256" \
-            "dist/vitek.rb" \
+          gh release create "$version" dist/* \
             --title "viTek $version" \
             --generate-notes
           # Verify the published Cask download URL is reachable (HTTP 200).
@@ -117,7 +424,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(scripts/version.sh check)"
+          version="${{ needs.build-macos.outputs.version }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main
