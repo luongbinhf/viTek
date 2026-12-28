@@ -36,6 +36,16 @@ public enum Suggestions {
         return word
     }
 
+    /// Formatter for a candidate already verified against `prefix` by `PredictionLexicon`.
+    @inline(__always)
+    static func formatVerifiedMatch(_ word: String, lowerWord: String, lowerPrefix: String,
+                                    capitalise: Bool, uppercase: Bool) -> String? {
+        if !lowerPrefix.isEmpty && lowerWord == lowerPrefix { return nil }
+        if uppercase { return word.uppercased() }
+        if capitalise { return word.prefix(1).uppercased() + word.dropFirst() }
+        return word
+    }
+
     /// Letters (including decomposed accents), digits and common technical-token separators.
     /// Scalar validation also rejects invisible format/control characters inside a grapheme.
     static func isToken(_ word: String) -> Bool {

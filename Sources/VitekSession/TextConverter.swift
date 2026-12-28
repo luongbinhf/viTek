@@ -23,6 +23,8 @@ public enum TextConverter {
         case traditionalToneStyle
         case urlSlug
         case numberToVietnameseWords
+        case proofreadSpelling
+        case polishVietnameseSentence
     }
 
     public static func convert(_ text: String, mode: LegacyEncoding) -> String {
@@ -44,6 +46,16 @@ public enum TextConverter {
         case .traditionalToneStyle: normalizeToneStyle(text, style: .traditional)
         case .urlSlug: makeURLSlug(text)
         case .numberToVietnameseWords: VietnameseNumbers.convertNumbersInText(text)
+        case .proofreadSpelling: HomophoneHints.proofread(normalizeNFC(text))
+        case .polishVietnameseSentence:
+            SmartPunctuation.autoPunctuatePassage(
+                normalizeToneStyle(
+                    HomophoneHints.proofread(
+                        TeencodeNormalizer.normalize(normalizeNFC(text))
+                    ),
+                    style: .modern
+                )
+            )
         }
     }
 

@@ -173,4 +173,24 @@ import VitekSession
             #expect(WordPrediction.words(context: "ngư", prefix: "ngư") == expected)
         }
     }
+
+    @Test func homophoneProofreadAndPolishSentence() {
+        // 2-word, 3-word, mixed case, punctuation, whitespace, URL/email/code preservation
+        #expect(HomophoneHints.proofread("Chỉnh chu và chia sẽ.") == "Chỉn chu và chia sẻ.")
+        #expect(HomophoneHints.proofread("Vô Hình Chung") == "Vô Hình Trung")
+        #expect(HomophoneHints.proofread("XẮP XẾP HỒ XƠ") == "SẮP XẾP HỒ SƠ")
+        #expect(HomophoneHints.proofread("Xem https://example.com/su_ly và user@example.com — dải quyết ngay!")
+            == "Xem https://example.com/su_ly và user@example.com — giải quyết ngay!")
+        #expect(HomophoneHints.proofread("  cần  sử lý,  suất sắc  ") == "  cần  xử lý,  xuất sắc  ")
+        // Punctuation inside phrase blocks false joining
+        #expect(HomophoneHints.proofread("sử, lý") == "sử, lý")
+        // Clean prose unchanged
+        let clean = "Hệ thống xử lý dữ liệu hoạt động chính xác và luôn sẵn sàng chia sẻ kinh nghiệm."
+        #expect(HomophoneHints.proofread(clean) == clean)
+        // Complete-sentence offline polish
+        #expect(TextConverter.convert("mng ơi hnay ko chỉnh chu", mode: .polishVietnameseSentence)
+            == "Mọi người ơi hôm nay không chỉn chu.")
+        #expect(TextConverter.convert("bạn khỏe ko", mode: .polishVietnameseSentence)
+            == "Bạn khoẻ không?")
+    }
 }

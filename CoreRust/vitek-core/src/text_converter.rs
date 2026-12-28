@@ -7,6 +7,7 @@ use crate::diacritic_restorer;
 use crate::english_words::CommonEnglishWords;
 use crate::engine::VitekEngine;
 use crate::options::ToneStyle;
+use crate::prediction;
 use crate::session::{HostCommand, HostEvent, InputSession};
 use crate::smart_punctuation;
 use crate::spelling;
@@ -33,6 +34,8 @@ pub enum LegacyEncoding {
     TraditionalToneStyle = 14,
     UrlSlug = 15,
     NumberToVietnameseWords = 16,
+    ProofreadSpelling = 17,
+    PolishVietnameseSentence = 18,
 }
 
 impl LegacyEncoding {
@@ -55,6 +58,8 @@ impl LegacyEncoding {
             14 => Some(Self::TraditionalToneStyle),
             15 => Some(Self::UrlSlug),
             16 => Some(Self::NumberToVietnameseWords),
+            17 => Some(Self::ProofreadSpelling),
+            18 => Some(Self::PolishVietnameseSentence),
             _ => None,
         }
     }
@@ -79,6 +84,14 @@ pub fn convert(text: &str, mode: LegacyEncoding) -> String {
         LegacyEncoding::TraditionalToneStyle => normalize_tone_style(text, ToneStyle::Traditional),
         LegacyEncoding::UrlSlug => make_url_slug(text),
         LegacyEncoding::NumberToVietnameseWords => vietnamese_numbers::convert_numbers_in_text(text),
+        LegacyEncoding::ProofreadSpelling => prediction::proofread_homophones(&normalize_nfc(text)),
+        LegacyEncoding::PolishVietnameseSentence => {
+            let nfc = normalize_nfc(text);
+            let norm = teencode::normalize(&nfc, teencode::TeencodeOptions::default());
+            let fixed = prediction::proofread_homophones(&norm);
+            let toned = normalize_tone_style(&fixed, ToneStyle::Modern);
+            smart_punctuation::auto_punctuate_passage(&toned)
+        }
     }
 }
 

@@ -28,6 +28,7 @@ const NON_QUESTION_PHRASES: &[&str] = &[
     "sao cung duoc", "nao cung duoc", "di dau cung", "o dau cung", "lam gi cung",
     "bat ke", "bat cu", "mien sao", "dieu gi do", "cai gi do", "o dau do",
     "noi dau do", "can gi cu", "co gi cu", "muon gi cu", "lam gi cu",
+    "khong he", "chua tung",
 ];
 
 const INDIRECT_UNCERTAINTY_OPENERS: &[&str] = &[
@@ -54,9 +55,10 @@ const CHOICE_PREV_REJECT: &[&str] = &[
 ];
 
 const CHOICE_NEXT_REJECT: &[&str] = &[
-    "qua", "lam", "that", "tuyet", "ho", "di", "lam", "gap", "bi", "quen", "dung",
+    "qua", "lam", "that", "tuyet", "ho", "di", "gap", "bi", "quen", "dung",
     "xem", "nghe", "noi", "an", "uong", "ngu", "ngoi", "den", "ve", "mac", "phai",
     "co", "duoc", "nhung", "ma", "va", "nen", "vi", "khi", "luc", "o", "trong", "tren",
+    "ke", "doc", "viet", "giup", "hoi", "lo",
 ];
 
 const QUESTION_PHRASES: &[&str] = &[
@@ -67,7 +69,7 @@ const QUESTION_PHRASES: &[&str] = &[
     "co phai", "phai khong", "duoc khong", "dung khong", "on khong", "tien khong",
     "ranh khong", "kip khong", "can khong", "thich khong", "biet khong", "nho khong",
     "chac khong", "hay khong", "hay chua", "xong chua", "duoc chua", "on chua",
-    "ve chua", "toi chua", "den chua", "co gi", "lam gi", "cai gi", "chuyen gi",
+    "ve chua", "den chua", "co gi", "lam gi", "cai gi", "chuyen gi",
     "viec gi", "van de gi", "ai vay", "ai the", "ai day", "ai do", "cua ai", "voi ai",
     "di dau", "tu dau", "den dau", "toi dau", "cai nao", "ben nao", "nguoi nao", "cho nao",
     "that sao", "the sao", "vay sao", "sao vay", "sao the", "sao lai", "sao khong",
@@ -314,10 +316,13 @@ pub fn is_likely_vietnamese_question(text: &str) -> bool {
     // 8. Direct interrogative words inside short clauses
     if tokens.len() <= 12 {
         if has_accents {
-            if raw_tokens.iter().any(|t| t == "đâu" || t == "gì") {
+            if raw_tokens.iter().any(|t| t == "đâu" || t == "gì") || core_raw_last == "nào" {
                 return true;
             }
-        } else if tokens.iter().any(|t| t == "gi") {
+        } else if tokens.iter().any(|t| t == "gi") || core_last == "nao" {
+            return true;
+        }
+        if core_last == "ai" {
             return true;
         }
         if matches!(tokens[0].as_str(), "ai" | "sao" | "may") {

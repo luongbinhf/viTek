@@ -235,6 +235,7 @@ public enum HomophoneHints {
         "lổi kỹ thuật": "lỗi kỹ thuật",
         "lổi hệ thống": "lỗi hệ thống",
         "sữa lỗi": "sửa lỗi",
+        "sửa chửa": "sửa chữa",
         "sữa chữa": "sửa chữa",
         "sữa đổi": "sửa đổi",
         "sữa sang": "sửa sang",
@@ -408,6 +409,157 @@ public enum HomophoneHints {
         }
         return nil
     }
+
+    private static let leadingPunctuation: Set<Character> = Set("([{\"'“‘«—-")
+    private static let trailingPunctuation: Set<Character> = Set(",.!?;:)]}\"'”’»…")
+
+    private struct TokenSlice {
+        let raw: String
+        let leading: String
+        let core: String
+        let trailing: String
+        let eligible: Bool
+    }
+
+    private static func splitToken(_ token: String) -> TokenSlice {
+        if token.contains("://") || token.contains("@") || token.contains("/") ||
+           token.contains("\\") || token.contains("_") || token.contains("$") ||
+           token.contains(where: { $0.isASCII && $0.isNumber }) {
+            return TokenSlice(raw: token, leading: "", core: "", trailing: "", eligible: false)
+        }
+        var start = token.startIndex
+        var end = token.endIndex
+        while start < end, leadingPunctuation.contains(token[start]) {
+            start = token.index(after: start)
+        }
+        while end > start {
+            let prev = token.index(before: end)
+            if trailingPunctuation.contains(token[prev]) {
+                end = prev
+            } else {
+                break
+            }
+        }
+        let core = token[start..<end]
+        let eligible = !core.isEmpty && core.allSatisfy(\.isLetter)
+        return TokenSlice(
+            raw: token,
+            leading: String(token[..<start]),
+            core: eligible ? String(core) : "",
+            trailing: String(token[end...]),
+            eligible: eligible
+        )
+    }
+
+    private static func preserveCase(original: String, fixed: String, lower: String) -> String {
+        let isAllUpper = original.count > 1
+            && original == TextConverter.uppercaseVietnamese(original)
+            && original != lower
+        if isAllUpper {
+            return TextConverter.uppercaseVietnamese(fixed)
+        }
+        let origWords = original.split(separator: " ")
+        let isTitleCase = origWords.count >= 2 && origWords.allSatisfy { $0.first?.isUppercase == true }
+        if isTitleCase {
+            return TextConverter.titleCaseVietnamese(fixed)
+        }
+        if let first = original.first, first.isUppercase {
+            return TextConverter.uppercaseVietnamese(String(fixed.prefix(1))) + fixed.dropFirst()
+        }
+        return fixed
+    }
+
+    /// Scans an entire Vietnamese passage in O(N) time and corrects unambiguous 3-word and 2-word
+    /// homophone/spelling errors from `HomophoneHints.allPairs`, preserving original whitespace,
+    /// punctuation, URLs, emails, code identifiers, numbers, and capitalization (lower, Sentence,
+    /// Title Case, ALL CAPS).
+    public static func proofread(_ text: String) -> String {
+        guard !text.isEmpty else { return text }
+        var tokens: [TokenSlice] = []
+        var spaces: [String] = []
+        var i = text.startIndex
+        while i < text.endIndex {
+            var wsStart = i
+            while wsStart < text.endIndex, !text[wsStart].isWhitespace {
+                wsStart = text.index(after: wsStart)
+            }
+            if wsStart > i {
+                tokens.append(splitToken(String(text[i..<wsStart])))
+                var wsEnd = wsStart
+                while wsEnd < text.endIndex, text[wsEnd].isWhitespace {
+                    wsEnd = text.index(after: wsEnd)
+                }
+                spaces.append(String(text[wsStart..<wsEnd]))
+                i = wsEnd
+            } else {
+                var wsEnd = i
+                while wsEnd < text.endIndex, text[wsEnd].isWhitespace {
+                    wsEnd = text.index(after: wsEnd)
+                }
+                // Leading whitespace before the first token.
+                if tokens.isEmpty {
+                    spaces.append(String(text[i..<wsEnd]))
+                }
+                i = wsEnd
+            }
+        }
+        if tokens.isEmpty { return text }
+
+        let hasLeadingWS = spaces.count > tokens.count
+        var out = ""
+        out.reserveCapacity(text.utf8.count)
+        if hasLeadingWS { out.append(spaces[0]) }
+        let wsOffset = hasLeadingWS ? 1 : 0
+
+        var idx = 0
+        while idx < tokens.count {
+            let t0 = tokens[idx]
+            // Try 3-word window first.
+            if idx + 2 < tokens.count,
+               t0.eligible,
+               tokens[idx + 1].eligible,
+               tokens[idx + 2].eligible,
+               spaces[wsOffset + idx] == " ",
+               spaces[wsOffset + idx + 1] == " ",
+               t0.trailing.isEmpty,
+               tokens[idx + 1].leading.isEmpty,
+               tokens[idx + 1].trailing.isEmpty,
+               tokens[idx + 2].leading.isEmpty {
+                let orig = t0.core + " " + tokens[idx + 1].core + " " + tokens[idx + 2].core
+                let lower = TextConverter.lowercaseVietnamese(orig)
+                if let fixed = pairs[lower], fixed != lower {
+                    out.append(t0.leading)
+                    out.append(preserveCase(original: orig, fixed: fixed, lower: lower))
+                    out.append(tokens[idx + 2].trailing)
+                    out.append(spaces[wsOffset + idx + 2])
+                    idx += 3
+                    continue
+                }
+            }
+            // Fall back to 2-word window.
+            if idx + 1 < tokens.count,
+               t0.eligible,
+               tokens[idx + 1].eligible,
+               spaces[wsOffset + idx] == " ",
+               t0.trailing.isEmpty,
+               tokens[idx + 1].leading.isEmpty {
+                let orig = t0.core + " " + tokens[idx + 1].core
+                let lower = TextConverter.lowercaseVietnamese(orig)
+                if let fixed = pairs[lower], fixed != lower {
+                    out.append(t0.leading)
+                    out.append(preserveCase(original: orig, fixed: fixed, lower: lower))
+                    out.append(tokens[idx + 1].trailing)
+                    out.append(spaces[wsOffset + idx + 1])
+                    idx += 2
+                    continue
+                }
+            }
+            out.append(t0.raw)
+            out.append(spaces[wsOffset + idx])
+            idx += 1
+        }
+        return out
+    }
 }
 
 /// Local, deterministic completion. The host retains ownership of focus/caret validation.
@@ -497,7 +649,8 @@ public enum WordPrediction {
             }
         }
 
-        let before = String(bounded.dropLast(prefix.count))
+        let beforeSub = bounded.dropLast(prefix.count)
+        let before = beforeSub.isEmpty ? "" : String(beforeSub)
         let activePolicy = resolvePolicy(bounded: bounded, before: before, prefix: prefix, mode: mode)
         let candidates: [WordCandidate]
         var foldedSentenceTokens: [String] = []
@@ -505,8 +658,8 @@ public enum WordPrediction {
         case .suppressed: return []
         case .code: candidates = CodeCompletion.candidates(before: before, prefix: prefix)
         case .prose:
-            let previous = proseWords(before[...])
-            foldedSentenceTokens = SemanticRanker.extractFoldedSentenceTokens(from: before, limit: 20)
+            let previous = beforeSub.isEmpty ? [] : proseWords(beforeSub)
+            foldedSentenceTokens = beforeSub.isEmpty ? [] : SemanticRanker.extractFoldedSentenceTokens(from: beforeSub, limit: 20)
             let effectiveDomain = domain ?? SemanticRanker.inferDomain(fromFoldedTokens: foldedSentenceTokens)
             let lowerPrefix = prefix.lowercased()
             let capitalise = prefix.first?.isUppercase == true
@@ -518,8 +671,13 @@ public enum WordPrediction {
                 domain: effectiveDomain,
                 completePhrases: completePhrases
             ).compactMap { match -> WordCandidate? in
-                guard let text = Suggestions.formatMatch(match.text, prefix: prefix, lowerPrefix: lowerPrefix,
-                                                         capitalise: capitalise, uppercase: uppercase) else { return nil }
+                guard let text = Suggestions.formatVerifiedMatch(
+                    match.text,
+                    lowerWord: match.lowercased,
+                    lowerPrefix: lowerPrefix,
+                    capitalise: capitalise,
+                    uppercase: uppercase
+                ) else { return nil }
                 return WordCandidate(text: text, source: match.source, score: match.score, appendsSpace: true)
             }
             let emoji: [WordCandidate]
@@ -531,7 +689,10 @@ public enum WordPrediction {
             // Only emit homophone phrase replacements at word boundaries (`prefix.isEmpty`) so
             // mid-word composition (`lý` inside `cần sử lý`) still gets normal completions.
             let homophoneHint: [WordCandidate]
-            if prefix.isEmpty, let fix = HomophoneHints.match(in: String(bounded)) {
+            if prefix.isEmpty,
+               let tail = bounded.last,
+               tail == " " || tail.isLetter,
+               let fix = HomophoneHints.match(in: String(bounded)) {
                 homophoneHint = [WordCandidate(
                     text: fix.correction,
                     source: .correction,
@@ -564,7 +725,7 @@ public enum WordPrediction {
                     let hasPersonalContext = personalMatches.contains { $0.source == .phrase }
                     if !hasPersonalContext && teencodeMatches.isEmpty {
                         // Suppress noisy 2-letter ASCII prefixes and already-complete dictionary words.
-                        if (prefix.count < 3 && !hasDiacritic) || lexicon.containsExactWord(prefix) {
+                        if (prefix.count < 3 && !hasDiacritic) || lexicon.containsExactLowercasedWord(lowerPrefix) {
                             return []
                         }
                     }
@@ -574,6 +735,9 @@ public enum WordPrediction {
                 }
                 candidates = personalMatches + local + teencodeMatches + system + emoji
             }
+        }
+        if candidates.count <= 1 {
+            return candidates
         }
         var seen = Set<String>()
         let deduplicated = candidates.sorted {

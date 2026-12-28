@@ -32,6 +32,7 @@ public struct PredictionLexicon: Sendable {
     private struct Word: Sendable {
         let text: String
         let lowercased: String
+        let foldedKey: String
         let domain: VocabularyDomain
         let priority: Int
     }
@@ -43,13 +44,16 @@ public struct PredictionLexicon: Sendable {
     private struct PhraseEdge: Sendable {
         let before: [String]
         let lastBeforeLower: String
-        let remaining: [String]
+        let firstRemaining: String
+        let firstRemainingFoldedKey: String
         let text: String
+        let lowercased: String
         let domain: VocabularyDomain
         let priority: Int
     }
     struct Match {
         let text: String
+        let lowercased: String
         let score: Int
         let source: WordCandidate.Source
     }
@@ -70,7 +74,13 @@ public struct PredictionLexicon: Sendable {
             for (index, part) in parts.enumerated() {
                 let lower = part.lowercased()
                 exact.insert(lower)
-                let word = Word(text: part, lowercased: lower, domain: entry.domain, priority: entry.priority)
+                let word = Word(
+                    text: part,
+                    lowercased: lower,
+                    foldedKey: Spelling.lookupKey(part),
+                    domain: entry.domain,
+                    priority: entry.priority
+                )
                 let identity = entry.domain.rawValue + ":" + lower
                 if unique[identity].map({ $0.priority < word.priority }) ?? true { unique[identity] = word }
                 if index > 0 {
@@ -91,8 +101,10 @@ public struct PredictionLexicon: Sendable {
                     let edge = PhraseEdge(
                         before: prevSlice,
                         lastBeforeLower: prevSlice[prevSlice.count - 1],
-                        remaining: remainingSlice,
+                        firstRemaining: remainingSlice[0],
+                        firstRemainingFoldedKey: Spelling.lookupKey(remainingSlice[0]),
                         text: joined,
+                        lowercased: joined.lowercased(),
                         domain: entry.domain,
                         priority: entry.priority
                     )
@@ -102,7 +114,7 @@ public struct PredictionLexicon: Sendable {
         }
         // Dictionary iteration order must not affect ties or the visible bar.
         for word in unique.values.sorted(by: { $0.text < $1.text }) {
-            let key = Spelling.lookupKey(word.text)
+            let key = word.foldedKey
             for length in 1...min(3, key.count) {
                 prefixes[String(key.prefix(length)), default: []].append(word)
             }
@@ -113,51 +125,97 @@ public struct PredictionLexicon: Sendable {
         exactWords = exact
         entryCount = accepted
         rejectedEntryCount = entries.count - accepted
-        wordCount = Set(unique.values.map { $0.text.lowercased() }).count
+        wordCount = Set(unique.values.map { $0.lowercased }).count
     }
 
     public func containsExactWord(_ word: String) -> Bool {
         exactWords.contains(word.lowercased())
     }
 
+    @inline(__always)
+    func containsExactLowercasedWord(_ lower: String) -> Bool {
+        exactWords.contains(lower)
+    }
+
+    @inline(__always)
+    private static func contextMatches(before: [String], expected: [String]) -> Bool {
+        let count = expected.count
+        let offset = before.count - count
+        if offset < 0 { return false }
+        var i = 0
+        while i < count {
+            let typed = before[offset + i]
+            let exp = expected[i]
+            if typed != exp {
+                guard typed.count == exp.count && Spelling.word(exp, continues: typed) else {
+                    return false
+                }
+            }
+            i += 1
+        }
+        return true
+    }
+
+    @inline(__always)
+    private static func wordMatches(
+        _ text: String,
+        foldedKey: String,
+        prefix: String,
+        prefixFolded: String,
+        prefixIsPlainASCII: Bool
+    ) -> Bool {
+        if prefix.isEmpty { return true }
+        guard foldedKey.hasPrefix(prefixFolded) else { return false }
+        if prefixIsPlainASCII { return true }
+        return Spelling.word(text, continues: prefix)
+    }
+
     func matches(before: [String], prefix: String, domain: VocabularyDomain?, completePhrases: Bool = false) -> [Match] {
         var matches: [Match] = []
         var inferredDomains = Set<VocabularyDomain>()
         var bestLength = 0
+        let prefixFolded = prefix.isEmpty ? "" : Spelling.lookupKey(prefix)
+        let prefixIsPlainASCII = prefix.isEmpty || prefix.utf8.allSatisfy { $0 < 128 }
         if let last = before.last {
             let lastKey = Spelling.lookupKey(last)
-            for edge in continuations[lastKey] ?? [] {
-                guard before.count >= edge.before.count,
-                      zip(before.suffix(edge.before.count), edge.before).allSatisfy({ typed, expected in
-                          typed.count == expected.count && Spelling.word(expected, continues: typed)
-                      }), Spelling.word(edge.next.text, continues: prefix) else { continue }
-                if prefix.isEmpty, edge.before.count == 1 {
-                    // A complete preceding word has stronger evidence than an unaccented
-                    // prefix. In running prose a lone specialist syllable is ambiguous.
-                    guard last == edge.lastBeforeLower,
-                          before.count == 1 || edge.next.domain == .general || edge.next.domain == domain
-                    else { continue }
+            if let edgeList = continuations[lastKey] {
+                for edge in edgeList {
+                    guard Self.contextMatches(before: before, expected: edge.before),
+                          Self.wordMatches(
+                              edge.next.text,
+                              foldedKey: edge.next.foldedKey,
+                              prefix: prefix,
+                              prefixFolded: prefixFolded,
+                              prefixIsPlainASCII: prefixIsPlainASCII
+                          ) else { continue }
+                    if prefix.isEmpty, edge.before.count == 1 {
+                        // A complete preceding word has stronger evidence than an unaccented
+                        // prefix. In running prose a lone specialist syllable is ambiguous.
+                        guard last == edge.lastBeforeLower,
+                              before.count == 1 || edge.next.domain == .general || edge.next.domain == domain
+                        else { continue }
+                    }
+                    guard edge.before.count >= bestLength else { continue }
+                    if edge.before.count > bestLength {
+                        matches.removeAll(keepingCapacity: true)
+                        inferredDomains.removeAll(keepingCapacity: true)
+                        bestLength = edge.before.count
+                    }
+                    inferredDomains.insert(edge.next.domain)
+                    matches.append(Match(
+                        text: edge.next.text,
+                        lowercased: edge.next.lowercased,
+                        score: edge.before.count * 10_000 + edge.next.priority,
+                        source: .phrase
+                    ))
                 }
-                guard edge.before.count >= bestLength else { continue }
-                if edge.before.count > bestLength {
-                    matches.removeAll(keepingCapacity: true)
-                    inferredDomains.removeAll(keepingCapacity: true)
-                    bestLength = edge.before.count
-                }
-                inferredDomains.insert(edge.next.domain)
-                matches.append(Match(text: edge.next.text,
-                                     score: edge.before.count * 10_000 + edge.next.priority,
-                                     source: .phrase))
             }
 
-            if completePhrases {
+            if completePhrases, let phraseList = phraseContinuations[lastKey] {
                 var bestPhraseLen = 0
                 var phraseMatches: [Match] = []
-                for pEdge in phraseContinuations[lastKey] ?? [] {
-                    guard before.count >= pEdge.before.count,
-                          zip(before.suffix(pEdge.before.count), pEdge.before).allSatisfy({ typed, expected in
-                              typed.count == expected.count && Spelling.word(expected, continues: typed)
-                          }) else { continue }
+                for pEdge in phraseList {
+                    guard Self.contextMatches(before: before, expected: pEdge.before) else { continue }
                     if prefix.isEmpty {
                         // With empty prefix after a 1-word context, only fire for strong multi-word anchors
                         // (>= 2 preceding words) or exact accented general/domain matches.
@@ -167,7 +225,13 @@ public struct PredictionLexicon: Sendable {
                             else { continue }
                         }
                     } else {
-                        guard Spelling.word(pEdge.remaining[0], continues: prefix) else { continue }
+                        guard Self.wordMatches(
+                            pEdge.firstRemaining,
+                            foldedKey: pEdge.firstRemainingFoldedKey,
+                            prefix: prefix,
+                            prefixFolded: prefixFolded,
+                            prefixIsPlainASCII: prefixIsPlainASCII
+                        ) else { continue }
                     }
                     guard pEdge.before.count >= bestPhraseLen else { continue }
                     if pEdge.before.count > bestPhraseLen {
@@ -175,9 +239,11 @@ public struct PredictionLexicon: Sendable {
                         bestPhraseLen = pEdge.before.count
                     }
                     inferredDomains.insert(pEdge.domain)
+                    let phraseBonus = pEdge.before.count <= 2 ? 300 : -50
                     phraseMatches.append(Match(
                         text: pEdge.text,
-                        score: pEdge.before.count * 10_000 + pEdge.priority + 300,
+                        lowercased: pEdge.lowercased,
+                        score: pEdge.before.count * 10_000 + pEdge.priority + phraseBonus,
                         source: .phrase
                     ))
                 }
@@ -186,10 +252,23 @@ public struct PredictionLexicon: Sendable {
         }
         // One letter without a phrase anchor is too ambiguous; no random next-word fallback.
         if prefix.count >= 2 {
-            let bucket = String(Spelling.lookupKey(prefix).prefix(3))
-            for word in prefixes[bucket] ?? [] where Spelling.word(word.text, continues: prefix) {
-                let domainBoost = domain == word.domain || inferredDomains.contains(word.domain) ? 500 : 0
-                matches.append(Match(text: word.text, score: word.priority + domainBoost, source: .dictionary))
+            let bucket = String(prefixFolded.prefix(3))
+            if let bucketWords = prefixes[bucket] {
+                for word in bucketWords where Self.wordMatches(
+                    word.text,
+                    foldedKey: word.foldedKey,
+                    prefix: prefix,
+                    prefixFolded: prefixFolded,
+                    prefixIsPlainASCII: prefixIsPlainASCII
+                ) {
+                    let domainBoost = domain == word.domain || inferredDomains.contains(word.domain) ? 500 : 0
+                    matches.append(Match(
+                        text: word.text,
+                        lowercased: word.lowercased,
+                        score: word.priority + domainBoost,
+                        source: .dictionary
+                    ))
+                }
             }
         }
         return matches

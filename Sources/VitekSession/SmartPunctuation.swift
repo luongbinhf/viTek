@@ -229,13 +229,16 @@ public enum SmartPunctuation {
         // 8. Direct interrogative words inside short clauses (<= 12 words).
         if tokens.count <= 12 {
             if hasAccentsInClause {
-                if rawTokens.contains("đâu") || rawTokens.contains("gì") {
+                if rawTokens.contains("đâu") || rawTokens.contains("gì") || coreRawLast == "nào" {
                     return true
                 }
             } else {
-                if tokens.contains("gi") {
+                if tokens.contains("gi") || coreLast == "nao" {
                     return true
                 }
+            }
+            if coreLast == "ai" {
+                return true
             }
             if let first = tokens.first, first == "ai" || first == "sao" || first == "may" {
                 return true
@@ -310,6 +313,7 @@ public enum SmartPunctuation {
         "sao cung duoc", "nao cung duoc", "di dau cung", "o dau cung", "lam gi cung",
         "bat ke", "bat cu", "mien sao", "dieu gi do", "cai gi do", "o dau do",
         "noi dau do", "can gi cu", "co gi cu", "muon gi cu", "lam gi cu",
+        "khong he", "chua tung",
     ]
 
     private static let indirectUncertaintyOpeners: [String] = [
@@ -387,9 +391,10 @@ public enum SmartPunctuation {
     ]
 
     private static let choiceNextReject: Set<String> = [
-        "qua", "lam", "that", "tuyet", "ho", "di", "lam", "gap", "bi", "quen", "dung",
+        "qua", "lam", "that", "tuyet", "ho", "di", "gap", "bi", "quen", "dung",
         "xem", "nghe", "noi", "an", "uong", "ngu", "ngoi", "den", "ve", "mac", "phai",
         "co", "duoc", "nhung", "ma", "va", "nen", "vi", "khi", "luc", "o", "trong", "tren",
+        "ke", "doc", "viet", "giup", "hoi", "lo",
     ]
 
     private static func isChoiceQuestion(
@@ -430,7 +435,7 @@ public enum SmartPunctuation {
         "co phai", "phai khong", "duoc khong", "dung khong", "on khong", "tien khong",
         "ranh khong", "kip khong", "can khong", "thich khong", "biet khong", "nho khong",
         "chac khong", "hay khong", "hay chua", "xong chua", "duoc chua", "on chua",
-        "ve chua", "toi chua", "den chua", "co gi", "lam gi", "cai gi", "chuyen gi",
+        "ve chua", "den chua", "co gi", "lam gi", "cai gi", "chuyen gi",
         "viec gi", "van de gi", "ai vay", "ai the", "ai day", "ai do", "cua ai", "voi ai",
         "di dau", "tu dau", "den dau", "toi dau", "cai nao", "ben nao", "nguoi nao", "cho nao",
         "that sao", "the sao", "vay sao", "sao vay", "sao the", "sao lai", "sao khong",

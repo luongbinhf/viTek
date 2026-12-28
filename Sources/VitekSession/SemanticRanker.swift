@@ -147,7 +147,7 @@ public enum SemanticRanker {
         prefix: String
     ) -> [WordCandidate] {
         guard candidates.count > 1 else { return candidates }
-        let before = String(sentenceContext.dropLast(min(prefix.count, sentenceContext.count)))
+        let before = sentenceContext.dropLast(min(prefix.count, sentenceContext.count))
         let foldedTokens = extractFoldedSentenceTokens(from: before, limit: 20)
         return rerank(candidates, foldedBeforeTokens: foldedTokens)
     }
@@ -196,7 +196,7 @@ public enum SemanticRanker {
 
     /// Infers the dominant `VocabularyDomain` from broader sentence tokens when no external ANE model is active.
     public static func inferDomain(from context: String) -> VocabularyDomain? {
-        inferDomain(fromFoldedTokens: extractFoldedSentenceTokens(from: context, limit: 20))
+        inferDomain(fromFoldedTokens: extractFoldedSentenceTokens(from: context[...], limit: 20))
     }
 
     static func inferDomain(fromFoldedTokens tokens: [String]) -> VocabularyDomain? {
@@ -276,7 +276,8 @@ public enum SemanticRanker {
         return false
     }
 
-    static func extractFoldedSentenceTokens(from text: String, limit: Int) -> [String] {
+    static func extractFoldedSentenceTokens(from text: Substring, limit: Int) -> [String] {
+        guard !text.isEmpty else { return [] }
         var boundary = text.endIndex
         while boundary > text.startIndex {
             let prev = text.index(before: boundary)
@@ -287,6 +288,7 @@ public enum SemanticRanker {
             boundary = prev
         }
         let clause = text[boundary...]
+        guard !clause.isEmpty else { return [] }
         let rawWords = clause.split { !$0.isLetter && !$0.isNumber }
         return rawWords.suffix(limit).map { Spelling.lookupKey(String($0)) }
     }

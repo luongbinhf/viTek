@@ -110,6 +110,7 @@ impl Domain {
 #[derive(Clone)]
 struct LexWord {
     text: String,
+    folded_key: String,
     domain: Domain,
     priority: i32,
 }
@@ -124,6 +125,7 @@ struct PhraseEdge {
     before: Vec<String>,
     last_before_lower: String,
     first_remaining: String,
+    first_remaining_folded: String,
     text: String,
     domain: Domain,
     priority: i32,
@@ -155,6 +157,7 @@ static LEXICON: LazyLock<Lexicon> = LazyLock::new(|| {
             exact_words.insert(lower.clone());
             let word = LexWord {
                 text: part.to_string(),
+                folded_key: spelling::lookup_key(part),
                 domain,
                 priority: clamped,
             };
@@ -199,6 +202,7 @@ static LEXICON: LazyLock<Lexicon> = LazyLock::new(|| {
                         before: prev_slice,
                         last_before_lower: last_lower,
                         first_remaining: remaining[0].to_string(),
+                        first_remaining_folded: spelling::lookup_key(remaining[0]),
                         text: joined,
                         domain,
                         priority: clamped,
@@ -210,7 +214,7 @@ static LEXICON: LazyLock<Lexicon> = LazyLock::new(|| {
     let mut sorted_words: Vec<LexWord> = unique.into_values().collect();
     sorted_words.sort_by(|a, b| a.text.cmp(&b.text));
     for word in sorted_words {
-        let key = spelling::lookup_key(&word.text);
+        let key = &word.folded_key;
         let max_len = key.chars().count().min(3);
         let mut pfx = String::new();
         for (i, ch) in key.chars().enumerate() {
@@ -240,6 +244,44 @@ impl Lexicon {
         self.exact_words.contains(&word.to_lowercase())
     }
 
+    #[inline]
+    fn context_matches(before: &[String], expected: &[String]) -> bool {
+        if before.len() < expected.len() {
+            return false;
+        }
+        let tail = &before[before.len() - expected.len()..];
+        for (typed, exp) in tail.iter().zip(expected.iter()) {
+            if typed != exp {
+                if typed.chars().count() != exp.chars().count()
+                    || !spelling::word_continues(exp, typed)
+                {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    #[inline]
+    fn word_matches(
+        text: &str,
+        folded_key: &str,
+        prefix: &str,
+        prefix_folded: &str,
+        prefix_is_ascii: bool,
+    ) -> bool {
+        if prefix.is_empty() {
+            return true;
+        }
+        if !folded_key.starts_with(prefix_folded) {
+            return false;
+        }
+        if prefix_is_ascii {
+            return true;
+        }
+        spelling::word_continues(text, prefix)
+    }
+
     fn matches(
         &self,
         before: &[String],
@@ -250,20 +292,26 @@ impl Lexicon {
         let mut matches = Vec::new();
         let mut inferred_domains: HashSet<Domain> = HashSet::new();
         let mut best_len = 0usize;
+        let prefix_folded = if prefix.is_empty() {
+            String::new()
+        } else {
+            spelling::lookup_key(prefix)
+        };
+        let prefix_is_ascii = prefix.is_empty() || prefix.is_ascii();
 
         if let Some(last) = before.last() {
             let last_key = spelling::lookup_key(last);
             if let Some(edge_list) = self.continuations.get(&last_key) {
                 for edge in edge_list {
-                    if before.len() < edge.before.len() {
-                        continue;
-                    }
-                    let tail = &before[before.len() - edge.before.len()..];
-                    let ctx_ok = tail.iter().zip(edge.before.iter()).all(|(typed, expected)| {
-                        typed.chars().count() == expected.chars().count()
-                            && spelling::word_continues(expected, typed)
-                    });
-                    if !ctx_ok || !spelling::word_continues(&edge.next.text, prefix) {
+                    if !Self::context_matches(before, &edge.before)
+                        || !Self::word_matches(
+                            &edge.next.text,
+                            &edge.next.folded_key,
+                            prefix,
+                            &prefix_folded,
+                            prefix_is_ascii,
+                        )
+                    {
                         continue;
                     }
                     if prefix.is_empty() && edge.before.len() == 1 {
@@ -299,15 +347,7 @@ impl Lexicon {
                 let mut phrase_matches = Vec::new();
                 if let Some(p_list) = self.phrase_continuations.get(&last_key) {
                     for edge in p_list {
-                        if before.len() < edge.before.len() {
-                            continue;
-                        }
-                        let tail = &before[before.len() - edge.before.len()..];
-                        let ctx_ok = tail.iter().zip(edge.before.iter()).all(|(typed, expected)| {
-                            typed.chars().count() == expected.chars().count()
-                                && spelling::word_continues(expected, typed)
-                        });
-                        if !ctx_ok {
+                        if !Self::context_matches(before, &edge.before) {
                             continue;
                         }
                         if prefix.is_empty() {
@@ -322,7 +362,13 @@ impl Lexicon {
                                     continue;
                                 }
                             }
-                        } else if !spelling::word_continues(&edge.first_remaining, prefix) {
+                        } else if !Self::word_matches(
+                            &edge.first_remaining,
+                            &edge.first_remaining_folded,
+                            prefix,
+                            &prefix_folded,
+                            prefix_is_ascii,
+                        ) {
                             continue;
                         }
                         if edge.before.len() < best_phrase_len {
@@ -333,9 +379,10 @@ impl Lexicon {
                             best_phrase_len = edge.before.len();
                         }
                         inferred_domains.insert(edge.domain);
+                        let phrase_bonus = if edge.before.len() <= 2 { 300 } else { -50 };
                         phrase_matches.push(LexMatch {
                             text: edge.text.clone(),
-                            score: edge.before.len() as i32 * 10_000 + edge.priority + 300,
+                            score: edge.before.len() as i32 * 10_000 + edge.priority + phrase_bonus,
                             source: CandidateSource::Phrase,
                         });
                     }
@@ -345,10 +392,16 @@ impl Lexicon {
         }
 
         if prefix.chars().count() >= 2 {
-            let bucket: String = spelling::lookup_key(prefix).chars().take(3).collect();
+            let bucket: String = prefix_folded.chars().take(3).collect();
             if let Some(words) = self.prefixes.get(&bucket) {
                 for w in words {
-                    if spelling::word_continues(&w.text, prefix) {
+                    if Self::word_matches(
+                        &w.text,
+                        &w.folded_key,
+                        prefix,
+                        &prefix_folded,
+                        prefix_is_ascii,
+                    ) {
                         let boost = if domain == Some(w.domain) || inferred_domains.contains(&w.domain) {
                             500
                         } else {
@@ -590,6 +643,211 @@ fn homophone_match(text: &str) -> Option<(String, usize, bool, String)> {
         return Some((formatted, utf16_len, trailing_space, matched_suffix));
     }
     None
+}
+
+fn is_leading_punct(ch: char) -> bool {
+    matches!(ch, '(' | '[' | '{' | '"' | '\'' | '“' | '‘' | '«' | '—' | '-')
+}
+
+fn is_trailing_punct(ch: char) -> bool {
+    matches!(ch, ',' | '.' | '!' | '?' | ';' | ':' | ')' | ']' | '}' | '"' | '\'' | '”' | '’' | '»' | '…')
+}
+
+struct TokenSlice<'a> {
+    raw: &'a str,
+    leading: &'a str,
+    core: &'a str,
+    trailing: &'a str,
+    eligible: bool,
+}
+
+fn split_token(token: &str) -> TokenSlice<'_> {
+    if token.contains("://")
+        || token.contains('@')
+        || token.contains('/')
+        || token.contains('\\')
+        || token.contains('_')
+        || token.contains('$')
+        || token.bytes().any(|b| b.is_ascii_digit())
+    {
+        return TokenSlice {
+            raw: token,
+            leading: "",
+            core: "",
+            trailing: "",
+            eligible: false,
+        };
+    }
+    let mut start = 0usize;
+    for (idx, ch) in token.char_indices() {
+        if is_leading_punct(ch) {
+            start = idx + ch.len_utf8();
+        } else {
+            break;
+        }
+    }
+    let mut end = token.len();
+    while end > start {
+        if let Some((idx, ch)) = token[start..end].char_indices().next_back() {
+            if is_trailing_punct(ch) {
+                end = start + idx;
+            } else {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+    let core = &token[start..end];
+    let eligible = !core.is_empty() && core.chars().all(|c| c.is_alphabetic());
+    TokenSlice {
+        raw: token,
+        leading: &token[..start],
+        core: if eligible { core } else { "" },
+        trailing: &token[end..],
+        eligible,
+    }
+}
+
+fn preserve_case(original: &str, fixed: &str, lower: &str) -> String {
+    let is_all_upper = original.chars().count() > 1
+        && original == text_converter::uppercase_vietnamese(original)
+        && original != lower;
+    if is_all_upper {
+        return text_converter::uppercase_vietnamese(fixed);
+    }
+    let orig_words: Vec<&str> = original.split(' ').filter(|w| !w.is_empty()).collect();
+    let is_title_case = orig_words.len() >= 2
+        && orig_words
+            .iter()
+            .all(|w| w.chars().next().map(|c| c.is_uppercase()).unwrap_or(false));
+    if is_title_case {
+        return text_converter::title_case_vietnamese(fixed);
+    }
+    if original.chars().next().map(|c| c.is_uppercase()).unwrap_or(false) {
+        let mut fc = fixed.chars();
+        if let Some(h) = fc.next() {
+            let mut out = text_converter::uppercase_vietnamese(&h.to_string());
+            out.push_str(fc.as_str());
+            return out;
+        }
+    }
+    fixed.to_string()
+}
+
+/// Scans an entire Vietnamese passage in O(N) time and corrects unambiguous 3-word and 2-word
+/// homophone/spelling errors from `HOMOPHONE_PAIRS`, preserving whitespace, punctuation,
+/// URLs, emails, code identifiers, numbers, and capitalization.
+pub fn proofread_homophones(text: &str) -> String {
+    if text.is_empty() {
+        return String::new();
+    }
+    let mut tokens: Vec<TokenSlice<'_>> = Vec::new();
+    let mut spaces: Vec<&str> = Vec::new();
+    let mut iter = text.char_indices().peekable();
+    while let Some(&(start, ch)) = iter.peek() {
+        if ch.is_whitespace() {
+            let ws_start = start;
+            while let Some(&(_, c)) = iter.peek() {
+                if c.is_whitespace() {
+                    iter.next();
+                } else {
+                    break;
+                }
+            }
+            let ws_end = iter.peek().map(|&(i, _)| i).unwrap_or(text.len());
+            if tokens.is_empty() {
+                spaces.push(&text[ws_start..ws_end]);
+            }
+        } else {
+            let tok_start = start;
+            while let Some(&(_, c)) = iter.peek() {
+                if !c.is_whitespace() {
+                    iter.next();
+                } else {
+                    break;
+                }
+            }
+            let tok_end = iter.peek().map(|&(i, _)| i).unwrap_or(text.len());
+            tokens.push(split_token(&text[tok_start..tok_end]));
+
+            let ws_start = tok_end;
+            while let Some(&(_, c)) = iter.peek() {
+                if c.is_whitespace() {
+                    iter.next();
+                } else {
+                    break;
+                }
+            }
+            let ws_end = iter.peek().map(|&(i, _)| i).unwrap_or(text.len());
+            spaces.push(&text[ws_start..ws_end]);
+        }
+    }
+    if tokens.is_empty() {
+        return text.to_string();
+    }
+
+    let has_leading_ws = spaces.len() > tokens.len();
+    let mut out = String::with_capacity(text.len());
+    if has_leading_ws {
+        out.push_str(spaces[0]);
+    }
+    let ws_offset = if has_leading_ws { 1 } else { 0 };
+
+    let mut idx = 0usize;
+    while idx < tokens.len() {
+        let t0 = &tokens[idx];
+        // Try 3-word window first.
+        if idx + 2 < tokens.len()
+            && t0.eligible
+            && tokens[idx + 1].eligible
+            && tokens[idx + 2].eligible
+            && spaces[ws_offset + idx] == " "
+            && spaces[ws_offset + idx + 1] == " "
+            && t0.trailing.is_empty()
+            && tokens[idx + 1].leading.is_empty()
+            && tokens[idx + 1].trailing.is_empty()
+            && tokens[idx + 2].leading.is_empty()
+        {
+            let orig = format!("{} {} {}", t0.core, tokens[idx + 1].core, tokens[idx + 2].core);
+            let lower = text_converter::lowercase_vietnamese(&orig);
+            if let Some(&fixed) = HOMOPHONES.get(lower.as_str()) {
+                if fixed != lower {
+                    out.push_str(t0.leading);
+                    out.push_str(&preserve_case(&orig, fixed, &lower));
+                    out.push_str(tokens[idx + 2].trailing);
+                    out.push_str(spaces[ws_offset + idx + 2]);
+                    idx += 3;
+                    continue;
+                }
+            }
+        }
+        // Fall back to 2-word window.
+        if idx + 1 < tokens.len()
+            && t0.eligible
+            && tokens[idx + 1].eligible
+            && spaces[ws_offset + idx] == " "
+            && t0.trailing.is_empty()
+            && tokens[idx + 1].leading.is_empty()
+        {
+            let orig = format!("{} {}", t0.core, tokens[idx + 1].core);
+            let lower = text_converter::lowercase_vietnamese(&orig);
+            if let Some(&fixed) = HOMOPHONES.get(lower.as_str()) {
+                if fixed != lower {
+                    out.push_str(t0.leading);
+                    out.push_str(&preserve_case(&orig, fixed, &lower));
+                    out.push_str(tokens[idx + 1].trailing);
+                    out.push_str(spaces[ws_offset + idx + 1]);
+                    idx += 2;
+                    continue;
+                }
+            }
+        }
+        out.push_str(t0.raw);
+        out.push_str(spaces[ws_offset + idx]);
+        idx += 1;
+    }
+    out
 }
 
 // MARK: - CodeCompletion

@@ -246,7 +246,7 @@ def generate() -> str:
     assert len(word_list) == 91, f"Expected 91 English word list items, got {len(word_list)}"
     assert len(repeated_tone) == 215, f"Expected 215 repeated tone key words, got {len(repeated_tone)}"
     assert len(vocab_entries) == 2078, f"Expected 2078 vocabulary entries, got {len(vocab_entries)}"
-    assert len(homophones) == 313, f"Expected 313 homophone pairs, got {len(homophones)}"
+    assert len(homophones) == 314, f"Expected 314 homophone pairs, got {len(homophones)}"
     assert len(semantic_profiles) == 7, f"Expected 7 semantic profiles, got {len(semantic_profiles)}"
     assert len(emoji_cats) == 4 and len(emoji_single) > 50 and len(emoji_two) > 10
     assert len(teencode_direct) > 100 and len(teencode_curated) == 8

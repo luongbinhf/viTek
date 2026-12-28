@@ -36,6 +36,8 @@ public enum Spelling {
     /// or tone matches any marked form of it (`ngu` → người, `d` → đ); a mark or tone that was typed
     /// must be in `word` (`ngư` continues to người but not to ngủ). Case is ignored.
     public static func word(_ word: String, continues prefix: String) -> Bool {
+        if prefix.isEmpty { return true }
+        if word == prefix { return true }
         var pIdx = prefix.startIndex
         var wIdx = word.startIndex
         while pIdx < prefix.endIndex {

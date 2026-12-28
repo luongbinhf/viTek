@@ -5171,6 +5171,7 @@ pub const HOMOPHONE_PAIRS: &[(&str, &str)] = &[
     ("lổi kỹ thuật", "lỗi kỹ thuật"),
     ("lổi hệ thống", "lỗi hệ thống"),
     ("sữa lỗi", "sửa lỗi"),
+    ("sửa chửa", "sửa chữa"),
     ("sữa chữa", "sửa chữa"),
     ("sữa đổi", "sửa đổi"),
     ("sữa sang", "sửa sang"),
