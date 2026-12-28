@@ -55,12 +55,14 @@ cmd_check() {
   [[ -f "$macos_xcconfig" ]] || die "missing $macos_xcconfig"
   [[ -f "$ios_xcconfig" ]] || die "missing $ios_xcconfig"
   [[ -f "$cask_file" ]] || die "missing $cask_file"
-  local expected_mac expected_ios ios_v
+  local expected_mac expected_ios ios_v actual_mac actual_ios
   ios_v="$(ios_version_for "$v")"
   expected_mac="$(printf 'MARKETING_VERSION = %s\nCURRENT_PROJECT_VERSION = %s\n' "$v" "$v")"
   expected_ios="$(printf 'MARKETING_VERSION = %s\nCURRENT_PROJECT_VERSION = %s\n' "$ios_v" "$ios_v")"
-  [[ "$(cat "$macos_xcconfig")" == "$expected_mac" ]] || die "$macos_xcconfig does not match VERSION $v"
-  [[ "$(cat "$ios_xcconfig")" == "$expected_ios" ]] || die "$ios_xcconfig does not match iOS version $ios_v"
+  actual_mac="$(tr -d '\r' < "$macos_xcconfig")"
+  actual_ios="$(tr -d '\r' < "$ios_xcconfig")"
+  [[ "$actual_mac" == "$expected_mac" ]] || die "$macos_xcconfig does not match VERSION $v"
+  [[ "$actual_ios" == "$expected_ios" ]] || die "$ios_xcconfig does not match iOS version $ios_v"
   grep -Fq "version \"$v\"" "$cask_file" || die "$cask_file does not match VERSION $v"
   echo "$v"
 }

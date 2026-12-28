@@ -175,5 +175,9 @@ try {
   chrome.kill('SIGTERM');
   await new Promise((resolve) => { chrome.once('exit', resolve); setTimeout(resolve, 2000); });
   server.close();
-  fs.rmSync(profileDir, { recursive: true, force: true });
+  try {
+    fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (err) {
+    console.warn(`Warning: failed to remove temp Chrome profile ${profileDir}: ${err.code || err.message}`);
+  }
 }

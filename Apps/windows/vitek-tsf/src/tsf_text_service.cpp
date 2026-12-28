@@ -9,6 +9,12 @@ namespace vitek::win {
 
 namespace {
 
+// Windows SDK declares GUID_PROP_INPUTSCOPE extern without defining it in uuid.lib.
+// {1713DD5A-68E7-4A5B-9AF6-592A595C778D}
+constexpr GUID kGuidPropInputScope = {
+    0x1713dd5a, 0x68e7, 0x4a5b, {0x9a, 0xf6, 0x59, 0x2a, 0x59, 0x5c, 0x77, 0x8d}
+};
+
 std::string current_process_exe() {
     std::array<wchar_t, MAX_PATH> buf{};
     const DWORD len = GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));
@@ -65,7 +71,7 @@ public:
 
         // Check GUID_PROP_INPUTSCOPE for IS_PASSWORD / IS_PRIVATE.
         ITfReadOnlyProperty *prop = nullptr;
-        if (SUCCEEDED(ctx_->GetAppProperty(GUID_PROP_INPUTSCOPE, &prop)) && prop != nullptr) {
+        if (SUCCEEDED(ctx_->GetAppProperty(kGuidPropInputScope, &prop)) && prop != nullptr) {
             VARIANT var{};
             VariantInit(&var);
             if (SUCCEEDED(prop->GetValue(ec, sel.range, &var)) && var.vt == VT_UNKNOWN && var.punkVal != nullptr) {

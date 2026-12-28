@@ -247,7 +247,7 @@ public func _vitek_core_abi_version() -> UInt32 {
 }
 
 @_cdecl("vitek_core_version")
-public func _vitek_core_version() -> UnsafePointer<CChar> {
+public func _vitek_core_version() -> UnsafePointer<CChar>? {
     UnsafeRawPointer(coreVersionLiteral.utf8Start).assumingMemoryBound(to: CChar.self)
 }
 

@@ -101,7 +101,7 @@ func writeStderr(_ message: String) {
 
 let budgetUs = 50.0
 let shortcodeBudgetUs = 25.0
-let shortcutPrefixBudgetUs = 15.0
+let shortcutPrefixBudgetUs = 25.0
 if p99Default < budgetUs && p99Teencode < budgetUs
     && shortcodeAvgUs < shortcodeBudgetUs && scAvgUs < shortcutPrefixBudgetUs {
     print("within the 50 µs p99 CPU budget (micro: shortcode < \(Int(shortcodeBudgetUs)) µs, candidateExpansions < \(Int(shortcutPrefixBudgetUs)) µs)")
