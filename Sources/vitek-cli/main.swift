@@ -2,6 +2,9 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+#if canImport(Dispatch)
+import Dispatch
+#endif
 import VitekEngine
 import VitekSession
 
