@@ -1,12 +1,20 @@
 #include "vitek_fcitx5_adapter.hpp"
 
-#include <cassert>
+#include <cstdlib>
 #include <iostream>
 #include <string>
 
 using namespace vitek::fcitx5_host;
 
 namespace {
+
+#define VITEK_CHECK(cond)                                                               \
+    do {                                                                                \
+        if (!(cond)) {                                                                  \
+            std::cerr << "FAIL " << __FILE__ << ":" << __LINE__ << ": " #cond << "\n"; \
+            std::abort();                                                               \
+        }                                                                               \
+    } while (0)
 
 KeyInput char_key(std::uint32_t scalar) {
     KeyInput k;
@@ -47,16 +55,16 @@ std::string type_ascii(VitekFcitx5Adapter &adapter, const std::string &keys, con
 void test_telex_and_vni_auto_detect() {
     VitekFcitx5Adapter adapter;
     FocusContext focus{.program = "gedit"};
-    assert(type_ascii(adapter, "Tooi yeeu tieengs Vieetj Nam ", focus) == "Tôi yêu tiếng Việt Nam ");
-    assert(type_ascii(adapter, "Tie6ng1 Vie65t ", focus) == "Tiếng Việt ");
+    VITEK_CHECK(type_ascii(adapter, "Tooi yeeu tieengs Vieetj Nam ", focus) == "Tôi yêu tiếng Việt Nam ");
+    VITEK_CHECK(type_ascii(adapter, "Tie6ng1 Vie65t ", focus) == "Tiếng Việt ");
 }
 
 void test_password_field_passthrough() {
     VitekFcitx5Adapter adapter;
     FocusContext focus{.program = "firefox", .is_password = true};
-    assert(type_ascii(adapter, "vieetj ", focus) == "vieetj ");
-    assert(!adapter.is_vietnamese());
-    assert(!adapter.has_candidates());
+    VITEK_CHECK(type_ascii(adapter, "vieetj ", focus) == "vieetj ");
+    VITEK_CHECK(!adapter.is_vietnamese());
+    VITEK_CHECK(!adapter.has_candidates());
 }
 
 void test_terminal_auto_en_and_per_app_memory() {
@@ -66,21 +74,21 @@ void test_terminal_auto_en_and_per_app_memory() {
     FocusContext firefox{.program = "firefox"};
     FocusContext vscode{.program = "code"};
 
-    assert(!adapter.effective_vietnamese(kitty));
-    assert(!adapter.effective_vietnamese(alacritty));
-    assert(type_ascii(adapter, "vieetj ", kitty) == "vieetj ");
+    VITEK_CHECK(!adapter.effective_vietnamese(kitty));
+    VITEK_CHECK(!adapter.effective_vietnamese(alacritty));
+    VITEK_CHECK(type_ascii(adapter, "vieetj ", kitty) == "vieetj ");
 
-    assert(adapter.effective_vietnamese(firefox));
-    assert(type_ascii(adapter, "vieetj ", firefox) == "việt ");
+    VITEK_CHECK(adapter.effective_vietnamese(firefox));
+    VITEK_CHECK(type_ascii(adapter, "vieetj ", firefox) == "việt ");
 
     // Toggle VS Code to EN; Firefox must stay VI.
-    assert(adapter.effective_vietnamese(vscode));
+    VITEK_CHECK(adapter.effective_vietnamese(vscode));
     auto tog = adapter.toggle_vietnamese(vscode);
-    assert(tog.status_changed);
-    assert(!adapter.effective_vietnamese(vscode));
-    assert(type_ascii(adapter, "vieetj ", vscode) == "vieetj ");
-    assert(adapter.effective_vietnamese(firefox));
-    assert(type_ascii(adapter, "vieetj ", firefox) == "việt ");
+    VITEK_CHECK(tog.status_changed);
+    VITEK_CHECK(!adapter.effective_vietnamese(vscode));
+    VITEK_CHECK(type_ascii(adapter, "vieetj ", vscode) == "vieetj ");
+    VITEK_CHECK(adapter.effective_vietnamese(firefox));
+    VITEK_CHECK(type_ascii(adapter, "vieetj ", firefox) == "việt ");
 }
 
 void test_escape_restores_raw_keys() {
@@ -89,18 +97,18 @@ void test_escape_restores_raw_keys() {
     SurroundingSnapshot snap;
     for (char ch : std::string("vieetj")) {
         auto r = adapter.handle_key(char_key(static_cast<unsigned char>(ch)), focus, snap);
-        assert(!r.pass_through);
+        VITEK_CHECK(!r.pass_through);
     }
-    assert(adapter.current_preedit() == "việt");
+    VITEK_CHECK(adapter.current_preedit() == "việt");
 
     // If candidate bar is visible while composing with marks, first Esc dismisses bar (passes through? no, wait:
     // our policy lets Esc fall through to raw-key restore when composing with marks).
     KeyInput esc;
     esc.special = SpecialKey::Escape;
     auto r = adapter.handle_key(esc, focus, snap);
-    assert(!r.pass_through);
-    assert(r.commit_text == "vieetj");
-    assert(!adapter.is_composing());
+    VITEK_CHECK(!r.pass_through);
+    VITEK_CHECK(r.commit_text == "vieetj");
+    VITEK_CHECK(!adapter.is_composing());
 }
 
 void test_shortcuts_file_and_cursor_marker() {
@@ -111,10 +119,10 @@ void test_shortcuts_file_and_cursor_marker() {
         "md:[{{cursor}}](url)\n"
         "\"hi\",\"Xin chào\\nBạn\"\n"
     );
-    assert(parsed.size() == 3);
-    assert(parsed[0].first == "ko" && parsed[0].second == "không");
-    assert(parsed[1].first == "md" && parsed[1].second == "[{{cursor}}](url)");
-    assert(parsed[2].first == "hi" && parsed[2].second == "Xin chào\nBạn");
+    VITEK_CHECK(parsed.size() == 3);
+    VITEK_CHECK(parsed[0].first == "ko" && parsed[0].second == "không");
+    VITEK_CHECK(parsed[1].first == "md" && parsed[1].second == "[{{cursor}}](url)");
+    VITEK_CHECK(parsed[2].first == "hi" && parsed[2].second == "Xin chào\nBạn");
 
     VitekFcitx5Adapter adapter;
     adapter.set_shortcuts(parsed);
@@ -123,19 +131,19 @@ void test_shortcuts_file_and_cursor_marker() {
     (void)adapter.handle_key(char_key('m'), focus, snap);
     (void)adapter.handle_key(char_key('d'), focus, snap);
     const auto trigger = adapter.handle_key(char_key(' '), focus, snap);
-    assert(!trigger.pass_through);
-    assert(trigger.commit_text == "[](url) ");
-    assert(trigger.move_caret_left_chars == 7);
+    VITEK_CHECK(!trigger.pass_through);
+    VITEK_CHECK(trigger.commit_text == "[](url) ");
+    VITEK_CHECK(trigger.move_caret_left_chars == 7);
 }
 
 void test_suggestions_off_by_default() {
     VitekFcitx5Adapter adapter;
-    assert(!adapter.config().show_suggestions);
+    VITEK_CHECK(!adapter.config().show_suggestions);
     FocusContext focus{.program = "gedit", .supports_surrounding = true};
     SurroundingSnapshot snap{.valid = true, .text_utf8 = "cơ sở dữ ", .cursor_cp = 9, .anchor_cp = 9};
     auto resp = adapter.handle_key(char_key(' '), focus, snap);
-    assert(resp.pass_through);
-    assert(!adapter.has_candidates());
+    VITEK_CHECK(resp.pass_through);
+    VITEK_CHECK(!adapter.has_candidates());
 }
 
 void test_tab_accept_and_shift_tab_passthrough() {
@@ -152,24 +160,24 @@ void test_tab_accept_and_shift_tab_passthrough() {
 
     // Seed candidates by completing a space after "cơ sở dữ".
     (void)adapter.handle_key(char_key(' '), focus, snap);
-    assert(adapter.has_candidates());
+    VITEK_CHECK(adapter.has_candidates());
 
     // Shift+Tab always passes through to host app (and clears the stale bar as a focus boundary).
     KeyInput shift_tab;
     shift_tab.special = SpecialKey::Tab;
     shift_tab.shift = true;
-    assert(adapter.handle_key(shift_tab, focus, snap).pass_through);
-    assert(!adapter.has_candidates());
+    VITEK_CHECK(adapter.handle_key(shift_tab, focus, snap).pass_through);
+    VITEK_CHECK(!adapter.has_candidates());
 
     // Re-seed and verify plain Tab accepts #1 candidate ("liệu ").
     (void)adapter.handle_key(char_key(' '), focus, snap);
-    assert(adapter.has_candidates());
+    VITEK_CHECK(adapter.has_candidates());
     KeyInput tab;
     tab.special = SpecialKey::Tab;
     auto acc = adapter.handle_key(tab, focus, snap);
-    assert(!acc.pass_through);
-    assert(acc.commit_text == "liệu ");
-    assert(!adapter.has_candidates());
+    VITEK_CHECK(!acc.pass_through);
+    VITEK_CHECK(acc.commit_text == "liệu ");
+    VITEK_CHECK(!adapter.has_candidates());
 }
 
 void test_cycling_ctrl_n_and_return_accept() {
@@ -188,24 +196,24 @@ void test_cycling_ctrl_n_and_return_accept() {
         (void)adapter.handle_key(char_key(static_cast<unsigned char>(ch)), focus, SurroundingSnapshot{});
     }
     auto last = adapter.handle_key(char_key('2'), focus, SurroundingSnapshot{});
-    assert(last.update_candidates);
-    assert(last.candidates.size() >= 2);
-    assert(last.candidates[0].text == "540.000");
-    assert(last.candidates[1].text == "Năm trăm bốn mươi nghìn");
+    VITEK_CHECK(last.update_candidates);
+    VITEK_CHECK(last.candidates.size() >= 2);
+    VITEK_CHECK(last.candidates[0].text == "540.000");
+    VITEK_CHECK(last.candidates[1].text == "Năm trăm bốn mươi nghìn");
 
     // Cycle to #2 via Ctrl+N, then accept with Return.
     KeyInput ctrl_n;
     ctrl_n.ctrl = true;
     ctrl_n.unicode_scalar = 'n';
     auto moved = adapter.handle_key(ctrl_n, focus, SurroundingSnapshot{});
-    assert(!moved.pass_through);
-    assert(moved.selected_candidate == 1);
+    VITEK_CHECK(!moved.pass_through);
+    VITEK_CHECK(moved.selected_candidate == 1);
 
     KeyInput ret;
     ret.special = SpecialKey::Return;
     auto acc = adapter.handle_key(ret, focus, SurroundingSnapshot{});
-    assert(!acc.pass_through);
-    assert(acc.commit_text == "Năm trăm bốn mươi nghìn");
+    VITEK_CHECK(!acc.pass_through);
+    VITEK_CHECK(acc.commit_text == "Năm trăm bốn mươi nghìn");
 }
 
 void test_tab_or_space_policy() {
@@ -219,27 +227,27 @@ void test_tab_or_space_policy() {
     for (char ch : std::string("ng")) {
         (void)adapter.handle_key(char_key(static_cast<unsigned char>(ch)), focus, SurroundingSnapshot{});
     }
-    assert(adapter.has_candidates());
+    VITEK_CHECK(adapter.has_candidates());
     auto sp = adapter.handle_key(char_key(' '), focus, SurroundingSnapshot{});
-    assert(!sp.pass_through);
-    assert(!sp.commit_text.empty());
+    VITEK_CHECK(!sp.pass_through);
+    VITEK_CHECK(!sp.commit_text.empty());
 
     // Post-space next-word prediction does NOT hijack plain Space (double-space period fires instead).
     adapter.reset();
     SurroundingSnapshot snap{.valid = true, .text_utf8 = "cơ sở dữ ", .cursor_cp = utf8_codepoint_count("cơ sở dữ "), .anchor_cp = utf8_codepoint_count("cơ sở dữ ")};
     (void)adapter.handle_key(char_key(' '), focus, snap);
-    assert(adapter.has_candidates());
+    VITEK_CHECK(adapter.has_candidates());
     auto post_sp = adapter.handle_key(char_key(' '), focus, snap);
-    assert(post_sp.commit_text == ". " && post_sp.delete_surrounding_chars == 1);
+    VITEK_CHECK(post_sp.commit_text == ". " && post_sp.delete_surrounding_chars == 1);
 
     // And with double-space disabled, Space passes straight through to the host app.
     cfg.double_space_period = false;
     adapter.set_config(cfg);
     adapter.reset();
     (void)adapter.handle_key(char_key(' '), focus, snap);
-    assert(adapter.has_candidates());
+    VITEK_CHECK(adapter.has_candidates());
     auto raw_sp = adapter.handle_key(char_key(' '), focus, snap);
-    assert(raw_sp.pass_through);
+    VITEK_CHECK(raw_sp.pass_through);
 }
 
 void test_inline_emoji_shortcode_replace() {
@@ -251,15 +259,15 @@ void test_inline_emoji_shortcode_replace() {
     for (char ch : std::string(":cuoi")) {
         (void)adapter.handle_key(char_key(static_cast<unsigned char>(ch)), focus, empty);
     }
-    assert(adapter.has_candidates());
-    assert(adapter.current_preedit().empty());
+    VITEK_CHECK(adapter.has_candidates());
+    VITEK_CHECK(adapter.current_preedit().empty());
     KeyInput tab;
     tab.special = SpecialKey::Tab;
     auto acc = adapter.handle_key(tab, focus, empty);
-    assert(!acc.pass_through);
-    assert(acc.commit_text.find("😂") != std::string::npos);
+    VITEK_CHECK(!acc.pass_through);
+    VITEK_CHECK(acc.commit_text.find("😂") != std::string::npos);
     // ":" enters technical-token bypass so all 5 chars ":cuoi" were passed through to the app.
-    assert(acc.delete_surrounding_chars == 5);
+    VITEK_CHECK(acc.delete_surrounding_chars == 5);
 }
 
 void test_homophone_correction_surrounding_replace() {
@@ -275,16 +283,16 @@ void test_homophone_correction_surrounding_replace() {
         .anchor_cp = utf8_codepoint_count(text),
     };
     (void)adapter.handle_key(char_key(' '), focus, snap);
-    assert(adapter.has_candidates());
+    VITEK_CHECK(adapter.has_candidates());
 
     KeyInput alt1;
     alt1.alt = true;
     alt1.special = SpecialKey::Digit;
     alt1.digit_value = 1;
     auto acc = adapter.handle_key(alt1, focus, snap);
-    assert(!acc.pass_through);
-    assert(acc.delete_surrounding_chars == utf8_codepoint_count("chỉnh chu "));
-    assert(acc.commit_text == "chỉn chu ");
+    VITEK_CHECK(!acc.pass_through);
+    VITEK_CHECK(acc.delete_surrounding_chars == utf8_codepoint_count("chỉnh chu "));
+    VITEK_CHECK(acc.commit_text == "chỉn chu ");
 }
 
 void test_smart_punctuation_snap_and_double_space() {
@@ -295,23 +303,23 @@ void test_smart_punctuation_snap_and_double_space() {
     const std::string s1 = "chào bạn ";
     SurroundingSnapshot snap1{.valid = true, .text_utf8 = s1, .cursor_cp = utf8_codepoint_count(s1), .anchor_cp = utf8_codepoint_count(s1)};
     auto r1 = adapter.handle_key(char_key(','), focus, snap1);
-    assert(!r1.pass_through);
-    assert(r1.delete_surrounding_chars == 1);
-    assert(r1.commit_text == ", ");
+    VITEK_CHECK(!r1.pass_through);
+    VITEK_CHECK(r1.delete_surrounding_chars == 1);
+    VITEK_CHECK(r1.commit_text == ", ");
 
     // Double space question: "bạn khỏe không" + " " + " " -> "? "
     adapter.reset();
     const std::string q_base = "bạn khỏe không";
     SurroundingSnapshot q0{.valid = true, .text_utf8 = q_base, .cursor_cp = utf8_codepoint_count(q_base), .anchor_cp = utf8_codepoint_count(q_base)};
     auto first_sp = adapter.handle_key(char_key(' '), focus, q0);
-    assert(first_sp.pass_through);
+    VITEK_CHECK(first_sp.pass_through);
 
     const std::string q_sp = "bạn khỏe không ";
     SurroundingSnapshot q1{.valid = true, .text_utf8 = q_sp, .cursor_cp = utf8_codepoint_count(q_sp), .anchor_cp = utf8_codepoint_count(q_sp)};
     auto second_sp = adapter.handle_key(char_key(' '), focus, q1);
-    assert(!second_sp.pass_through);
-    assert(second_sp.delete_surrounding_chars == 1);
-    assert(second_sp.commit_text == "? ");
+    VITEK_CHECK(!second_sp.pass_through);
+    VITEK_CHECK(second_sp.delete_surrounding_chars == 1);
+    VITEK_CHECK(second_sp.commit_text == "? ");
 }
 
 void test_edit_previous_word_and_english_safety() {
@@ -321,21 +329,21 @@ void test_edit_previous_word_and_english_safety() {
     // "viêt" + 'j' -> resume & replace 4 codepoints with preedit "việt"
     SurroundingSnapshot s_vi{.valid = true, .text_utf8 = "viêt", .cursor_cp = 4, .anchor_cp = 4};
     auto r_vi = adapter.handle_key(char_key('j'), focus, s_vi);
-    assert(!r_vi.pass_through);
-    assert(r_vi.delete_surrounding_chars == 4);
-    assert(r_vi.set_preedit.has_value() && *r_vi.set_preedit == "việt");
+    VITEK_CHECK(!r_vi.pass_through);
+    VITEK_CHECK(r_vi.delete_surrounding_chars == 4);
+    VITEK_CHECK(r_vi.set_preedit.has_value() && *r_vi.set_preedit == "việt");
 
     // "test" + 's' -> English word must NOT be mangled.
     adapter.reset();
     SurroundingSnapshot s_en{.valid = true, .text_utf8 = "test", .cursor_cp = 4, .anchor_cp = 4};
     auto r_en = adapter.handle_key(char_key('s'), focus, s_en);
-    assert(r_en.delete_surrounding_chars == 0);
+    VITEK_CHECK(r_en.delete_surrounding_chars == 0);
 }
 
 void test_word_list_file_parser() {
     const auto words = parse_word_list_file("# custom\n  vitek \n\nfastlane\n");
-    assert(words.size() == 2);
-    assert(words[0] == "vitek" && words[1] == "fastlane");
+    VITEK_CHECK(words.size() == 2);
+    VITEK_CHECK(words[0] == "vitek" && words[1] == "fastlane");
 }
 
 void test_complete_phrases_and_calm_suppression() {
@@ -347,12 +355,12 @@ void test_complete_phrases_and_calm_suppression() {
     const std::string ctx = "cơ sở ";
     SurroundingSnapshot snap{.valid = true, .text_utf8 = ctx, .cursor_cp = utf8_codepoint_count(ctx), .anchor_cp = utf8_codepoint_count(ctx)};
     auto r = adapter.handle_key(char_key(' '), focus, snap);
-    assert(r.update_candidates);
+    VITEK_CHECK(r.update_candidates);
     bool found = false;
     for (const auto &c : r.candidates) {
         if (c.text == "dữ liệu") found = true;
     }
-    assert(found);
+    VITEK_CHECK(found);
 }
 
 void test_backup_export_and_merge_roundtrip() {
@@ -360,8 +368,8 @@ void test_backup_export_and_merge_roundtrip() {
     adapter.set_shortcuts({{"ko", "không"}, {"old", "cũ"}});
     adapter.set_custom_english_words({"vitek"});
     const std::string exported = adapter.export_backup_json(100);
-    assert(!exported.empty());
-    assert(exported.find("\"ko\": \"không\"") != std::string::npos);
+    VITEK_CHECK(!exported.empty());
+    VITEK_CHECK(exported.find("\"ko\": \"không\"") != std::string::npos);
 
     const std::string incoming =
         "{\"formatVersion\":1,\"exportedAt\":200,"
@@ -370,14 +378,14 @@ void test_backup_export_and_merge_roundtrip() {
         "\"customEnglishWords\":[\"rust\"],"
         "\"deletedShortcuts\":{\"old\":150}}";
     std::string merged;
-    assert(adapter.import_and_merge_backup_json(incoming, &merged));
-    assert(adapter.config().tone_style == VITEK_TONE_TRADITIONAL);
-    assert(adapter.config().auto_normalize_teencode);
-    assert(merged.find("\"old\": \"cũ\"") == std::string::npos);
-    assert(merged.find("\"deletedShortcuts\"") != std::string::npos);
-    assert(merged.find("\"brb\": \"be right back\"") != std::string::npos);
-    assert(merged.find("\"rust\"") != std::string::npos);
-    assert(!adapter.import_and_merge_backup_json("{\"formatVersion\":99}"));
+    VITEK_CHECK(adapter.import_and_merge_backup_json(incoming, &merged));
+    VITEK_CHECK(adapter.config().tone_style == VITEK_TONE_TRADITIONAL);
+    VITEK_CHECK(adapter.config().auto_normalize_teencode);
+    VITEK_CHECK(merged.find("\"old\": \"cũ\"") == std::string::npos);
+    VITEK_CHECK(merged.find("\"deletedShortcuts\"") != std::string::npos);
+    VITEK_CHECK(merged.find("\"brb\": \"be right back\"") != std::string::npos);
+    VITEK_CHECK(merged.find("\"rust\"") != std::string::npos);
+    VITEK_CHECK(!adapter.import_and_merge_backup_json("{\"formatVersion\":99}"));
 }
 
 } // namespace

@@ -58,6 +58,14 @@ endif()
 add_test(NAME tsf_adapter_test COMMAND tsf_adapter_test)
 
 if(WIN32)
+    add_custom_command(TARGET tsf_adapter_test POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${VITEK_CORE_LIB_DIR}/vitek_core.dll"
+            "$<TARGET_FILE_DIR:tsf_adapter_test>"
+    )
+endif()
+
+if(WIN32)
     add_library(vitek_tsf SHARED
         src/tsf_text_service.cpp
         src/dll_main.cpp
@@ -77,8 +85,5 @@ if(WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${VITEK_CORE_LIB_DIR}/vitek_core.dll"
             "$<TARGET_FILE_DIR:vitek_tsf>"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${VITEK_CORE_LIB_DIR}/vitek_core.dll"
-            "$<TARGET_FILE_DIR:tsf_adapter_test>"
     )
 endif()

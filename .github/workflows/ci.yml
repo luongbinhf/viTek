@@ -121,10 +121,12 @@ jobs:
       - name: Build Rust core, Windows TSF DLL & run tests
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           cargo build --release --manifest-path CoreRust/Cargo.toml -p vitek-core
           cmake -S Apps/windows/vitek-tsf -B build-tsf -A x64
           cmake --build build-tsf --config Release
-          ctest --test-dir build-tsf -C Release --output-on-failure
+          ctest --test-dir build-tsf -C Release --output-on-failure --timeout 60
           if (-not (Test-Path "build-tsf/Release/vitek_tsf.dll")) { throw "Missing vitek_tsf.dll" }
           Get-Item "build-tsf/Release/vitek_tsf.dll", "build-tsf/Release/vitek_core.dll" | Select-Object Name, Length
 

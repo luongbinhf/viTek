@@ -19,28 +19,6 @@ std::string current_process_exe() {
     return vitek::tsf_host::exe_basename_lower(vitek::tsf_host::utf16_to_utf8(u16));
 }
 
-bool is_password_context(ITfContext *pContext) {
-    if (pContext == nullptr) {
-        return false;
-    }
-    ITfReadOnlyProperty *prop = nullptr;
-    if (FAILED(pContext->GetProperty(GUID_PROP_INPUTSCOPE, &prop)) || prop == nullptr) {
-        return false;
-    }
-    bool password = false;
-    ITfRange *range = nullptr;
-    TF_SELECTION sel{};
-    ULONG fetched = 0;
-    ITfEditSession *dummy = nullptr;
-    (void)dummy;
-    // Actual readback check executes inside VitekEditSession where TfEditCookie is valid.
-    (void)range;
-    (void)sel;
-    (void)fetched;
-    prop->Release();
-    return password;
-}
-
 class VitekReadSnapshotSession final : public ITfEditSession {
 public:
     VitekReadSnapshotSession(
@@ -87,7 +65,7 @@ public:
 
         // Check GUID_PROP_INPUTSCOPE for IS_PASSWORD / IS_PRIVATE.
         ITfReadOnlyProperty *prop = nullptr;
-        if (SUCCEEDED(ctx_->GetProperty(GUID_PROP_INPUTSCOPE, &prop)) && prop != nullptr) {
+        if (SUCCEEDED(ctx_->GetAppProperty(GUID_PROP_INPUTSCOPE, &prop)) && prop != nullptr) {
             VARIANT var{};
             VariantInit(&var);
             if (SUCCEEDED(prop->GetValue(ec, sel.range, &var)) && var.vt == VT_UNKNOWN && var.punkVal != nullptr) {
@@ -516,7 +494,7 @@ STDMETHODIMP VitekTextService::OnKeyDown(ITfContext *pContext, WPARAM wParam, LP
     if (pContext == nullptr) return S_OK;
 
     vitek::tsf_host::TsfSurroundingSnapshot snap;
-    bool is_password = is_password_context(pContext);
+    bool is_password = false;
     bool is_read_only = false;
     auto *reader = new VitekReadSnapshotSession(pContext, snap, is_password, is_read_only);
     HRESULT hr_read = S_OK;

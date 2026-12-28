@@ -42,11 +42,12 @@ for _ in 0..<1_000 {
     }
 }
 samples.sort()
+let maxUs: Double = samples.last ?? 0
 let report: [String: Any] = [
     "entries": lexicon.entryCount, "words": lexicon.wordCount, "rejected": lexicon.rejectedEntryCount,
     "initialization_us": initialization, "queries": samples.count,
     "p50_us": samples[samples.count / 2], "p99_us": samples[samples.count * 99 / 100],
-    "max_us": samples.last ?? 0, "checksum": sink, "examples": examples,
+    "max_us": maxUs, "checksum": sink, "examples": examples,
     "scope": "Local lookup, synthetic cases, warm process; excludes host, drawing and NSSpellChecker",
 ]
 let data = try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])

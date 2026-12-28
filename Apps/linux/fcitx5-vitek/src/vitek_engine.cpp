@@ -1,7 +1,11 @@
 #include "vitek_engine.hpp"
 
 #include <fcitx-utils/keysym.h>
+#if __has_include(<fcitx-utils/standardpaths.h>)
+#include <fcitx-utils/standardpaths.h>
+#else
 #include <fcitx-utils/standardpath.h>
+#endif
 #include <fcitx/candidatelist.h>
 #include <fcitx/event.h>
 #include <fcitx/inputcontext.h>
@@ -10,6 +14,7 @@
 #include <fcitx/text.h>
 #include <fcitx/userinterfacemanager.h>
 
+#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -20,7 +25,7 @@ namespace {
 
 constexpr const char *kConfigFile = "conf/vitek.conf";
 
-std::string readTextFile(const std::string &path) {
+std::string readTextFile(const std::filesystem::path &path) {
     if (path.empty()) {
         return {};
     }
@@ -99,12 +104,21 @@ vitek::fcitx5_host::AdapterConfig VitekEngine::buildAdapterConfig() const {
 }
 
 void VitekEngine::loadUserFiles() {
-    const auto &sp = StandardPath::global();
-    const std::string shortcut_path = sp.locate(StandardPath::Type::PkgConfig, "vitek/shortcuts.txt");
+#if __has_include(<fcitx-utils/standardpaths.h>)
+    const auto &sp = StandardPaths::global();
+    const auto shortcut_path = sp.locate(StandardPathsType::PkgConfig, "vitek/shortcuts.txt");
     shortcuts_ = vitek::fcitx5_host::parse_shortcut_file(readTextFile(shortcut_path));
 
-    const std::string words_path = sp.locate(StandardPath::Type::PkgConfig, "vitek/english_words.txt");
+    const auto words_path = sp.locate(StandardPathsType::PkgConfig, "vitek/english_words.txt");
     custom_english_words_ = vitek::fcitx5_host::parse_word_list_file(readTextFile(words_path));
+#else
+    const auto &sp = StandardPath::global();
+    const auto shortcut_path = sp.locate(StandardPath::Type::PkgConfig, "vitek/shortcuts.txt");
+    shortcuts_ = vitek::fcitx5_host::parse_shortcut_file(readTextFile(shortcut_path));
+
+    const auto words_path = sp.locate(StandardPath::Type::PkgConfig, "vitek/english_words.txt");
+    custom_english_words_ = vitek::fcitx5_host::parse_word_list_file(readTextFile(words_path));
+#endif
 }
 
 void VitekEngine::reloadConfig() {
@@ -261,17 +275,17 @@ void VitekEngine::applyResponse(
             auto list = std::make_unique<CommonCandidateList>();
             list->setLayoutHint(CandidateLayoutHint::Horizontal);
             list->setPageSize(static_cast<int>(resp.candidates.size()));
-            std::vector<Text> labels;
+            std::vector<std::string> labels;
             labels.reserve(resp.candidates.size());
             for (std::size_t i = 0; i < resp.candidates.size(); ++i) {
                 const auto &c = resp.candidates[i];
                 std::string label = (i == resp.selected_candidate && !resp.primary_key_badge.empty())
                     ? resp.primary_key_badge
                     : std::to_string(i + 1);
-                labels.emplace_back(std::move(label));
+                labels.push_back(std::move(label));
                 list->append<VitekCandidateWord>(this, i, c.text);
             }
-            list->setLabels(std::move(labels));
+            list->setLabels(labels);
             if (resp.selected_candidate < resp.candidates.size()) {
                 list->setGlobalCursorIndex(static_cast<int>(resp.selected_candidate));
             }

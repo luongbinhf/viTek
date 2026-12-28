@@ -1,12 +1,20 @@
 #include "vitek_tsf_adapter.hpp"
 
-#include <cassert>
+#include <cstdlib>
 #include <iostream>
 #include <string>
 
 using namespace vitek::tsf_host;
 
 namespace {
+
+#define VITEK_CHECK(cond)                                                               \
+    do {                                                                                \
+        if (!(cond)) {                                                                  \
+            std::cerr << "FAIL " << __FILE__ << ":" << __LINE__ << ": " #cond << "\n"; \
+            std::abort();                                                               \
+        }                                                                               \
+    } while (0)
 
 TsfKeyInput char_key(std::uint32_t scalar) {
     TsfKeyInput k;
@@ -41,25 +49,25 @@ void test_utf16_surrogate_pair_roundtrip() {
     const std::string emoji_utf8 = "Xin chào 😂 Việt Nam";
     const std::u16string u16 = utf8_to_utf16(emoji_utf8);
     // "😂" = 2 UTF-16 code units (surrogate pair)
-    assert(utf16_code_unit_count("😂") == 2);
-    assert(utf16_to_utf8(u16) == emoji_utf8);
+    VITEK_CHECK(utf16_code_unit_count("😂") == 2);
+    VITEK_CHECK(utf16_to_utf8(u16) == emoji_utf8);
 }
 
 void test_telex_and_vni_auto_detect() {
     VitekTsfAdapter adapter;
     WindowsFocusContext focus{.exe_name = "notepad.exe"};
-    assert(utf16_to_utf8(type_ascii(adapter, "Tooi yeeu tieengs Vieetj Nam ", focus)) == "Tôi yêu tiếng Việt Nam ");
-    assert(utf16_to_utf8(type_ascii(adapter, "Tie6ng1 Vie65t ", focus)) == "Tiếng Việt ");
+    VITEK_CHECK(utf16_to_utf8(type_ascii(adapter, "Tooi yeeu tieengs Vieetj Nam ", focus)) == "Tôi yêu tiếng Việt Nam ");
+    VITEK_CHECK(utf16_to_utf8(type_ascii(adapter, "Tie6ng1 Vie65t ", focus)) == "Tiếng Việt ");
 }
 
 void test_password_and_readonly_bypass() {
     VitekTsfAdapter adapter;
     WindowsFocusContext pwd{.exe_name = "msedge.exe", .is_password = true};
-    assert(utf16_to_utf8(type_ascii(adapter, "vieetj ", pwd)) == "vieetj ");
-    assert(!adapter.is_vietnamese());
+    VITEK_CHECK(utf16_to_utf8(type_ascii(adapter, "vieetj ", pwd)) == "vieetj ");
+    VITEK_CHECK(!adapter.is_vietnamese());
 
     WindowsFocusContext ro{.exe_name = "notepad.exe", .is_read_only = true};
-    assert(utf16_to_utf8(type_ascii(adapter, "vieetj ", ro)) == "vieetj ");
+    VITEK_CHECK(utf16_to_utf8(type_ascii(adapter, "vieetj ", ro)) == "vieetj ");
 }
 
 void test_terminal_auto_en_and_per_app_memory() {
@@ -69,17 +77,17 @@ void test_terminal_auto_en_and_per_app_memory() {
     WindowsFocusContext word{.exe_name = "WINWORD.EXE"};
     WindowsFocusContext vscode{.exe_name = "Code.exe"};
 
-    assert(!adapter.effective_vietnamese(wt));
-    assert(!adapter.effective_vietnamese(pwsh));
-    assert(utf16_to_utf8(type_ascii(adapter, "vieetj ", wt)) == "vieetj ");
+    VITEK_CHECK(!adapter.effective_vietnamese(wt));
+    VITEK_CHECK(!adapter.effective_vietnamese(pwsh));
+    VITEK_CHECK(utf16_to_utf8(type_ascii(adapter, "vieetj ", wt)) == "vieetj ");
 
-    assert(adapter.effective_vietnamese(word));
+    VITEK_CHECK(adapter.effective_vietnamese(word));
     auto tog = adapter.toggle_vietnamese(vscode);
-    assert(tog.status_changed);
-    assert(!adapter.effective_vietnamese(vscode));
-    assert(adapter.effective_vietnamese(word));
-    assert(utf16_to_utf8(type_ascii(adapter, "vieetj ", vscode)) == "vieetj ");
-    assert(utf16_to_utf8(type_ascii(adapter, "vieetj ", word)) == "việt ");
+    VITEK_CHECK(tog.status_changed);
+    VITEK_CHECK(!adapter.effective_vietnamese(vscode));
+    VITEK_CHECK(adapter.effective_vietnamese(word));
+    VITEK_CHECK(utf16_to_utf8(type_ascii(adapter, "vieetj ", vscode)) == "vieetj ");
+    VITEK_CHECK(utf16_to_utf8(type_ascii(adapter, "vieetj ", word)) == "việt ");
 }
 
 void test_escape_restores_raw_keys() {
@@ -87,31 +95,31 @@ void test_escape_restores_raw_keys() {
     WindowsFocusContext focus{.exe_name = "notepad.exe"};
     for (char ch : std::string("vieetj")) {
         auto p = adapter.handle_key(char_key(static_cast<unsigned char>(ch)), focus, TsfSurroundingSnapshot{});
-        assert(p.eat_key);
-        assert(!p.update_composition_utf16.has_value());
+        VITEK_CHECK(p.eat_key);
+        VITEK_CHECK(!p.update_composition_utf16.has_value());
     }
-    assert(adapter.current_composition_utf8() == "việt");
+    VITEK_CHECK(adapter.current_composition_utf8() == "việt");
 
     TsfKeyInput esc;
     esc.special = TsfSpecialKey::Escape;
     auto p = adapter.handle_key(esc, focus, TsfSurroundingSnapshot{});
-    assert(p.eat_key && !p.update_composition_utf16.has_value());
+    VITEK_CHECK(p.eat_key && !p.update_composition_utf16.has_value());
     // Minimal diff: "việt" -> "vieetj" preserves common prefix "vi" (2 UTF-16 units).
-    assert(p.delete_before_caret_utf16 == 2);
-    assert(utf16_to_utf8(p.commit_utf16) == "eetj");
+    VITEK_CHECK(p.delete_before_caret_utf16 == 2);
+    VITEK_CHECK(utf16_to_utf8(p.commit_utf16) == "eetj");
 }
 
 void test_default_zero_underline_and_no_suggestions() {
     VitekTsfAdapter adapter;
-    assert(!adapter.config().use_composition_underline);
-    assert(!adapter.config().show_suggestions);
+    VITEK_CHECK(!adapter.config().use_composition_underline);
+    VITEK_CHECK(!adapter.config().show_suggestions);
     WindowsFocusContext focus{.exe_name = "notepad.exe"};
     std::u16string doc;
     for (unsigned char ch : std::string("Tooi yeeu tieengs Vieetj ")) {
         const auto plan = adapter.handle_key(char_key(ch), focus, TsfSurroundingSnapshot{});
-        assert(!plan.update_composition_utf16.has_value());
-        assert(!plan.end_composition);
-        assert(!adapter.has_candidates());
+        VITEK_CHECK(!plan.update_composition_utf16.has_value());
+        VITEK_CHECK(!plan.end_composition);
+        VITEK_CHECK(!adapter.has_candidates());
         if (plan.delete_before_caret_utf16 > 0 && plan.delete_before_caret_utf16 <= doc.size()) {
             doc.erase(doc.size() - plan.delete_before_caret_utf16);
         }
@@ -120,7 +128,7 @@ void test_default_zero_underline_and_no_suggestions() {
             doc.push_back(static_cast<char16_t>(ch));
         }
     }
-    assert(utf16_to_utf8(doc) == "Tôi yêu tiếng Việt ");
+    VITEK_CHECK(utf16_to_utf8(doc) == "Tôi yêu tiếng Việt ");
 }
 
 void test_direct_committed_external_caret_move_safety() {
@@ -128,12 +136,12 @@ void test_direct_committed_external_caret_move_safety() {
     WindowsFocusContext focus{.exe_name = "notepad.exe"};
     (void)adapter.handle_key(char_key('v'), focus, TsfSurroundingSnapshot{});
     (void)adapter.handle_key(char_key('i'), focus, TsfSurroundingSnapshot{});
-    assert(adapter.is_composing());
+    VITEK_CHECK(adapter.is_composing());
     // Caret moved elsewhere: surrounding no longer ends with "vi"
     TsfSurroundingSnapshot moved{.valid = true, .before_caret_utf16 = utf8_to_utf16("other ")};
     auto p = adapter.handle_key(char_key('e'), focus, moved);
-    assert(p.delete_before_caret_utf16 == 0);
-    assert(utf16_to_utf8(p.commit_utf16) == "e");
+    VITEK_CHECK(p.delete_before_caret_utf16 == 0);
+    VITEK_CHECK(utf16_to_utf8(p.commit_utf16) == "e");
 }
 
 void test_shortcut_cursor_utf16_backtrack() {
@@ -143,9 +151,9 @@ void test_shortcut_cursor_utf16_backtrack() {
     (void)adapter.handle_key(char_key('m'), focus, TsfSurroundingSnapshot{});
     (void)adapter.handle_key(char_key('d'), focus, TsfSurroundingSnapshot{});
     auto p = adapter.handle_key(char_key(' '), focus, TsfSurroundingSnapshot{});
-    assert(p.eat_key);
-    assert(utf16_to_utf8(p.commit_utf16) == "[](url) ");
-    assert(p.move_caret_left_utf16 == 7);
+    VITEK_CHECK(p.eat_key);
+    VITEK_CHECK(utf16_to_utf8(p.commit_utf16) == "[](url) ");
+    VITEK_CHECK(p.move_caret_left_utf16 == 7);
 }
 
 void test_tab_accept_and_shift_tab_passthrough() {
@@ -156,21 +164,21 @@ void test_tab_accept_and_shift_tab_passthrough() {
     TsfSurroundingSnapshot snap{.valid = true, .before_caret_utf16 = utf8_to_utf16("cơ sở dữ ")};
 
     (void)adapter.handle_key(char_key(' '), focus, snap);
-    assert(adapter.has_candidates());
+    VITEK_CHECK(adapter.has_candidates());
 
     TsfKeyInput shift_tab;
     shift_tab.special = TsfSpecialKey::Tab;
     shift_tab.shift = true;
-    assert(!adapter.handle_key(shift_tab, focus, snap).eat_key);
-    assert(!adapter.has_candidates());
+    VITEK_CHECK(!adapter.handle_key(shift_tab, focus, snap).eat_key);
+    VITEK_CHECK(!adapter.has_candidates());
 
     (void)adapter.handle_key(char_key(' '), focus, snap);
-    assert(adapter.has_candidates());
+    VITEK_CHECK(adapter.has_candidates());
     TsfKeyInput tab;
     tab.special = TsfSpecialKey::Tab;
     auto acc = adapter.handle_key(tab, focus, snap);
-    assert(acc.eat_key);
-    assert(utf16_to_utf8(acc.commit_utf16) == "liệu ");
+    VITEK_CHECK(acc.eat_key);
+    VITEK_CHECK(utf16_to_utf8(acc.commit_utf16) == "liệu ");
 }
 
 void test_inline_calculator_dual_output_and_cycle() {
@@ -182,21 +190,21 @@ void test_inline_calculator_dual_output_and_cycle() {
         (void)adapter.handle_key(char_key(static_cast<unsigned char>(ch)), focus, TsfSurroundingSnapshot{});
     }
     auto last = adapter.handle_key(char_key('2'), focus, TsfSurroundingSnapshot{});
-    assert(last.update_candidates && last.candidates.size() >= 2);
-    assert(last.candidates[0].text_utf8 == "540.000");
-    assert(last.candidates[1].text_utf8 == "Năm trăm bốn mươi nghìn");
+    VITEK_CHECK(last.update_candidates && last.candidates.size() >= 2);
+    VITEK_CHECK(last.candidates[0].text_utf8 == "540.000");
+    VITEK_CHECK(last.candidates[1].text_utf8 == "Năm trăm bốn mươi nghìn");
 
     TsfKeyInput ctrl_n;
     ctrl_n.ctrl = true;
     ctrl_n.unicode_scalar = 'n';
     auto moved = adapter.handle_key(ctrl_n, focus, TsfSurroundingSnapshot{});
-    assert(moved.eat_key && moved.selected_candidate == 1);
+    VITEK_CHECK(moved.eat_key && moved.selected_candidate == 1);
 
     TsfKeyInput ret;
     ret.special = TsfSpecialKey::Return;
     auto acc = adapter.handle_key(ret, focus, TsfSurroundingSnapshot{});
-    assert(acc.eat_key && acc.delete_before_caret_utf16 == 7);
-    assert(utf16_to_utf8(acc.commit_utf16) == "Năm trăm bốn mươi nghìn");
+    VITEK_CHECK(acc.eat_key && acc.delete_before_caret_utf16 == 7);
+    VITEK_CHECK(utf16_to_utf8(acc.commit_utf16) == "Năm trăm bốn mươi nghìn");
 }
 
 void test_tab_or_space_policy() {
@@ -210,13 +218,13 @@ void test_tab_or_space_policy() {
         (void)adapter.handle_key(char_key(static_cast<unsigned char>(ch)), focus, TsfSurroundingSnapshot{});
     }
     auto sp = adapter.handle_key(char_key(' '), focus, TsfSurroundingSnapshot{});
-    assert(sp.eat_key && !sp.commit_utf16.empty());
+    VITEK_CHECK(sp.eat_key && !sp.commit_utf16.empty());
 
     adapter.reset();
     TsfSurroundingSnapshot snap{.valid = true, .before_caret_utf16 = utf8_to_utf16("cơ sở dữ ")};
     (void)adapter.handle_key(char_key(' '), focus, snap);
     auto sp2 = adapter.handle_key(char_key(' '), focus, snap);
-    assert(sp2.delete_before_caret_utf16 == 1 && utf16_to_utf8(sp2.commit_utf16) == ". ");
+    VITEK_CHECK(sp2.delete_before_caret_utf16 == 1 && utf16_to_utf8(sp2.commit_utf16) == ". ");
 }
 
 void test_inline_emoji_utf16_surrogate_replace() {
@@ -227,13 +235,13 @@ void test_inline_emoji_utf16_surrogate_replace() {
     for (char ch : std::string(":cuoi")) {
         (void)adapter.handle_key(char_key(static_cast<unsigned char>(ch)), focus, TsfSurroundingSnapshot{});
     }
-    assert(adapter.has_candidates());
+    VITEK_CHECK(adapter.has_candidates());
     TsfKeyInput tab;
     tab.special = TsfSpecialKey::Tab;
     auto acc = adapter.handle_key(tab, focus, TsfSurroundingSnapshot{});
-    assert(acc.eat_key);
-    assert(acc.delete_before_caret_utf16 == 5); // ":cuoi"
-    assert(acc.commit_utf16.size() == 3);       // "😂" (2 UTF-16 units) + ' ' (1 unit)
+    VITEK_CHECK(acc.eat_key);
+    VITEK_CHECK(acc.delete_before_caret_utf16 == 5); // ":cuoi"
+    VITEK_CHECK(acc.commit_utf16.size() == 3);       // "😂" (2 UTF-16 units) + ' ' (1 unit)
 }
 
 void test_homophone_correction_utf16_replace() {
@@ -249,9 +257,9 @@ void test_homophone_correction_utf16_replace() {
     alt1.special = TsfSpecialKey::Digit;
     alt1.digit_value = 1;
     auto acc = adapter.handle_key(alt1, focus, snap);
-    assert(acc.eat_key);
-    assert(acc.delete_before_caret_utf16 == before.size());
-    assert(utf16_to_utf8(acc.commit_utf16) == "chỉn chu ");
+    VITEK_CHECK(acc.eat_key);
+    VITEK_CHECK(acc.delete_before_caret_utf16 == before.size());
+    VITEK_CHECK(utf16_to_utf8(acc.commit_utf16) == "chỉn chu ");
 }
 
 void test_smart_punctuation_and_edit_previous_word() {
@@ -259,20 +267,20 @@ void test_smart_punctuation_and_edit_previous_word() {
     WindowsFocusContext focus{.exe_name = "notepad.exe"};
     TsfSurroundingSnapshot snap{.valid = true, .before_caret_utf16 = utf8_to_utf16("chào bạn ")};
     auto r = adapter.handle_key(char_key(','), focus, snap);
-    assert(r.eat_key && r.delete_before_caret_utf16 == 1 && utf16_to_utf8(r.commit_utf16) == ", ");
+    VITEK_CHECK(r.eat_key && r.delete_before_caret_utf16 == 1 && utf16_to_utf8(r.commit_utf16) == ", ");
 
     adapter.reset();
     TsfSurroundingSnapshot s_vi{.valid = true, .before_caret_utf16 = utf8_to_utf16("viêt")};
     auto r_vi = adapter.handle_key(char_key('j'), focus, s_vi);
-    assert(r_vi.eat_key && !r_vi.update_composition_utf16.has_value());
+    VITEK_CHECK(r_vi.eat_key && !r_vi.update_composition_utf16.has_value());
     // Minimal diff: "viêt" -> "việt" keeps "vi", replaces only "êt" (2 UTF-16 units) with "ệt".
-    assert(r_vi.delete_before_caret_utf16 == 2);
-    assert(utf16_to_utf8(r_vi.commit_utf16) == "ệt");
+    VITEK_CHECK(r_vi.delete_before_caret_utf16 == 2);
+    VITEK_CHECK(utf16_to_utf8(r_vi.commit_utf16) == "ệt");
 
     adapter.reset();
     TsfSurroundingSnapshot s_en{.valid = true, .before_caret_utf16 = utf8_to_utf16("test")};
     auto r_en = adapter.handle_key(char_key('s'), focus, s_en);
-    assert(r_en.delete_before_caret_utf16 == 0);
+    VITEK_CHECK(r_en.delete_before_caret_utf16 == 0);
 }
 
 void test_composition_terminated_cleanup() {
@@ -280,10 +288,10 @@ void test_composition_terminated_cleanup() {
     WindowsFocusContext focus{.exe_name = "chrome.exe"};
     (void)adapter.handle_key(char_key('v'), focus, TsfSurroundingSnapshot{});
     (void)adapter.handle_key(char_key('i'), focus, TsfSurroundingSnapshot{});
-    assert(adapter.is_composing());
+    VITEK_CHECK(adapter.is_composing());
     adapter.on_composition_terminated();
-    assert(!adapter.is_composing());
-    assert(!adapter.has_candidates());
+    VITEK_CHECK(!adapter.is_composing());
+    VITEK_CHECK(!adapter.has_candidates());
 }
 
 void test_complete_phrases_opt_in() {
@@ -293,12 +301,12 @@ void test_complete_phrases_opt_in() {
     WindowsFocusContext focus{.exe_name = "winword.exe"};
     TsfSurroundingSnapshot snap{.valid = true, .before_caret_utf16 = utf8_to_utf16("cơ sở ")};
     auto plan = adapter.handle_key(char_key(' '), focus, snap);
-    assert(plan.update_candidates);
+    VITEK_CHECK(plan.update_candidates);
     bool found = false;
     for (const auto &c : plan.candidates) {
         if (c.text_utf8 == "dữ liệu") found = true;
     }
-    assert(found);
+    VITEK_CHECK(found);
 }
 
 void test_backup_export_and_merge_roundtrip() {
@@ -306,8 +314,8 @@ void test_backup_export_and_merge_roundtrip() {
     adapter.set_shortcuts({{"ko", "không"}, {"old", "cũ"}});
     adapter.set_custom_english_words({"vitek"});
     const std::string exported = adapter.export_backup_json(100);
-    assert(!exported.empty());
-    assert(exported.find("\"ko\": \"không\"") != std::string::npos);
+    VITEK_CHECK(!exported.empty());
+    VITEK_CHECK(exported.find("\"ko\": \"không\"") != std::string::npos);
 
     const std::string incoming =
         "{\"formatVersion\":1,\"exportedAt\":200,"
@@ -316,14 +324,14 @@ void test_backup_export_and_merge_roundtrip() {
         "\"customEnglishWords\":[\"rust\"],"
         "\"deletedShortcuts\":{\"old\":150}}";
     std::string merged;
-    assert(adapter.import_and_merge_backup_json(incoming, &merged));
-    assert(adapter.config().tone_style == VITEK_TONE_TRADITIONAL);
-    assert(adapter.config().auto_normalize_teencode);
-    assert(merged.find("\"old\": \"cũ\"") == std::string::npos);
-    assert(merged.find("\"deletedShortcuts\"") != std::string::npos);
-    assert(merged.find("\"brb\": \"be right back\"") != std::string::npos);
-    assert(merged.find("\"rust\"") != std::string::npos);
-    assert(!adapter.import_and_merge_backup_json("{\"formatVersion\":99}"));
+    VITEK_CHECK(adapter.import_and_merge_backup_json(incoming, &merged));
+    VITEK_CHECK(adapter.config().tone_style == VITEK_TONE_TRADITIONAL);
+    VITEK_CHECK(adapter.config().auto_normalize_teencode);
+    VITEK_CHECK(merged.find("\"old\": \"cũ\"") == std::string::npos);
+    VITEK_CHECK(merged.find("\"deletedShortcuts\"") != std::string::npos);
+    VITEK_CHECK(merged.find("\"brb\": \"be right back\"") != std::string::npos);
+    VITEK_CHECK(merged.find("\"rust\"") != std::string::npos);
+    VITEK_CHECK(!adapter.import_and_merge_backup_json("{\"formatVersion\":99}"));
 }
 
 } // namespace

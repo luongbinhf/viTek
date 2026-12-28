@@ -1,6 +1,7 @@
 package io.github.luongbinhf.vitek.core;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -198,7 +199,7 @@ public final class VitekCoreBridge implements AutoCloseable {
 
     private static List<Command> unpackCommands(String[] packed) {
         if (packed == null || packed.length == 0) {
-            return List.of();
+            return Collections.emptyList();
         }
         List<Command> out = new ArrayList<>(packed.length);
         for (String item : packed) {

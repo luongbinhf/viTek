@@ -95,6 +95,10 @@ for _ in 0..<2_000 {
 let scAvgUs = Double(threadCPUNanoseconds() &- scStart) / 2_000_000.0
 print(String(format: "[micro] :shortcode avg: %.2f µs  candidateExpansions(1000) avg: %.2f µs", shortcodeAvgUs, scAvgUs))
 
+func writeStderr(_ message: String) {
+    FileHandle.standardError.write(Data(message.utf8))
+}
+
 let budgetUs = 50.0
 let shortcodeBudgetUs = 25.0
 let shortcutPrefixBudgetUs = 15.0
@@ -102,6 +106,6 @@ if p99Default < budgetUs && p99Teencode < budgetUs
     && shortcodeAvgUs < shortcodeBudgetUs && scAvgUs < shortcutPrefixBudgetUs {
     print("within the 50 µs p99 CPU budget (micro: shortcode < \(Int(shortcodeBudgetUs)) µs, candidateExpansions < \(Int(shortcutPrefixBudgetUs)) µs)")
 } else {
-    fputs("OVER CPU budget (default p99=\(p99Default) µs, teencode p99=\(p99Teencode) µs, shortcode=\(shortcodeAvgUs) µs, candidateExpansions=\(scAvgUs) µs)\n", stderr)
+    writeStderr("OVER CPU budget (default p99=\(p99Default) µs, teencode p99=\(p99Teencode) µs, shortcode=\(shortcodeAvgUs) µs, candidateExpansions=\(scAvgUs) µs)\n")
     exit(1)
 }

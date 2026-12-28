@@ -803,6 +803,10 @@ let mode = args.count >= 2 ? args[1] : "--help"
 let targetPath = args.count >= 3 ? args[2] : "spec/test-vectors.json"
 let targetURL = URL(fileURLWithPath: targetPath)
 
+func writeStderr(_ message: String) {
+    FileHandle.standardError.write(Data(message.utf8))
+}
+
 let encoder = JSONEncoder()
 encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
 
@@ -818,7 +822,7 @@ case "--check":
     let spec = buildSpec()
     let expectedData = try encoder.encode(spec) + Data("\n".utf8)
     guard let existing = try? Data(contentsOf: targetURL), existing == expectedData else {
-        fputs("Golden spec \(targetPath) is out of date. Run: swift run vitek-spec --generate \(targetPath)\n", stderr)
+        writeStderr("Golden spec \(targetPath) is out of date. Run: swift run vitek-spec --generate \(targetPath)\n")
         exit(1)
     }
     print("Checked \(targetPath): \(spec.totalVectors) vectors up to date")
@@ -828,12 +832,12 @@ case "--verify":
     let spec = try JSONDecoder().decode(GoldenSpec.self, from: data)
     let failures = verifySpec(spec)
     if failures > 0 {
-        fputs("FAILED \(failures) vector checks in \(targetPath)\n", stderr)
+        writeStderr("FAILED \(failures) vector checks in \(targetPath)\n")
         exit(1)
     }
     print("Verified \(targetPath): \(spec.totalVectors) vectors matched Swift and CVitekCore C ABI")
 
 default:
-    fputs("Usage: vitek-spec <--generate|--check|--verify> [spec/test-vectors.json]\n", stderr)
+    writeStderr("Usage: vitek-spec <--generate|--check|--verify> [spec/test-vectors.json]\n")
     exit(2)
 }

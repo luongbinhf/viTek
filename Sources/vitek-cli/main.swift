@@ -59,6 +59,10 @@ for argument in CommandLine.arguments.dropFirst() {
     }
 }
 
+func writeStderr(_ message: String) {
+    FileHandle.standardError.write(Data(message.utf8))
+}
+
 @MainActor func run(_ script: String) -> String {
     SimulatedTextField.result(of: script, session: InputSession(engine: VitekEngine(options: options)))
 }
@@ -84,7 +88,7 @@ case .polish:
     }
 case .backupValidate:
     guard positional.count == 1 else {
-        fputs("\(usage)\n", stderr)
+        writeStderr("\(usage)\n")
         exit(64)
     }
     do {
@@ -92,12 +96,12 @@ case .backupValidate:
         let bundle = try VitekBackupBundle.decode(raw)
         print(bundle.encode(), terminator: "")
     } catch {
-        fputs("ERROR: invalid .vitekbackup bundle (\(error))\n", stderr)
+        writeStderr("ERROR: invalid .vitekbackup bundle (\(error))\n")
         exit(1)
     }
 case .backupMerge:
     guard positional.count == 2 else {
-        fputs("\(usage)\n", stderr)
+        writeStderr("\(usage)\n")
         exit(64)
     }
     do {
@@ -107,7 +111,7 @@ case .backupMerge:
         let incoming = try VitekBackupBundle.decode(incomingRaw)
         print(VitekBackupBundle.merge(local: local, incoming: incoming).encode(), terminator: "")
     } catch {
-        fputs("ERROR: failed to merge .vitekbackup bundles (\(error))\n", stderr)
+        writeStderr("ERROR: failed to merge .vitekbackup bundles (\(error))\n")
         exit(1)
     }
 }

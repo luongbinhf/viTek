@@ -321,6 +321,7 @@ enum WritingSuggestion {
         }
 
         private static func localizedGenerationFailure(_ error: any Error) -> Failure {
+            #if compiler(>=6.4)
             // On OS 27+ use the non-deprecated `LanguageModelError` directly.
             if #available(iOS 27, macOS 27, *) {
                 if let e = error as? LanguageModelError {
@@ -340,10 +341,11 @@ enum WritingSuggestion {
                     }
                 }
             }
+            #endif
             // OS 26 fallback without referencing the macOS/iOS 27-deprecated GenerationError symbol name.
             let caseName = Mirror(reflecting: error).children.first?.label ?? ""
             switch caseName {
-            case "exceededContextWindowSize":
+            case "exceededContextWindowSize", "contextSizeExceeded":
                 return Failure(message: "Đoạn văn quá dài cho mô hình trên thiết bị. Hãy chọn đoạn ngắn hơn.")
             case "guardrailViolation", "refusal":
                 return Failure(message: "Nội dung này bị bộ lọc an toàn của Apple Intelligence từ chối xử lý.")
@@ -353,6 +355,8 @@ enum WritingSuggestion {
                 return Failure(message: "Mô hình Apple Intelligence đang tải xuống hoặc tạm chưa sẵn sàng.")
             case "unsupportedLanguageOrLocale":
                 return Failure(message: "Ngôn ngữ của đoạn văn hiện chưa được Apple Intelligence hỗ trợ trên máy này.")
+            case "timeout":
+                return Failure(message: "Apple Intelligence phản hồi quá lâu. Hãy thử lại.")
             default:
                 return Failure(message: "Không thể hoàn tất gợi ý viết AI lúc này. Hãy thử lại hoặc dùng công cụ ngoại tuyến.")
             }
