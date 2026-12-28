@@ -85,10 +85,10 @@ Sinh bằng `swift run vitek-spec --generate spec/test-vectors.json` — **1.111
 |---|---|---|---|
 | **Phase 0 — C11 ABI & Vector vàng** | ✅ **Hoàn tất** | `CVitekCoreHeaders`, `CVitekCore`, `vitek-spec`, `spec/test-vectors.json`, `verify_c_abi.sh` | 1.111/1.111 vector khớp Swift & C11 ABI; CI `linux-core` |
 | **Phase 0.5 — Lõi Rust (`CoreRust/vitek-core`)** | ✅ **Hoàn tất** | Crate Rust 0 dependency (~1,0 MB stripped), `generate_rust_data.py`, `verify_rust_c_abi.sh` | 1.111/1.111 vector (`golden_spec.rs`) + `c_smoke.c`; CI `rust-core` |
-| **Phase 1 — Linux (`fcitx5-vitek`)** | 🚧 **MVP hoàn tất** | Adapter C++20 + `vitek_session_suggest_ex` + `vocabularyPacks` + `.vitekbackup` v1 + plugin `InputMethodEngineV2`, `PKGBUILD`, `default.nix`, `verify_linux_fcitx5.sh` | 17/17 kịch bản pass; kế tiếp: desktop QA & `ibus-vitek` |
-| **Phase 2 — Windows (`vitek-tsf`)** | 🚧 **MVP hoàn tất** | Adapter C++20 UTF-16 không gạch chân + `vitek_session_suggest_ex` + `vocabularyPacks` + `.vitekbackup` v1 + COM `ITfTextInputProcessorEx`, Winget/Scoop, `verify_windows_tsf.sh` | 18/18 kịch bản pass; kế tiếp: WinUI 3, overlay & Authenticode |
-| **Phase 3 — Android (`viTek Keyboard`)** | 🚧 **MVP hoàn tất** | C11 JNI 16 KB aligned + `nativeSuggestEx` + `nativeSetVocabularyPacks` + `nativeValidateBackup`/`nativeMergeBackup` + Compose SAF, `DirectCommittedState`, Canvas 120Hz, 0 `INTERNET`, F-Droid | 13/13 kịch bản JVM pass; kế tiếp: APK đa ABI & kiểm thử máy thật |
-| **Phase 4 — Đồng bộ `.vitekbackup` & E2EE** | ✅ **`.vitekbackup` v1 xong** | Tombstone-safe JSON v1 khớp từng byte trên Swift, Rust, C11 ABI, 5 OS & `vitek` CLI (lọc secret + OTP + `vocabularyPacks`) | 7/7 golden vector + `VitekBackupTests` + `backup::tests` (4/4); kế tiếp: E2EE Sync |
+| **Phase 1 — Linux (`fcitx5-vitek` & `ibus-vitek`)** | ✅ **MVP hoàn tất** | Fcitx5 + **`ibus-vitek`** GNOME/Ubuntu/Fedora, AUR/Nix, tarball CD | 19/19 Fcitx5 + 11/11 IBus pass |
+| **Phase 2 — Windows (`vitek-tsf` & `viTekSettings.exe`)** | ✅ **MVP hoàn tất** | Adapter UTF-16 không gạch chân, overlay nổi `WS_EX_NOACTIVATE`, hot-reload mtime & `viTekSettings.exe` | 20/20 kịch bản pass; tuỳ chọn Authenticode |
+| **Phase 3 — Android (`viTek Keyboard`)** | 🚧 **MVP hoàn tất** | C11 JNI 16 KB aligned + `.viteksync` E2EE + Compose SAF, Canvas 120Hz, 0 `INTERNET`, F-Droid | 15/15 kịch bản JVM pass; APK 3 ABI |
+| **Phase 4 — Đồng bộ `.vitekbackup` & E2EE `.viteksync`** | ✅ **Hoàn tất** | PBKDF2-HMAC-SHA256 + ChaCha20-Poly1305 AEAD khớp từng byte (Swift/Rust/C11 ABI v1 30 symbols), Folder/WebDAV trên 5 OS & CLI | 1.116/1.116 golden vector + RFC 4231/6070/8439 |
 
 ---
 

@@ -11,7 +11,7 @@
 
 stdenv.mkDerivation rec {
   pname = "fcitx5-vitek";
-  version = "20261128.1.001";
+  version = "20261228.1.001";
 
   src = ../../../..;
 

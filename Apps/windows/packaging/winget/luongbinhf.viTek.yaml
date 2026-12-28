@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
 PackageIdentifier: luongbinhf.viTek
-PackageVersion: 20261128.1.001
+PackageVersion: 20261228.1.001
 PackageName: viTek
 Publisher: viTek Contributors
 PublisherUrl: https://github.com/luongbinhf/viTek
@@ -11,11 +11,11 @@ PackageUrl: https://github.com/luongbinhf/viTek
 Installers:
   - Architecture: x64
     InstallerType: msix
-    InstallerUrl: https://github.com/luongbinhf/viTek/releases/download/20261128.1.001/viTek-win-x64.msix
+    InstallerUrl: https://github.com/luongbinhf/viTek/releases/download/20261228.1.001/viTek-win-x64.msix
     InstallerSha256: REPLACE_WITH_RELEASE_SHA256
   - Architecture: arm64
     InstallerType: msix
-    InstallerUrl: https://github.com/luongbinhf/viTek/releases/download/20261128.1.001/viTek-win-arm64.msix
+    InstallerUrl: https://github.com/luongbinhf/viTek/releases/download/20261228.1.001/viTek-win-arm64.msix
     InstallerSha256: REPLACE_WITH_RELEASE_SHA256
 ManifestType: singleton
 ManifestVersion: 1.6.0

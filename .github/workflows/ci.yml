@@ -112,13 +112,26 @@ jobs:
       - name: Build Rust core, fcitx5-vitek addon & run tests
         run: scripts/verify_linux_fcitx5.sh --require-fcitx5
 
+  linux-ibus:
+    name: Linux ibus-vitek engine build & integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install IBus & CMake build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config libibus-1.0-dev
+      - name: Build Rust core, ibus-vitek engine & run tests
+        run: scripts/verify_linux_ibus.sh --require-ibus
+
   windows-tsf:
-    name: Windows TSF COM DLL & UTF-16 adapter tests
+    name: Windows TSF COM DLL, viTekSettings.exe & UTF-16 adapter tests
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Build Rust core, Windows TSF DLL & run tests
+      - name: Build Rust core, Windows TSF DLL, viTekSettings & run tests
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -128,7 +141,8 @@ jobs:
           cmake --build build-tsf --config Release
           ctest --test-dir build-tsf -C Release --output-on-failure --timeout 60
           if (-not (Test-Path "build-tsf/Release/vitek_tsf.dll")) { throw "Missing vitek_tsf.dll" }
-          Get-Item "build-tsf/Release/vitek_tsf.dll", "build-tsf/Release/vitek_core.dll" | Select-Object Name, Length
+          if (-not (Test-Path "build-tsf/Release/viTekSettings.exe")) { throw "Missing viTekSettings.exe" }
+          Get-Item "build-tsf/Release/vitek_tsf.dll", "build-tsf/Release/vitek_core.dll", "build-tsf/Release/viTekSettings.exe" | Select-Object Name, Length
 
   android-jni:
     name: Android C11 JNI bridge & JVM smoke test

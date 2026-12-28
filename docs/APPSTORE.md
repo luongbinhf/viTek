@@ -10,7 +10,7 @@
 
 - [x] **Số phiên bản chuẩn App Store Connect:** `Apps/iOS/Config/Version.xcconfig` tự động bỏ số `0` đệm đầu (`20261125.1.1` từ `VERSION` `20261125.1.001`).
 - [x] **Biểu tượng ứng dụng:** `Apps/iOS/viTek/Assets.xcassets/AppIcon.appiconset/viTek.png` (`1024×1024`, không kênh alpha).
-- [x] **Tuân thủ mã hoá xuất khẩu:** `ITSAppUsesNonExemptEncryption = false` trong `Apps/iOS/viTek/Info.plist`.
+- [x] **Tuân thủ mã hoá xuất khẩu:** `ITSAppUsesNonExemptEncryption = false` trong `Apps/iOS/viTek/Info.plist` (lưu ý: tính năng đồng bộ mã hoá tuỳ chọn `.viteksync` v1 dùng chuẩn công khai ChaCha20-Poly1305 / PBKDF2-HMAC-SHA256 mã nguồn mở MIT; xem [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md)).
 - [x] **Apple Privacy Manifest:** `Apps/Shared/PrivacyInfo.xcprivacy` khai báo `NSPrivacyTracking = false`, không thu thập dữ liệu, lý do truy cập `UserDefaults` (`CA92.1`, `1C8F.1`).
 - [x] **Quyền ứng dụng (Entitlements):** App Group `group.io.github.luongbinhf.viTek` (dùng chung App, Keyboard và Widgets) + iCloud Key-Value Store (`com.apple.developer.ubiquity-kvstore-identifier`) cho `viTekMobile`.
 - [x] **Quyền riêng tư bàn phím:** `RequestsOpenAccess = false` — hoạt động hoàn toàn trên thiết bị mà không yêu cầu người dùng bật *Cho phép truy cập đầy đủ*.

@@ -38,6 +38,45 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Import Developer ID certificate & configure Notary profile
+        if: ${{ secrets.DEVELOPER_ID_CERT_BASE64 != '' }}
+        env:
+          DEVELOPER_ID_CERT_BASE64: ${{ secrets.DEVELOPER_ID_CERT_BASE64 }}
+          DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_CERT_PASSWORD }}
+          DEVELOPMENT_TEAM: ${{ secrets.DEVELOPMENT_TEAM }}
+          NOTARY_PROFILE: ${{ secrets.NOTARY_PROFILE }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_BASE64: ${{ secrets.ASC_PRIVATE_KEY_BASE64 }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: |
+          kc_path="$RUNNER_TEMP/vitek-signing.keychain-db"
+          kc_pass="$(openssl rand -hex 24)"
+          p12_path="$RUNNER_TEMP/vitek-devid.p12"
+          printf '%s' "$DEVELOPER_ID_CERT_BASE64" | base64 --decode > "$p12_path"
+          security create-keychain -p "$kc_pass" "$kc_path"
+          security set-keychain-settings -lut 21600 "$kc_path"
+          security unlock-keychain -p "$kc_pass" "$kc_path"
+          security import "$p12_path" -P "$DEVELOPER_ID_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$kc_path"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kc_pass" "$kc_path" >/dev/null
+          security list-keychains -d user -s "$kc_path" login.keychain-db
+          rm -f "$p12_path"
+          echo "VITEK_SIGNING_KEYCHAIN=$kc_path" >> "$GITHUB_ENV"
+
+          profile="${NOTARY_PROFILE:-vitek-notary}"
+          if [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" && -n "${ASC_PRIVATE_KEY_BASE64:-}" ]]; then
+            key_path="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+            printf '%s' "$ASC_PRIVATE_KEY_BASE64" | base64 --decode > "$key_path"
+            chmod 600 "$key_path"
+            xcrun notarytool store-credentials "$profile" \
+              --key "$key_path" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --keychain "$kc_path"
+          elif [[ -n "${APPLE_ID:-}" && -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" && -n "${DEVELOPMENT_TEAM:-}" ]]; then
+            xcrun notarytool store-credentials "$profile" \
+              --apple-id "$APPLE_ID" --team-id "$DEVELOPMENT_TEAM" \
+              --password "$APPLE_APP_SPECIFIC_PASSWORD" --keychain "$kc_path"
+          fi
+
       - name: Build macOS DMG
         env:
           REF_TYPE: ${{ github.ref_type }}
@@ -95,8 +134,14 @@ jobs:
             dist/viTek-*.dmg.sha256
             dist/vitek.rb
 
+      - name: Cleanup temporary macOS signing keychain
+        if: always() && env.VITEK_SIGNING_KEYCHAIN != ''
+        run: |
+          security delete-keychain "$VITEK_SIGNING_KEYCHAIN" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/vitek-devid.p12"
+
   build-linux:
-    name: Build Linux fcitx5-vitek package
+    name: Build Linux fcitx5-vitek & ibus-vitek packages
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -113,15 +158,17 @@ jobs:
             exit 1
           fi
 
-      - name: Install Fcitx5 & CMake build dependencies
+      - name: Install Fcitx5, IBus & CMake build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build pkg-config libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev
+          sudo apt-get install -y cmake ninja-build pkg-config libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev libibus-1.0-dev
 
-      - name: Verify & test Rust core and fcitx5-vitek addon
-        run: scripts/verify_linux_fcitx5.sh --require-fcitx5
+      - name: Verify & test Rust core, fcitx5-vitek and ibus-vitek
+        run: |
+          scripts/verify_linux_fcitx5.sh --require-fcitx5
+          scripts/verify_linux_ibus.sh --require-ibus
 
-      - name: Stage & archive fcitx5-vitek tarball
+      - name: Stage & archive fcitx5-vitek & ibus-vitek tarballs
         run: |
           version="$(scripts/version.sh check)"
           pkg_name="fcitx5-vitek-$version-linux-x86_64"
@@ -158,6 +205,39 @@ jobs:
           archive="viTek-$version-linux-x86_64-fcitx5.tar.gz"
           tar -C "$stage" -czf "dist/$archive" "$pkg_name"
           (cd dist && sha256sum "$archive" > "$archive.sha256")
+
+          ibus_pkg="ibus-vitek-$version-linux-x86_64"
+          ibus_stage="$RUNNER_TEMP/stage-ibus"
+          mkdir -p "$ibus_stage/$ibus_pkg"
+          cmake -S Apps/linux/ibus-vitek -B build-ibus -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DVITEK_BUILD_IBUS_ENGINE=ON \
+            -DVITEK_CORE_LIB_DIR="$PWD/CoreRust/target/release"
+          cmake --build build-ibus
+          DESTDIR="$ibus_stage/$ibus_pkg" cmake --install build-ibus
+          cp LICENSE "$ibus_stage/$ibus_pkg/LICENSE"
+          cp Apps/linux/ibus-vitek/README.md "$ibus_stage/$ibus_pkg/README.md"
+          cat > "$ibus_stage/$ibus_pkg/install.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          DIR="$(cd "$(dirname "$0")" && pwd)"
+          if [[ -n "${PREFIX:-}" ]]; then
+            DEST="$PREFIX"
+          elif [[ "$(id -u)" -eq 0 ]]; then
+            DEST="/usr"
+          else
+            DEST="$HOME/.local"
+          fi
+          mkdir -p "$DEST"
+          cp -r "$DIR/usr/"* "$DEST/"
+          echo "Installed ibus-vitek into $DEST. Run 'ibus restart' to reload IBus."
+          EOF
+          chmod +x "$ibus_stage/$ibus_pkg/install.sh"
+
+          ibus_archive="viTek-$version-linux-x86_64-ibus.tar.gz"
+          tar -C "$ibus_stage" -czf "dist/$ibus_archive" "$ibus_pkg"
+          (cd dist && sha256sum "$ibus_archive" > "$ibus_archive.sha256")
           ls -lh dist/
 
       - name: Upload Linux release artifact
@@ -168,6 +248,8 @@ jobs:
           path: |
             dist/viTek-*-linux-x86_64-fcitx5.tar.gz
             dist/viTek-*-linux-x86_64-fcitx5.tar.gz.sha256
+            dist/viTek-*-linux-x86_64-ibus.tar.gz
+            dist/viTek-*-linux-x86_64-ibus.tar.gz.sha256
 
   build-windows:
     name: Build Windows TSF COM DLL archive
@@ -202,6 +284,25 @@ jobs:
           cmake --build build-tsf --config Release
           ctest --test-dir build-tsf -C Release --output-on-failure --timeout 60
 
+      - name: Optional Authenticode sign Windows binaries
+        if: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 != '' }}
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
+          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pfx = Join-Path $env:RUNNER_TEMP "vitek-codesign.pfx"
+          [System.IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERT_BASE64))
+          try {
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            if (-not $signtool) { throw "signtool.exe not found" }
+            & $signtool sign /f $pfx /p $env:WINDOWS_SIGNING_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 `
+              "build-tsf/Release/vitek_tsf.dll" "build-tsf/Release/vitek_core.dll" "build-tsf/Release/viTekSettings.exe"
+          } finally {
+            Remove-Item -Force -ErrorAction SilentlyContinue $pfx
+          }
+
       - name: Stage & zip Windows TSF package
         shell: pwsh
         run: |
@@ -212,6 +313,7 @@ jobs:
 
           Copy-Item "build-tsf/Release/vitek_tsf.dll" $pkgDir
           Copy-Item "build-tsf/Release/vitek_core.dll" $pkgDir
+          Copy-Item "build-tsf/Release/viTekSettings.exe" $pkgDir
           Copy-Item "LICENSE" (Join-Path $pkgDir "LICENSE")
           Copy-Item "Apps/windows/vitek-tsf/README.md" (Join-Path $pkgDir "README.md")
 
@@ -219,6 +321,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           regsvr32 /s "$PSScriptRoot\vitek_tsf.dll"
           Write-Host "Registered viTek TSF input method ($PSScriptRoot\vitek_tsf.dll)."
+          Write-Host "Launch viTekSettings.exe to configure preferences, vocabulary packs, and E2EE sync."
           '@ | Set-Content -Path (Join-Path $pkgDir "install.ps1") -Encoding utf8NoBOM
 
           @'

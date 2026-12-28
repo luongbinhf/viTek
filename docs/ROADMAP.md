@@ -48,10 +48,10 @@ Mỗi bản phát hành chính thức được gắn tag theo chuẩn [phiên b�
 |---|---|---|
 | **Phase 0 — C11 ABI v1 & Vector vàng** | ✅ **Hoàn tất** | `CVitekCore`, `vitek-spec`, `spec/test-vectors.json` (1.057 vector), `verify_c_abi.sh` |
 | **Phase 0.5 — Lõi Rust (`CoreRust/vitek-core`)** | ✅ **Hoàn tất** | Crate Rust 0 dependency (~814 KB stripped), 1.057/1.057 vector, CI `rust-core` |
-| **Phase 1 — Linux (`fcitx5-vitek`)** | 🚧 **MVP hoàn tất** | Adapter C++20 (13/13), plugin `InputMethodEngineV2`, AUR/Nix; tiếp: desktop QA & `ibus-vitek` |
-| **Phase 2 — Windows (`vitek-tsf`)** | 🚧 **MVP hoàn tất** | Adapter UTF-16 (13/13), COM `ITfTextInputProcessorEx`, Winget/Scoop; tiếp: WinUI 3 & Authenticode |
-| **Phase 3 — Android (`viTek Keyboard`)** | 🚧 **MVP hoàn tất** | C11 JNI 16 KB aligned (10/10 JVM), Canvas 120Hz, 0 `INTERNET`, F-Droid; tiếp: APK đa ABI & máy thật |
-| **Phase 4 — Đồng bộ `.vitekbackup` & E2EE** | ⏳ **Kế hoạch** | Định dạng JSON schema v1 + tuỳ chọn E2EE Folder/WebDAV Sync không máy chủ |
+| **Phase 1 — Linux (`fcitx5-vitek` & `ibus-vitek`)** | ✅ **MVP hoàn tất** | Fcitx5 (19/19) + **`ibus-vitek`** cho GNOME/Ubuntu/Fedora (11/11), AUR/Nix, tarball CD |
+| **Phase 2 — Windows (`vitek-tsf` & `viTekSettings.exe`)** | ✅ **MVP hoàn tất** | Adapter UTF-16 (20/20), COM TIP + floating overlay (`WS_EX_NOACTIVATE`) + `viTekSettings.exe` |
+| **Phase 3 — Android (`viTek Keyboard`)** | 🚧 **MVP hoàn tất** | C11 JNI 16 KB aligned (15/15 JVM), Canvas 120Hz, 0 `INTERNET`, F-Droid |
+| **Phase 4 — Đồng bộ `.vitekbackup` & E2EE `.viteksync`** | ✅ **Hoàn tất** | PBKDF2-HMAC-SHA256 + ChaCha20-Poly1305 (0 dependency), Folder/WebDAV trên 5 OS & CLI |
 
 ## Các hạng mục hoàn thiện tiếp theo
 

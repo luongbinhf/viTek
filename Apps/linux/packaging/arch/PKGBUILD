@@ -1,6 +1,6 @@
 # Maintainer: viTek Contributors <https://github.com/luongbinhf/viTek>
 pkgname=fcitx5-vitek
-pkgver=20261128.1.001
+pkgver=20261228.1.001
 pkgrel=1
 pkgdesc="Modern Vietnamese input method (Telex/VNI) for Fcitx5 powered by viTek Rust core"
 arch=('x86_64' 'aarch64')

@@ -17,15 +17,15 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-0B66E4.svg)](LICENSE)
 [![Apple](https://img.shields.io/badge/Apple-Swift%206%20Native-F05138.svg)](Package.swift)
 [![Cross-Platform](https://img.shields.io/badge/Linux%20%7C%20Windows%20%7C%20Android-Rust%200--dep%20(C11%20ABI%20v1)-DEA584.svg)](CoreRust/vitek-core)
-[![Parity](https://img.shields.io/badge/Golden%20Vectors-1%2C111%2F1%2C111-16A34A.svg)](spec/test-vectors.json)
-[![Release](https://img.shields.io/badge/Release-20261128.1.001-F7B529.svg)](https://github.com/luongbinhf/viTek/releases)
+[![Parity](https://img.shields.io/badge/Golden%20Vectors-1%2C116%2F1%2C116-16A34A.svg)](spec/test-vectors.json)
+[![Release](https://img.shields.io/badge/Release-20261228.1.001-F7B529.svg)](https://github.com/luongbinhf/viTek/releases)
 [![Live Demo](https://img.shields.io/badge/Web%20Playground-Gõ%20thử%20trực%20tuyến-16A34A.svg)](https://luongbinhf.github.io/viTek/)
 
 </div>
 
 ---
 
-**viTek** là bộ gõ tiếng Việt **100% xử lý trên thiết bị**, thiết kế theo kiến trúc **Spec-Locked Dual-Core, Native Hosts**: **Swift 6 Native (0 FFI)** cho hệ sinh thái Apple (`macOS 14+`, `iOS & iPadOS 26+`) và lõi **Rust thuần `std` (~1,0 MB, 0 crate bên thứ ba)** xuất **C11 ABI v1 (28 ký hiệu)** cho **Linux, Windows và Android**. Cả hai lõi khoá tương đương 100% qua bộ kiểm thử vàng **`spec/test-vectors.json` (1.111 vector)**.
+**viTek** là bộ gõ tiếng Việt **100% xử lý trên thiết bị**, thiết kế theo kiến trúc **Spec-Locked Dual-Core, Native Hosts**: **Swift 6 Native (0 FFI)** cho hệ sinh thái Apple (`macOS 14+`, `iOS & iPadOS 26+`) và lõi **Rust thuần `std` (~1,0 MB, 0 crate bên thứ ba)** xuất **C11 ABI v1 (30 ký hiệu)** cho **Linux (`fcitx5-vitek` & `ibus-vitek`), Windows (`vitek-tsf` & `viTekSettings.exe`) và Android**. Cả hai lõi khoá tương đương 100% qua bộ kiểm thử vàng **`spec/test-vectors.json` (1.116 vector)** và hỗ trợ đồng bộ mã hoá đầu cuối **`.viteksync` v1 (PBKDF2-HMAC-SHA256 + ChaCha20-Poly1305)**.
 
 Gõ thử `vieetj vie65t reset server userName github.com ` → **`việt việt reset server userName github.com `**.
 
@@ -33,10 +33,10 @@ Gõ thử `vieetj vie65t reset server userName github.com ` → **`việt việt
 
 | Nền tảng | Lõi & Tích hợp | Trạng thái | Hướng dẫn |
 |---|---|---|---|
-| **macOS 14+** *(Apple Silicon)* | Swift 6 Native (`InputMethodKit`) | Ổn định (`20261128.1.001`) | [Cài đặt macOS](docs/INSTALL.md) |
+| **macOS 14+** *(Apple Silicon)* | Swift 6 Native (`InputMethodKit`) | Ổn định (`20261228.1.001`) | [Cài đặt macOS](docs/INSTALL.md) |
 | **iOS & iPadOS 26+** | Swift 6 Native (`UIInputViewController`) | Ổn định | [App Store / TestFlight](docs/APPSTORE.md) |
-| **Linux** *(Wayland / X11)* | Rust `vitek-core` + `fcitx5-vitek` (C++20) | MVP (CI xanh) | [fcitx5-vitek](Apps/linux/fcitx5-vitek/README.md) |
-| **Windows 10/11** *(`x64` / `ARM64`)* | Rust `vitek-core` + `vitek-tsf` (COM TSF) | MVP (CI xanh) | [vitek-tsf](Apps/windows/vitek-tsf/README.md) |
+| **Linux** *(Wayland / X11)* | Rust `vitek-core` + `fcitx5-vitek` & **`ibus-vitek`** | MVP (CI xanh) | [Fcitx5](Apps/linux/fcitx5-vitek/README.md) · [IBus](Apps/linux/ibus-vitek/README.md) |
+| **Windows 10/11** *(`x64` / `ARM64`)* | Rust `vitek-core` + `vitek-tsf` (Overlay + `viTekSettings.exe`) | MVP (CI xanh) | [vitek-tsf](Apps/windows/vitek-tsf/README.md) |
 | **Android** *(15/16, 16 KB page)* | Rust `vitek-core` + C11 JNI + Compose M3 | MVP (CI xanh) | [viTek Android](Apps/android/README.md) |
 | **Web Playground** | JS engine đồng bộ **855 vector** Swift | Trực tuyến | [Gõ thử ngay](https://luongbinhf.github.io/viTek/) |
 
@@ -79,7 +79,7 @@ Chi tiết kiến trúc & lộ trình: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.
   brew tap luongbinhf/vitek https://github.com/luongbinhf/viTek
   brew install --cask luongbinhf/vitek/vitek
   ```
-- **macOS (.DMG / Mã nguồn):** Tải `viTek-20261128.1.001.dmg` từ [GitHub Releases](https://github.com/luongbinhf/viTek/releases) hoặc chạy `CONFIGURATION=Release scripts/install_dev.sh`. Chi tiết tại [docs/INSTALL.md](docs/INSTALL.md).
+- **macOS (.DMG / Mã nguồn):** Tải `viTek-20261228.1.001.dmg` từ [GitHub Releases](https://github.com/luongbinhf/viTek/releases) hoặc chạy `CONFIGURATION=Release scripts/install_dev.sh`. Chi tiết tại [docs/INSTALL.md](docs/INSTALL.md).
 - **iOS & iPadOS:** Chạy `xcodegen generate --spec Apps/iOS/project.yml`, build lên máy hoặc xem [hướng dẫn App Store / TestFlight](docs/APPSTORE.md).
 - **Linux · Windows · Android:** Build lõi Rust dùng chung bằng:
   ```sh
