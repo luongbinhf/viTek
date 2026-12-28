@@ -212,14 +212,14 @@ public enum VitekEncryptedBackup {
         }
         return bytes
         #elseif canImport(Glibc)
-        let fd = open("/dev/urandom", O_RDONLY)
+        let fd = Glibc.open("/dev/urandom", O_RDONLY)
         guard fd >= 0 else { throw VitekEncryptedBackupError.rngFailed }
-        defer { _ = close(fd) }
+        defer { _ = Glibc.close(fd) }
         var offset = 0
         while offset < count {
             let n = bytes.withUnsafeMutableBytes { buf -> Int in
                 guard let base = buf.baseAddress else { return -1 }
-                return read(fd, base.advanced(by: offset), count - offset)
+                return Glibc.read(fd, base.advanced(by: offset), count - offset)
             }
             if n < 0 {
                 if errno == EINTR { continue }

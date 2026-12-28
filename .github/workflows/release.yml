@@ -39,7 +39,6 @@ jobs:
         run: brew install xcodegen
 
       - name: Import Developer ID certificate & configure Notary profile
-        if: ${{ secrets.DEVELOPER_ID_CERT_BASE64 != '' }}
         env:
           DEVELOPER_ID_CERT_BASE64: ${{ secrets.DEVELOPER_ID_CERT_BASE64 }}
           DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_CERT_PASSWORD }}
@@ -51,6 +50,10 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
         run: |
+          if [[ -z "${DEVELOPER_ID_CERT_BASE64:-}" ]]; then
+            echo "No DEVELOPER_ID_CERT_BASE64 secret configured; skipping temporary signing keychain setup."
+            exit 0
+          fi
           kc_path="$RUNNER_TEMP/vitek-signing.keychain-db"
           kc_pass="$(openssl rand -hex 24)"
           p12_path="$RUNNER_TEMP/vitek-devid.p12"
@@ -285,13 +288,16 @@ jobs:
           ctest --test-dir build-tsf -C Release --output-on-failure --timeout 60
 
       - name: Optional Authenticode sign Windows binaries
-        if: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 != '' }}
         shell: pwsh
         env:
           WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
           WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
         run: |
           $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrEmpty($env:WINDOWS_SIGNING_CERT_BASE64)) {
+            Write-Host "No WINDOWS_SIGNING_CERT_BASE64 secret configured; skipping Authenticode signing."
+            return
+          }
           $pfx = Join-Path $env:RUNNER_TEMP "vitek-codesign.pfx"
           [System.IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERT_BASE64))
           try {
