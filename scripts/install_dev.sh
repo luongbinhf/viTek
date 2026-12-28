@@ -42,7 +42,7 @@ codesign --force --sign - --preserve-metadata=entitlements \
 codesign --verify --deep --strict "$staging/$app_name"
 
 xcrun swiftc -swift-version 6 \
-  Apps/macOS/Installer/Installation.swift Apps/Shared/InputMethodConnection.swift \
+  Apps/macOS/Installer/Installation.swift Apps/Shared/Settings/InputMethodConnection.swift \
   scripts/InstallInputMethod.swift -o "$staging/install-input-method"
 
 activation=skip

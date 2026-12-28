@@ -100,13 +100,13 @@ def parse_transposition_protected() -> list[str]:
 
 
 def parse_common_english() -> list[str]:
-    text = (ROOT / "Sources/VitekSession/CommonEnglishWords.swift").read_text(encoding="utf-8")
+    text = (ROOT / "Sources/VitekSession/English/CommonEnglishWords.swift").read_text(encoding="utf-8")
     body = text.split("public static let words: Set<String> = [")[1].split("]")[0]
     return quoted_strings(body)
 
 
 def parse_builtin_vocabulary() -> tuple[list[str], list[tuple[str, int, int]]]:
-    text = (ROOT / "Sources/VitekSession/BuiltinVocabulary.swift").read_text(encoding="utf-8")
+    text = (ROOT / "Sources/VitekSession/Prediction/BuiltinVocabulary.swift").read_text(encoding="utf-8")
     tech_tokens = text.split('static let technicalTokens = """')[1].split('"""')[0].split()
 
     entries: list[tuple[str, int, int]] = []
@@ -147,7 +147,7 @@ def parse_emoji_suggestions() -> tuple[
     list[tuple[str, str]],
     list[tuple[str, str]],
 ]:
-    text = (ROOT / "Sources/VitekSession/EmojiSuggestions.swift").read_text(encoding="utf-8")
+    text = (ROOT / "Sources/VitekSession/Prediction/EmojiSuggestions.swift").read_text(encoding="utf-8")
     cat_block = text.split("public static let categories: [Category] = [")[1].split("]\n\n")[0]
     categories: list[tuple[str, list[str]]] = []
     for m in re.finditer(r'Category\(title:\s*"([^"]+)",\s*emojis:\s*\[([^\]]+)\]\)', cat_block):
@@ -172,7 +172,7 @@ def parse_teencode() -> tuple[
     list[str],
     list[str],
 ]:
-    text = (ROOT / "Sources/VitekSession/TeencodeNormalizer.swift").read_text(encoding="utf-8")
+    text = (ROOT / "Sources/VitekSession/NLP/TeencodeNormalizer.swift").read_text(encoding="utf-8")
 
     direct_block = text.split("private static let directMap: [String: String] = [")[1].split("]\n")[0]
     direct = re.findall(r'"([^"]+)"\s*:\s*"([^"]+)"', strip_line_comments(direct_block))
@@ -192,7 +192,7 @@ def parse_teencode() -> tuple[
 
 
 def parse_diacritic_restorer() -> tuple[list[tuple[str, int]], list[str], list[str]]:
-    text = (ROOT / "Sources/VitekSession/DiacriticRestorer.swift").read_text(encoding="utf-8")
+    text = (ROOT / "Sources/VitekSession/NLP/DiacriticRestorer.swift").read_text(encoding="utf-8")
     uni_block = text.split("let everydayUnigrams: [(String, Int)] = [")[1].split("]\n")[0]
     unigrams = [(w, int(s)) for w, s in re.findall(r'\("([^"]+)",\s*(\d+)\)', strip_line_comments(uni_block))]
 
@@ -206,13 +206,13 @@ def parse_diacritic_restorer() -> tuple[list[tuple[str, int]], list[str], list[s
 
 
 def parse_homophone_pairs() -> list[tuple[str, str]]:
-    text = (ROOT / "Sources/VitekSession/WordPrediction.swift").read_text(encoding="utf-8")
+    text = (ROOT / "Sources/VitekSession/Prediction/WordPrediction.swift").read_text(encoding="utf-8")
     block = text.split("private static let pairs: [String: String] = [")[1].split("]\n")[0]
     return re.findall(r'"([^"]+)"\s*:\s*"([^"]+)"', strip_line_comments(block))
 
 
 def parse_semantic_profiles() -> list[tuple[int, list[str], list[str]]]:
-    text = (ROOT / "Sources/VitekSession/SemanticRanker.swift").read_text(encoding="utf-8")
+    text = (ROOT / "Sources/VitekSession/Prediction/SemanticRanker.swift").read_text(encoding="utf-8")
     block = text.split("private static let profiles: [TopicProfile] = [")[1].split("/// Reranks")[0]
     profiles: list[tuple[int, list[str], list[str]]] = []
     pattern = re.compile(

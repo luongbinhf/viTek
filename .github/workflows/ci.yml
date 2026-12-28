@@ -155,7 +155,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES GCC_TREAT_WARNINGS_AS_ERRORS=YES build
       - name: Check installer payload, icons and per-user install/update
         run: |
-          swiftc -swift-version 6 -warnings-as-errors Apps/macOS/Installer/Installation.swift Apps/Shared/InputMethodConnection.swift Tests/InstallerSmoke/Check.swift -o "$RUNNER_TEMP/installer-smoke"
+          swiftc -swift-version 6 -warnings-as-errors Apps/macOS/Installer/Installation.swift Apps/Shared/Settings/InputMethodConnection.swift Tests/InstallerSmoke/Check.swift -o "$RUNNER_TEMP/installer-smoke"
           "$RUNNER_TEMP/installer-smoke" build/DerivedData/Build/Products/Debug/viTekInstaller.app
       - name: Run wired macOS compatibility QA checks
         run: scripts/run_macos_compatibility_checks.sh

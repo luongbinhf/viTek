@@ -15,7 +15,7 @@ cd "$root"
 out="$(mktemp -d)/InstalledConnectionCheck"
 swiftc -swift-version 6 -D DEBUG \
   Apps/macOS/Installer/Installation.swift \
-  Apps/Shared/InputMethodConnection.swift \
+  Apps/Shared/Settings/InputMethodConnection.swift \
   Tests/InstallerSmoke/InstalledConnectionCheck.swift \
   -o "$out"
 "$out"

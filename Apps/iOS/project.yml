@@ -73,8 +73,8 @@ targets:
     sources:
       - path: Keyboard
         excludes: [Info.plist]
-      - path: ../Shared/IOSKeyboardSettings.swift
-      - path: ../Shared/NeuralContextScorer.swift
+      - path: ../Shared/Settings/IOSKeyboardSettings.swift
+      - path: ../Shared/Intelligence/NeuralContextScorer.swift
       - path: ../Shared/Models/VitekLanguageContext.mlmodelc
         type: folder
         buildPhase: resources
@@ -107,7 +107,7 @@ targets:
     sources:
       - path: Widgets
         excludes: [Info.plist, viTekWidgets.entitlements]
-      - ../Shared/WritingLink.swift
+      - ../Shared/Intelligence/WritingLink.swift
       - ../Shared/PrivacyInfo.xcprivacy
     entitlements:
       path: Widgets/viTekWidgets.entitlements

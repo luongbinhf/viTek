@@ -60,11 +60,11 @@ targets:
     sources:
       - path: Installer
         excludes: [Info.plist]
-      - path: ../Shared/MacAppIcon.swift
-      - path: ../Shared/BrandMascot.swift
+      - path: ../Shared/Brand/MacAppIcon.swift
+      - path: ../Shared/Brand/BrandMascot.swift
       - path: ../Shared/BrandMascot.png
         buildPhase: resources
-      - path: ../Shared/InputMethodConnection.swift
+      - path: ../Shared/Settings/InputMethodConnection.swift
       - path: ../Shared/Localizable.xcstrings
       - path: ../Shared/PrivacyInfo.xcprivacy
       - path: viTek/AppIcon.icns
