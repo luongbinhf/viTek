@@ -374,6 +374,32 @@ private struct KeyboardSettingsView: View {
                 }
 
                 Section {
+                    ForEach(DomainVocabularyPack.allCases, id: \.self) { pack in
+                        Toggle(isOn: Binding(
+                            get: { settings.enabledVocabularyPacks.contains(pack) },
+                            set: { enabled in
+                                if enabled {
+                                    settings.enabledVocabularyPacks.insert(pack)
+                                } else {
+                                    settings.enabledVocabularyPacks.remove(pack)
+                                }
+                            }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(pack.title)
+                                Text("\(pack.summary) · \(pack.entries.count) cụm")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Gói từ vựng chuyên ngành")
+                } footer: {
+                    Text("Tuỳ chọn bật thêm cụm từ & bảo vệ thuật ngữ tiếng Anh chuyên ngành. Xử lý 100% ngoại tuyến và đồng bộ qua tệp .vitekbackup.")
+                }
+
+                Section {
                     Button {
                         exportedBackupDocument = VitekBackupDocument(text: settings.exportBackupBundle().encode())
                         showingBackupExporter = true

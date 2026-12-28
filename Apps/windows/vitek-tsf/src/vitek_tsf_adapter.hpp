@@ -47,6 +47,7 @@ struct TsfConfig {
     bool smart_punctuation = true;
     bool double_space_period = true;
     std::vector<std::string> excluded_exes;
+    std::string vocabulary_packs_csv;
 
     static TsfConfig with_defaults();
 };

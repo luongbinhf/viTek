@@ -3484,6 +3484,7 @@ final class KeyboardViewController: UIInputViewController {
             context: context,
             prefix: prefix,
             domain: cachedANEDomain,
+            lexicon: settings.activeLexicon,
             personal: settings.personalFrequency,
             shortcuts: settings.shortcutTable,
             rawPrefix: rawPrefix,

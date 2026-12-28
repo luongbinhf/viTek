@@ -100,6 +100,7 @@ vitek::fcitx5_host::AdapterConfig VitekEngine::buildAdapterConfig() const {
     cfg.smart_punctuation = config_.smartPunctuation.value();
     cfg.double_space_period = config_.doubleSpacePeriod.value();
     cfg.remember_app_mode = config_.rememberAppMode.value();
+    cfg.vocabulary_packs_csv = config_.vocabularyPacks.value();
     return cfg;
 }
 

@@ -33,7 +33,7 @@ final class IOSKeyboardSettings {
         case oneHandedMode, splitLandscapeKeyboard, flickDownSymbols, glideTypingEnabled
         case showSuggestions, hapticFeedback, keyClickSound
         case autoCapitalization, doubleSpacePeriod, smartPunctuationSpacing, autoNormalizeTeencode, showNumberRow
-        case shortcutsEnabled, shortcuts, iCloudSyncEnabled, customEnglishWords
+        case shortcutsEnabled, shortcuts, iCloudSyncEnabled, customEnglishWords, enabledVocabularyPacks
         case focusPreferEnglish, focusHideSuggestions
         case personalUnigrams, personalBigrams, personalTrigrams
         case clipboardHistoryEnabled, syncClipboardPinnedICloud, syncClipboardRecentICloud
@@ -77,6 +77,10 @@ final class IOSKeyboardSettings {
     }
     var iCloudSyncEnabled: Bool { didSet { save(iCloudSyncEnabled, .iCloudSyncEnabled, syncCloud: false) } }
     var customEnglishWords: [String] { didSet { save(customEnglishWords, .customEnglishWords) } }
+    var enabledVocabularyPacks: Set<DomainVocabularyPack> {
+        didSet { save(DomainVocabularyPack.formatCSV(enabledVocabularyPacks), .enabledVocabularyPacks, syncCloud: false) }
+    }
+    var activeLexicon: PredictionLexicon { PredictionLexicon.forPacks(enabledVocabularyPacks) }
     var focusPreferEnglish: Bool { didSet { save(focusPreferEnglish, .focusPreferEnglish, syncCloud: false) } }
     var focusHideSuggestions: Bool { didSet { save(focusHideSuggestions, .focusHideSuggestions, syncCloud: false) } }
     var clipboardHistoryEnabled: Bool { didSet { save(clipboardHistoryEnabled, .clipboardHistoryEnabled, syncCloud: false) } }
@@ -133,6 +137,7 @@ final class IOSKeyboardSettings {
         }
         iCloudSyncEnabled = bool(.iCloudSyncEnabled, false)
         customEnglishWords = defaults.stringArray(forKey: Key.customEnglishWords.rawValue) ?? []
+        enabledVocabularyPacks = DomainVocabularyPack.parseCSV(defaults.string(forKey: Key.enabledVocabularyPacks.rawValue) ?? "")
         focusPreferEnglish = bool(.focusPreferEnglish, false)
         focusHideSuggestions = bool(.focusHideSuggestions, false)
         clipboardHistoryEnabled = bool(.clipboardHistoryEnabled, true)
@@ -152,7 +157,9 @@ final class IOSKeyboardSettings {
     }
 
     var engineOptions: EngineOptions {
-        EngineOptions(
+        var protectedTerms = Set(customEnglishWords.map { $0.lowercased() })
+        protectedTerms.formUnion(DomainVocabularyPack.protectedEnglishTerms(for: enabledVocabularyPacks))
+        return EngineOptions(
             automaticallyDetectsMethod: true,
             toneStyle: toneStyle,
             spellCheck: spellCheck,
@@ -161,7 +168,7 @@ final class IOSKeyboardSettings {
             quickEndConsonants: quickEndConsonants,
             keepEnglishWords: keepEnglishWords,
             smartTypoRecovery: smartTypoRecovery,
-            customEnglishWords: Set(customEnglishWords.map { $0.lowercased() })
+            customEnglishWords: protectedTerms
         )
     }
 
@@ -265,6 +272,7 @@ final class IOSKeyboardSettings {
         }
         iCloudSyncEnabled = bool(.iCloudSyncEnabled, false)
         customEnglishWords = defaults.stringArray(forKey: Key.customEnglishWords.rawValue) ?? []
+        enabledVocabularyPacks = DomainVocabularyPack.parseCSV(defaults.string(forKey: Key.enabledVocabularyPacks.rawValue) ?? "")
         focusPreferEnglish = bool(.focusPreferEnglish, false)
         focusHideSuggestions = bool(.focusHideSuggestions, false)
         clipboardHistoryEnabled = bool(.clipboardHistoryEnabled, true)
@@ -407,6 +415,7 @@ final class IOSKeyboardSettings {
             "doubleSpacePeriod": doubleSpacePeriod ? "1" : "0",
             "smartPunctuationSpacing": smartPunctuationSpacing ? "1" : "0",
             "autoNormalizeTeencode": autoNormalizeTeencode ? "1" : "0",
+            "vocabularyPacks": DomainVocabularyPack.formatCSV(enabledVocabularyPacks),
         ]
         var shortcutMap: [String: String] = [:]
         for item in shortcuts {
@@ -445,6 +454,9 @@ final class IOSKeyboardSettings {
         doubleSpacePeriod = boolVal("doubleSpacePeriod", fallback: doubleSpacePeriod)
         smartPunctuationSpacing = boolVal("smartPunctuationSpacing", fallback: smartPunctuationSpacing)
         autoNormalizeTeencode = boolVal("autoNormalizeTeencode", fallback: autoNormalizeTeencode)
+        if let rawPacks = merged.settings["vocabularyPacks"] {
+            enabledVocabularyPacks = DomainVocabularyPack.parseCSV(rawPacks)
+        }
 
         shortcuts = merged.shortcuts.keys.sorted().compactMap { key in
             guard let value = merged.shortcuts[key] else { return nil }

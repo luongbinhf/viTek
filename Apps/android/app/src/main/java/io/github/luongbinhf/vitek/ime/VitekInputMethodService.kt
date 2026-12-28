@@ -50,6 +50,8 @@ class VitekInputMethodService : InputMethodService(), KeyPlaneView.KeyListener {
         super.onStartInputView(info, restarting)
         directState.reset()
         val b = bridge ?: return
+        val prefs = getSharedPreferences("vitek_backup_v1", MODE_PRIVATE)
+        b.setVocabularyPacks(prefs.getString("vocabulary_packs", "") ?: "")
         incognitoOrSensitive = InputConnectionAdapter.isIncognitoOrSensitive(info)
         val forceEnglish = InputConnectionAdapter.shouldForceEnglish(info)
         val effective = !forceEnglish && vietnameseEnabled

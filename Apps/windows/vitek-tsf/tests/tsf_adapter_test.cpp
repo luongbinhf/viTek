@@ -334,6 +334,38 @@ void test_backup_export_and_merge_roundtrip() {
     VITEK_CHECK(!adapter.import_and_merge_backup_json("{\"formatVersion\":99}"));
 }
 
+void test_domain_vocabulary_packs_and_backup_sync() {
+    auto cfg = TsfConfig::with_defaults();
+    cfg.show_suggestions = true;
+    VitekTsfAdapter adapter(cfg);
+    WindowsFocusContext focus{.exe_name = "winword.exe"};
+    TsfSurroundingSnapshot snap{.valid = true, .before_caret_utf16 = utf8_to_utf16("bảng cân đối ")};
+
+    auto off_plan = adapter.handle_key(char_key(' '), focus, snap);
+    bool found_off = false;
+    for (const auto &c : off_plan.candidates) {
+        if (c.text_utf8 == "kế toán") found_off = true;
+    }
+    VITEK_CHECK(!found_off);
+    VITEK_CHECK(utf16_to_utf8(type_ascii(adapter, "offshore ", focus)) == "ofshore ");
+
+    const std::string incoming =
+        "{\"formatVersion\":1,\"exportedAt\":300,"
+        "\"settings\":{\"vocabularyPacks\":\"finance,legal\"}}";
+    std::string merged;
+    VITEK_CHECK(adapter.import_and_merge_backup_json(incoming, &merged));
+    VITEK_CHECK(adapter.config().vocabulary_packs_csv == "finance,legal");
+    VITEK_CHECK(merged.find("\"vocabularyPacks\": \"finance,legal\"") != std::string::npos);
+
+    auto on_plan = adapter.handle_key(char_key(' '), focus, snap);
+    bool found_on = false;
+    for (const auto &c : on_plan.candidates) {
+        if (c.text_utf8 == "kế toán") found_on = true;
+    }
+    VITEK_CHECK(found_on);
+    VITEK_CHECK(utf16_to_utf8(type_ascii(adapter, "offshore affidavit ", focus)) == "offshore affidavit ");
+}
+
 } // namespace
 
 int main() {
@@ -354,7 +386,8 @@ int main() {
     test_composition_terminated_cleanup();
     test_complete_phrases_opt_in();
     test_backup_export_and_merge_roundtrip();
+    test_domain_vocabulary_packs_and_backup_sync();
 
-    std::cout << "PASS tsf_adapter_test (17/17 scenarios)\n";
+    std::cout << "PASS tsf_adapter_test (18/18 scenarios)\n";
     return 0;
 }

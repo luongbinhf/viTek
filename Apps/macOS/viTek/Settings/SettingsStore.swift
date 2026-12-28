@@ -115,7 +115,7 @@ final class SettingsStore {
         case suggestionAcceptKey
         case vietnameseEnabled, quickToggleOptionDoubleTap, modeToggleHotkey, showModeSwitchHUD
         case clipboardHotkey, quickActionHotkey
-        case typingScores, iCloudSyncEnabled, customEnglishWords, excludedBundleIDs
+        case typingScores, iCloudSyncEnabled, customEnglishWords, enabledVocabularyPacks, excludedBundleIDs
         case overlayPlacement, rememberAppMode, perAppModes, clipboardCopyToast, notchHoverClipboard
         case focusPreferEnglish, focusHideSuggestions
         case personalUnigrams, personalBigrams, personalTrigrams
@@ -195,6 +195,13 @@ final class SettingsStore {
             save(customEnglishWords, .customEnglishWords)
         }
     }
+    var enabledVocabularyPacks: Set<DomainVocabularyPack> {
+        didSet {
+            cachedCustomEnglishWordSet = nil
+            save(DomainVocabularyPack.formatCSV(enabledVocabularyPacks), .enabledVocabularyPacks, syncCloud: false)
+        }
+    }
+    var activeLexicon: PredictionLexicon { PredictionLexicon.forPacks(enabledVocabularyPacks) }
     var excludedBundleIDs: [String] {
         didSet {
             excludedBundleIDSet = Set(excludedBundleIDs)
@@ -303,6 +310,7 @@ final class SettingsStore {
         typingScores = defaults.dictionary(forKey: Key.typingScores.rawValue) as? [String: [String: Int]] ?? [:]
         iCloudSyncEnabled = bool(.iCloudSyncEnabled, false)
         customEnglishWords = defaults.stringArray(forKey: Key.customEnglishWords.rawValue) ?? []
+        enabledVocabularyPacks = DomainVocabularyPack.parseCSV(defaults.string(forKey: Key.enabledVocabularyPacks.rawValue) ?? "")
         let initialExcluded = defaults.stringArray(forKey: Key.excludedBundleIDs.rawValue) ?? Self.defaultExcludedBundleIDs
         excludedBundleIDs = initialExcluded
         excludedBundleIDSet = Set(initialExcluded)
@@ -338,7 +346,8 @@ final class SettingsStore {
         if let cached = cachedCustomEnglishWordSet {
             customSet = cached
         } else {
-            let built = Set(customEnglishWords.map { $0.lowercased() })
+            var built = Set(customEnglishWords.map { $0.lowercased() })
+            built.formUnion(DomainVocabularyPack.protectedEnglishTerms(for: enabledVocabularyPacks))
             cachedCustomEnglishWordSet = built
             customSet = built
         }
@@ -651,6 +660,7 @@ final class SettingsStore {
             "smartPunctuationSpacing": smartPunctuationSpacing ? "1" : "0",
             "autoNormalizeTeencode": autoNormalizeTeencode ? "1" : "0",
             "suggestionAcceptKey": suggestionAcceptKey.rawValue,
+            "vocabularyPacks": DomainVocabularyPack.formatCSV(enabledVocabularyPacks),
         ]
         var shortcutMap: [String: String] = [:]
         for item in shortcuts {
@@ -691,6 +701,9 @@ final class SettingsStore {
         autoNormalizeTeencode = boolVal("autoNormalizeTeencode", fallback: autoNormalizeTeencode)
         if let rawAccept = merged.settings["suggestionAcceptKey"], let accept = SuggestionAcceptKey(rawValue: rawAccept) {
             suggestionAcceptKey = accept
+        }
+        if let rawPacks = merged.settings["vocabularyPacks"] {
+            enabledVocabularyPacks = DomainVocabularyPack.parseCSV(rawPacks)
         }
 
         shortcuts = merged.shortcuts.keys.sorted().compactMap { key in

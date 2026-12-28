@@ -46,6 +46,7 @@ struct AdapterConfig {
     bool smart_punctuation = true;
     bool double_space_period = true;
     std::vector<std::string> excluded_apps;
+    std::string vocabulary_packs_csv;
 
     static AdapterConfig with_defaults();
 };

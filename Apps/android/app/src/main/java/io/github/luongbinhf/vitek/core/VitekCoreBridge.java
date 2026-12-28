@@ -110,6 +110,10 @@ public final class VitekCoreBridge implements AutoCloseable {
         return nativeSetCustomEnglishWords(handle, words);
     }
 
+    public int setVocabularyPacks(String csv) {
+        return nativeSetVocabularyPacks(handle, csv != null ? csv : "");
+    }
+
     public KeyResult handleKey(int unicodeScalar, int eventKind) {
         boolean[] passOut = new boolean[1];
         String[] packed = nativeHandleKey(handle, unicodeScalar, eventKind, passOut);
@@ -235,6 +239,7 @@ public final class VitekCoreBridge implements AutoCloseable {
     private static native boolean nativeIsComposing(long handle);
     private static native int nativeSetShortcuts(long handle, String[] abbrs, String[] exps);
     private static native int nativeSetCustomEnglishWords(long handle, String[] words);
+    private static native int nativeSetVocabularyPacks(long handle, String csv);
     private static native String[] nativeHandleKey(long handle, int unicodeScalar, int eventKind, boolean[] outPassThrough);
     private static native String[] nativeRestoreRawKeys(long handle);
     private static native String[] nativeFlush(long handle);

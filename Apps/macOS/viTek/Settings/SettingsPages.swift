@@ -119,6 +119,28 @@ struct TypingPage: View {
                     Divider()
                     KeyGuide(method: .vni)
                 }
+                DisclosureGroup("Gói từ vựng chuyên ngành (tuỳ chọn)") {
+                    ForEach(DomainVocabularyPack.allCases, id: \.self) { pack in
+                        Toggle(isOn: Binding(
+                            get: { settings.enabledVocabularyPacks.contains(pack) },
+                            set: { enabled in
+                                if enabled {
+                                    settings.enabledVocabularyPacks.insert(pack)
+                                } else {
+                                    settings.enabledVocabularyPacks.remove(pack)
+                                }
+                            }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(pack.title)
+                                Text("\(pack.summary) · \(pack.entries.count) cụm · \(pack.protectedEnglishTerms.count) thuật ngữ EN")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    Footnote("Chạy 100% ngoại tuyến, tự bảo vệ thuật ngữ tiếng Anh chuyên ngành khỏi dấu Telex và đồng bộ qua .vitekbackup.")
+                }
             }
 
             Section("Ứng dụng luôn gõ tiếng Anh") {

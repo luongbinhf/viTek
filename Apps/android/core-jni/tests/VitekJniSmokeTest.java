@@ -102,8 +102,17 @@ public final class VitekJniSmokeTest {
             String incoming = "{\"formatVersion\":1,\"exportedAt\":200,\"settings\":{\"toneStyle\":\"modern\"},\"shortcuts\":{\"brb\":\"be right back\"}}";
             String merged = VitekCoreBridge.mergeBackup(normalized, incoming);
             check(merged != null && merged.contains("\"toneStyle\": \"modern\"") && merged.contains("\"brb\": \"be right back\""), "backup deterministic merge");
+
+            // 13. Opt-in domain vocabulary packs (tech=1, medical=8 -> bitmask 9)
+            check(bridge.setVocabularyPacks("") == 0, "packs off mask == 0");
+            check(bridge.suggest("chụp cộng ", "", 5, true).stream().noneMatch(c -> "hưởng từ".equals(c.text)), "medical phrase off");
+            check(typeAscii(bridge, "arrhythmia ").equals("arhythmia "), "medical term mangled without pack");
+            check(bridge.setVocabularyPacks("tech,medical") == 9, "tech,medical mask == 9");
+            check(bridge.suggest("chụp cộng ", "", 5, true).stream().anyMatch(c -> "hưởng từ".equals(c.text)), "medical phrase on");
+            check(typeAscii(bridge, "terraform arrhythmia ").equals("terraform arrhythmia "), "pack terms protected");
+            check(bridge.setVocabularyPacks("") == 0, "packs cleared");
         }
 
-        System.out.println("PASS VitekJniSmokeTest (12/12 JNI scenarios)");
+        System.out.println("PASS VitekJniSmokeTest (13/13 JNI scenarios)");
     }
 }

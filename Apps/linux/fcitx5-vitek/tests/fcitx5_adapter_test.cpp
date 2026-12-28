@@ -388,6 +388,40 @@ void test_backup_export_and_merge_roundtrip() {
     VITEK_CHECK(!adapter.import_and_merge_backup_json("{\"formatVersion\":99}"));
 }
 
+void test_domain_vocabulary_packs_and_backup_sync() {
+    auto cfg = AdapterConfig::with_defaults();
+    cfg.show_suggestions = true;
+    VitekFcitx5Adapter adapter(cfg);
+    FocusContext focus{.program = "gedit", .supports_surrounding = true};
+    SurroundingSnapshot snap{.valid = true, .text_utf8 = "triển khai lên ", .cursor_cp = utf8_codepoint_count("triển khai lên "), .anchor_cp = utf8_codepoint_count("triển khai lên ")};
+
+    // Pack off: specialist phrase is absent and "terraform " is mangled.
+    auto off_r = adapter.handle_key(char_key(' '), focus, snap);
+    bool found_off = false;
+    for (const auto &c : off_r.candidates) {
+        if (c.text == "production") found_off = true;
+    }
+    VITEK_CHECK(!found_off);
+    VITEK_CHECK(type_ascii(adapter, "terraform ", focus) == "teraform ");
+
+    // Enable tech,medical via .vitekbackup merge.
+    const std::string incoming =
+        "{\"formatVersion\":1,\"exportedAt\":300,"
+        "\"settings\":{\"vocabularyPacks\":\"tech,medical\"}}";
+    std::string merged;
+    VITEK_CHECK(adapter.import_and_merge_backup_json(incoming, &merged));
+    VITEK_CHECK(adapter.config().vocabulary_packs_csv == "tech,medical");
+    VITEK_CHECK(merged.find("\"vocabularyPacks\": \"tech,medical\"") != std::string::npos);
+
+    auto on_r = adapter.handle_key(char_key(' '), focus, snap);
+    bool found_on = false;
+    for (const auto &c : on_r.candidates) {
+        if (c.text == "production") found_on = true;
+    }
+    VITEK_CHECK(found_on);
+    VITEK_CHECK(type_ascii(adapter, "terraform arrhythmia ", focus) == "terraform arrhythmia ");
+}
+
 } // namespace
 
 int main() {
@@ -407,7 +441,8 @@ int main() {
     test_word_list_file_parser();
     test_complete_phrases_and_calm_suppression();
     test_backup_export_and_merge_roundtrip();
+    test_domain_vocabulary_packs_and_backup_sync();
 
-    std::cout << "PASS fcitx5_adapter_test (16/16 scenarios)\n";
+    std::cout << "PASS fcitx5_adapter_test (17/17 scenarios)\n";
     return 0;
 }

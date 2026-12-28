@@ -8,6 +8,7 @@ actor WordCompletions {
     func words(
         context: String,
         prefix: String,
+        lexicon: PredictionLexicon = .standard,
         personal: PersonalFrequency? = nil,
         shortcuts: Shortcuts = Shortcuts(),
         rawPrefix: String? = nil
@@ -19,6 +20,7 @@ actor WordCompletions {
             context: context,
             prefix: prefix,
             domain: detectedDomain,
+            lexicon: lexicon,
             personal: personal,
             shortcuts: shortcuts,
             rawPrefix: rawPrefix,

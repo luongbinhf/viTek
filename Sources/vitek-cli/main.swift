@@ -12,7 +12,7 @@ import VitekSession
 
 let usage = """
     usage:
-      vitek [--telex] [--vni] [--traditional] [--no-spell-check] [--keep-invalid] [--brackets] [--no-english] [script ...]
+      vitek [--telex] [--vni] [--traditional] [--no-spell-check] [--keep-invalid] [--brackets] [--no-english] [--packs <csv>] [script ...]
       vitek --proofread [text ...]
       vitek --polish [text ...]
       vitek --backup-validate <file.vitekbackup>
@@ -27,10 +27,19 @@ enum CLIMode {
     case backupMerge
 }
 
+func writeStderr(_ message: String) {
+    FileHandle.standardError.write(Data(message.utf8))
+}
+
 var cliMode: CLIMode = .typing
 var options = EngineOptions(automaticallyDetectsMethod: true)
+var enabledPacks: Set<DomainVocabularyPack> = []
 var positional: [String] = []
-for argument in CommandLine.arguments.dropFirst() {
+var argIndex = 1
+let args = CommandLine.arguments
+while argIndex < args.count {
+    let argument = args[argIndex]
+    argIndex += 1
     switch argument {
     case "--vni":
         options.automaticallyDetectsMethod = false
@@ -43,6 +52,13 @@ for argument in CommandLine.arguments.dropFirst() {
     case "--keep-invalid": options.restoreInvalidWords = false
     case "--brackets": options.bracketVowels = true
     case "--no-english": options.keepEnglishWords = false
+    case "--packs":
+        guard argIndex < args.count else {
+            writeStderr("\(usage)\n")
+            exit(64)
+        }
+        enabledPacks.formUnion(DomainVocabularyPack.parseCSV(args[argIndex]))
+        argIndex += 1
     case "--proofread": cliMode = .proofread
     case "--polish": cliMode = .polish
     case "--backup-validate": cliMode = .backupValidate
@@ -58,9 +74,8 @@ for argument in CommandLine.arguments.dropFirst() {
         positional.append(argument)
     }
 }
-
-func writeStderr(_ message: String) {
-    FileHandle.standardError.write(Data(message.utf8))
+if !enabledPacks.isEmpty {
+    options.customEnglishWords.formUnion(DomainVocabularyPack.protectedEnglishTerms(for: enabledPacks))
 }
 
 @MainActor func run(_ script: String) -> String {

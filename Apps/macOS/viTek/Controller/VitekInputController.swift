@@ -602,11 +602,13 @@ final class VitekInputController: IMKInputController {
             : !context.isEmpty
         else { return hideSuggestions() }
         let personal = settings.personalFrequency
+        let lexicon = settings.activeLexicon
         let shortcuts = settings.shortcutTableForSuggestions()
         let rawPrefix = session.engine.isComposing ? session.engine.rawKeys : nil
         let words = await WordCompletions.shared.words(
             context: context,
             prefix: prefix,
+            lexicon: lexicon,
             personal: personal,
             shortcuts: shortcuts,
             rawPrefix: rawPrefix

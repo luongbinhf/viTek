@@ -317,6 +317,20 @@ Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeSetCustomEnglishWords
     return (jint)res;
 }
 
+JNIEXPORT jint JNICALL
+Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeSetVocabularyPacks(
+    JNIEnv *env,
+    jclass cls,
+    jlong handle,
+    jstring pack_ids_csv
+) {
+    (void)cls;
+    char *c_csv = dup_jstring_utf8(env, pack_ids_csv);
+    uint32_t mask = vitek_session_set_vocabulary_packs(to_handle(handle), c_csv != NULL ? c_csv : "");
+    free(c_csv);
+    return (jint)mask;
+}
+
 JNIEXPORT jobjectArray JNICALL
 Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeHandleKey(
     JNIEnv *env,

@@ -10,9 +10,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -21,6 +24,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +32,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -74,6 +79,7 @@ private fun ViTekHomeScreen() {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -114,6 +120,34 @@ private fun SettingsTab() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vitek_backup_v1", Context.MODE_PRIVATE) }
     var backupStatus by remember { mutableStateOf<String?>(null) }
+    val packDefs = remember {
+        listOf(
+            "tech" to "Công nghệ & DevOps",
+            "finance" to "Tài chính & Kế toán",
+            "legal" to "Pháp lý & Hành chính",
+            "medical" to "Y tế & Sức khoẻ"
+        )
+    }
+    var enabledPacks by remember {
+        mutableStateOf(
+            (prefs.getString("vocabulary_packs", "") ?: "")
+                .split(',')
+                .map { it.trim().lowercase() }
+                .filter { it.isNotEmpty() }
+                .toSet()
+        )
+    }
+
+    fun formatPacksCsv(packs: Set<String>): String =
+        packDefs.map { it.first }.filter { packs.contains(it) }.joinToString(",")
+
+    fun updateStoredPacksInJson(baseJson: String, csv: String): String {
+        val obj = org.json.JSONObject(baseJson)
+        val settings = obj.optJSONObject("settings") ?: org.json.JSONObject()
+        settings.put("vocabularyPacks", csv)
+        obj.put("settings", settings)
+        return obj.toString()
+    }
 
     val defaultLocalBackup = """{"formatVersion":1,"exportedAt":0,"settings":{},"shortcuts":{},"customEnglishWords":[],"pinnedClipboard":[]}"""
     val exportLauncher = rememberLauncherForActivityResult(
@@ -122,7 +156,8 @@ private fun SettingsTab() {
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching {
             val stored = prefs.getString("bundle_json", defaultLocalBackup) ?: defaultLocalBackup
-            val normalized = runCatching { VitekCoreBridge.validateBackup(stored) }.getOrNull() ?: stored
+            val withPacks = runCatching { updateStoredPacksInJson(stored, formatPacksCsv(enabledPacks)) }.getOrDefault(stored)
+            val normalized = runCatching { VitekCoreBridge.validateBackup(withPacks) }.getOrNull() ?: withPacks
             context.contentResolver.openOutputStream(uri)?.use { stream ->
                 stream.write(normalized.toByteArray(Charsets.UTF_8))
             }
@@ -145,7 +180,16 @@ private fun SettingsTab() {
             if (merged == null) {
                 backupStatus = "Tệp sao lưu không hợp lệ hoặc phiên bản không được hỗ trợ."
             } else {
-                prefs.edit().putString("bundle_json", merged).apply()
+                val importedPacks = runCatching {
+                    val obj = org.json.JSONObject(merged)
+                    val csv = obj.optJSONObject("settings")?.optString("vocabularyPacks", "") ?: ""
+                    csv.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+                }.getOrDefault(enabledPacks)
+                enabledPacks = importedPacks
+                prefs.edit()
+                    .putString("bundle_json", merged)
+                    .putString("vocabulary_packs", formatPacksCsv(importedPacks))
+                    .apply()
                 backupStatus = "Đã nhập & gộp tệp .vitekbackup thành công (chống hồi sinh mục đã xoá)."
             }
         }.onFailure {
@@ -159,6 +203,25 @@ private fun SettingsTab() {
     Text("• Gõ trực tiếp không gạch chân (không dùng setComposingText).")
     Text("• Thanh gợi ý mặc định tắt để gõ tập trung, không gây rối mắt.")
     Text("• Tự tắt học từ trên ô mật khẩu và chế độ ẩn danh trình duyệt.")
+
+    Text("Gói từ vựng chuyên ngành (tuỳ chọn)", style = MaterialTheme.typography.titleMedium)
+    packDefs.forEach { (id, title) ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Switch(
+                checked = enabledPacks.contains(id),
+                onCheckedChange = { checked ->
+                    val next = if (checked) enabledPacks + id else enabledPacks - id
+                    enabledPacks = next
+                    prefs.edit().putString("vocabulary_packs", formatPacksCsv(next)).apply()
+                }
+            )
+        }
+    }
 
     Text("Sao lưu đa nền tảng (.vitekbackup)", style = MaterialTheme.typography.titleMedium)
     Button(

@@ -131,6 +131,12 @@ FCITX_CONFIGURATION(
         _("Remember VI/EN Per Application"),
         true
     };
+    Option<std::string> vocabularyPacks{
+        this,
+        "VocabularyPacks",
+        _("Domain Vocabulary Packs (csv: tech,finance,legal,medical)"),
+        ""
+    };
 );
 
 class VitekEngine;

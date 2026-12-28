@@ -325,6 +325,7 @@ VitekFcitx5Adapter::VitekFcitx5Adapter(AdapterConfig config)
     }
     const VitekOptions opts = make_core_options();
     handle_.reset(vitek_session_create(&opts));
+    (void)vitek_session_set_vocabulary_packs(handle_.get(), config_.vocabulary_packs_csv.c_str());
     std::array<VitekCommand, 4> cmds{};
     (void)vitek_session_set_vietnamese(
         handle_.get(),
@@ -364,6 +365,7 @@ void VitekFcitx5Adapter::set_config(const AdapterConfig &config) {
     }
     const VitekOptions opts = make_core_options();
     vitek_session_set_options(handle_.get(), &opts);
+    (void)vitek_session_set_vocabulary_packs(handle_.get(), config_.vocabulary_packs_csv.c_str());
 }
 
 void VitekFcitx5Adapter::set_shortcuts(const std::vector<std::pair<std::string, std::string>> &entries) {
@@ -1196,7 +1198,8 @@ std::string VitekFcitx5Adapter::export_backup_json(std::int64_t exported_at_epoc
     raw.append("    \"shortcutsInEnglishMode\": \"" + std::string(config_.shortcuts_in_english_mode ? "1" : "0") + "\",\n");
     raw.append("    \"doubleSpacePeriod\": \"" + std::string(config_.double_space_period ? "1" : "0") + "\",\n");
     raw.append("    \"autoNormalizeTeencode\": \"" + std::string(config_.auto_normalize_teencode ? "1" : "0") + "\",\n");
-    raw.append("    \"suggestionAcceptKey\": \"" + std::string(accept_str) + "\"\n");
+    raw.append("    \"suggestionAcceptKey\": \"" + std::string(accept_str) + "\",\n");
+    raw.append("    \"vocabularyPacks\": \"" + json_escape_str(config_.vocabulary_packs_csv) + "\"\n");
     raw.append("  },\n");
     raw.append("  \"shortcuts\": {");
     for (std::size_t i = 0; i < shortcuts_.size(); ++i) {
@@ -1269,6 +1272,8 @@ bool VitekFcitx5Adapter::import_and_merge_backup_json(
             } else {
                 next_cfg.suggestion_accept_mode = SuggestionAcceptMode::Tab;
             }
+        } else if (k == "vocabularyPacks") {
+            next_cfg.vocabulary_packs_csv = v;
         }
     }
     set_config(next_cfg);
