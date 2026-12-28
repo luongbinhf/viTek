@@ -58,6 +58,7 @@ struct PredictionVector: Codable, Equatable {
     let context: String
     let prefix: String
     let limit: Int
+    let completePhrases: Bool?
     let expectedTop: [String]
 }
 
@@ -461,6 +462,8 @@ private func buildSpec() -> GoldenSpec {
         ("traditional_tone", .traditionalToneStyle, 14, "hoà khoẻ thuý"),
         ("url_slug", .urlSlug, 15, "Bộ gõ tiếng Việt viTek!"),
         ("number_to_words", .numberToVietnameseWords, 16, "1.250.000đ"),
+        ("proofread_spelling", .proofreadSpelling, 17, "Chỉnh chu và chia sẽ vô hình chung rất cần thiết, xem https://example.com/su_ly nhé."),
+        ("polish_vietnamese", .polishVietnameseSentence, 18, "mng ơi hnay ko chỉnh chu nhưng vẫn cố gắng"),
     ]
     let conversions = conversionInputs.map { name, mode, id, input in
         ConversionVector(name: name, mode: mode.rawValue, modeID: id, input: input, expected: TextConverter.convert(input, mode: mode))
@@ -506,20 +509,31 @@ private func buildSpec() -> GoldenSpec {
     ]
 
     // Prediction vectors
-    let predictionInputs: [(String, String, String, Int)] = [
-        ("phrase.co_so_du_lieu", "cơ sở dữ ", "", 5),
-        ("prefix.nguoi", "ngư", "ngư", 3),
-        ("calc.dual", "=45k*12", "", 3),
-        ("emoji.cuoi", "Xin chào :cuoi", "", 3),
-        ("homophone.chin_chu", "chỉnh chu ", "", 3),
-        ("homophone.3word_vo_hinh_chung", "vô hình chung ", "", 3),
-        ("homophone.3word_loi_chinh_ta", "lổi chính tả ", "", 3),
-        ("code.json_parse", "JSON.par", "par", 3),
-        ("suppress.url", "https://example.com/ng", "ng", 3),
+    let predictionInputs: [(String, String, String, Int, Bool)] = [
+        ("phrase.co_so_du_lieu", "cơ sở dữ ", "", 5, false),
+        ("prefix.nguoi", "ngư", "ngư", 3, false),
+        ("calc.dual", "=45k*12", "", 3, false),
+        ("emoji.cuoi", "Xin chào :cuoi", "", 3, false),
+        ("homophone.chin_chu", "chỉnh chu ", "", 3, false),
+        ("homophone.3word_vo_hinh_chung", "vô hình chung ", "", 3, false),
+        ("homophone.3word_loi_chinh_ta", "lổi chính tả ", "", 3, false),
+        ("code.json_parse", "JSON.par", "par", 3, false),
+        ("suppress.url", "https://example.com/ng", "ng", 3, false),
+        ("complete.co_so", "cơ sở ", "", 5, true),
+        ("complete.cham_soc", "chăm sóc ", "", 5, true),
+        ("complete.suppress_exact_word", "tiếng", "tiếng", 5, true),
+        ("complete.suppress_short_ascii", "ng", "ng", 5, true),
     ]
-    let predictions = predictionInputs.map { name, ctx, prefix, limit in
-        let top = WordPrediction.suggest(context: ctx, prefix: prefix, limit: limit).map(\.text)
-        return PredictionVector(name: name, context: ctx, prefix: prefix, limit: limit, expectedTop: top)
+    let predictions = predictionInputs.map { name, ctx, prefix, limit, complete in
+        let top = WordPrediction.suggest(context: ctx, prefix: prefix, limit: limit, completePhrases: complete).map(\.text)
+        return PredictionVector(
+            name: name,
+            context: ctx,
+            prefix: prefix,
+            limit: limit,
+            completePhrases: complete ? true : nil,
+            expectedTop: top
+        )
     }
 
     // LanguageModeResolver vectors
@@ -655,9 +669,14 @@ private func verifySpec(_ spec: GoldenSpec) -> Int {
         defer { vitek_session_destroy(handle) }
         for v in spec.predictions {
             var cands = [VitekCandidate](repeating: VitekCandidate(), count: max(v.limit, 1))
+            let useComplete = v.completePhrases ?? false
             let n = v.context.withCString { ctxPtr in
                 v.prefix.withCString { pfxPtr in
-                    vitek_session_suggest(handle, ctxPtr, pfxPtr, Int32(v.limit), &cands, Int32(cands.count))
+                    if useComplete {
+                        vitek_session_suggest_ex(handle, ctxPtr, pfxPtr, Int32(v.limit), true, &cands, Int32(cands.count))
+                    } else {
+                        vitek_session_suggest(handle, ctxPtr, pfxPtr, Int32(v.limit), &cands, Int32(cands.count))
+                    }
                 }
             }
             let got = (0..<Int(n)).compactMap { cands[$0].text_utf8.map { String(cString: $0) } }

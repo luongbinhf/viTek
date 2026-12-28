@@ -119,6 +119,20 @@
       "mode" : "numberToVietnameseWords",
       "modeID" : 16,
       "name" : "number_to_words"
+    },
+    {
+      "expected" : "Chỉn chu và chia sẻ vô hình trung rất cần thiết, xem https:\/\/example.com\/su_ly nhé.",
+      "input" : "Chỉnh chu và chia sẽ vô hình chung rất cần thiết, xem https:\/\/example.com\/su_ly nhé.",
+      "mode" : "proofreadSpelling",
+      "modeID" : 17,
+      "name" : "proofread_spelling"
+    },
+    {
+      "expected" : "Mọi người ơi hôm nay không chỉn chu, nhưng vẫn cố gắng.",
+      "input" : "mng ơi hnay ko chỉnh chu nhưng vẫn cố gắng",
+      "mode" : "polishVietnameseSentence",
+      "modeID" : 18,
+      "name" : "polish_vietnamese"
     }
   ],
   "generatorVersion" : "20261128.1.001",
@@ -289,6 +303,56 @@
       ],
       "limit" : 3,
       "name" : "suppress.url",
+      "prefix" : "ng"
+    },
+    {
+      "completePhrases" : true,
+      "context" : "cơ sở ",
+      "expectedTop" : [
+        "dữ liệu",
+        "y tế",
+        "dữ",
+        "y"
+      ],
+      "limit" : 5,
+      "name" : "complete.co_so",
+      "prefix" : ""
+    },
+    {
+      "completePhrases" : true,
+      "context" : "chăm sóc ",
+      "expectedTop" : [
+        "khách hàng",
+        "sức khỏe",
+        "khách",
+        "sức"
+      ],
+      "limit" : 5,
+      "name" : "complete.cham_soc",
+      "prefix" : ""
+    },
+    {
+      "completePhrases" : true,
+      "context" : "tiếng",
+      "expectedTop" : [
+
+      ],
+      "limit" : 5,
+      "name" : "complete.suppress_exact_word",
+      "prefix" : "tiếng"
+    },
+    {
+      "completePhrases" : true,
+      "context" : "ng",
+      "expectedTop" : [
+        "người",
+        "ngành",
+        "ngày",
+        "nguồn",
+        "ngôn"
+      ],
+      "limit" : 5,
+      "name" : "complete.suppress_short_ascii",
       "prefix" : "ng"
     }
   ],

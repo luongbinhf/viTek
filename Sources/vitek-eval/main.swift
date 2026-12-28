@@ -336,15 +336,238 @@ let (utilityReport, utilityOK) = runBoolSuite(name: "glide_and_utilities", check
 
 let allReports = [orthographyReport, bilingualReport, rankingReport, diacriticReport, teencodeReport, punctuationReport, utilityReport]
 
+// MARK: - Held-Out Out-of-Sample Evaluation Suites (Phase B)
+
+let heldOutQuestions: [(sentence: String, isQuestion: Bool)] = [
+    // 30 real-world everyday Vietnamese questions
+    ("Hôm nay bạn có đi họp không", true),
+    ("Tài liệu này gửi cho ai", true),
+    ("Bao giờ dự án này ra mắt", true),
+    ("Khi nào bạn rảnh để trao đổi", true),
+    ("Bạn đang ở đâu vậy", true),
+    ("Sao hôm nay hệ thống chạy chậm thế", true),
+    ("Cái này tính phí bao nhiêu", true),
+    ("Chúng ta nên chọn phương án nào", true),
+    ("Tại sao bản cập nhật bị lỗi", true),
+    ("Bạn đã kiểm tra email chưa", true),
+    ("Mấy giờ cuộc họp bắt đầu", true),
+    ("Cho mình hỏi địa chỉ văn phòng", true),
+    ("Xin hỏi làm sao để khôi phục dữ liệu", true),
+    ("Bạn chọn cà phê hay trà sữa", true),
+    ("Cuối tuần này đi Đà Lạt hay Vũng Tàu", true),
+    ("Cái này đúng chứ", true),
+    ("Anh về tới nhà chưa ạ", true),
+    ("Hôm qua vui không em", true),
+    ("Giá này đã gồm thuế chưa chị", true),
+    ("Thế này là xong rồi à", true),
+    ("Thật không đấy", true),
+    ("Mình làm cách này được không bạn", true),
+    ("Bạn có thích giao diện mới không", true),
+    ("Phiên bản này hỗ trợ Linux không", true),
+    ("Đi ăn trưa chưa mọi người", true),
+    ("Có cần sao lưu trước khi nâng cấp không", true),
+    ("Ai sẽ phụ trách phần kiểm thử", true),
+    ("Nên dùng Telex hay VNI", true),
+    ("Đây có phải bản chính thức không", true),
+    ("Bạn cần thêm gì nữa không ạ", true),
+    // 30 tricky non-question statements using question-like words
+    ("Không có gì phải lo lắng cả", false),
+    ("Mấy ngày nay thời tiết mát mẻ", false),
+    ("Đọc cuốn sách này hay lắm", false),
+    ("Tôi không biết anh ấy đi đâu", false),
+    ("Ai cũng thích cách làm này", false),
+    ("Sao cũng được tùy bạn quyết định", false),
+    ("Đi đâu cũng nhớ mang theo áo mưa", false),
+    ("Tôi thường hay uống trà vào buổi sáng", false),
+    ("Mọi người hãy kiểm tra kỹ trước khi gửi", false),
+    ("Có gì đâu mà phải bận tâm", false),
+    ("Chưa rõ khi nào có thông báo mới", false),
+    ("Bao giờ rảnh thì ghé qua nhà chơi", false),
+    ("Khi nào hoàn thành thì báo cho nhóm", false),
+    ("Dù thế nào chúng ta vẫn giữ tiến độ", false),
+    ("Anh ấy không hề nói gì về chuyện đó", false),
+    ("Cảm ơn bạn đã hỗ trợ nhiệt tình", false),
+    ("Hôm nay nhóm đã hoàn tất báo cáo", false),
+    ("Mấy bạn mới làm việc rất chăm chỉ", false),
+    ("Khung cảnh buổi sáng đẹp biết bao", false),
+    ("Không sao đâu mọi chuyện rồi sẽ ổn", false),
+    ("Nó không hoạt động đúng như mong đợi", false),
+    ("Không thể bỏ qua bước kiểm thử tự động", false),
+    ("Tôi chưa từng gặp lỗi nào như vậy", false),
+    ("Bản thiết kế mới trông rất gọn gàng", false),
+    ("Nhóm đang tối ưu tốc độ phản hồi", false),
+    ("Sản phẩm đã sẵn sàng phát hành", false),
+    ("Chúc mọi người một tuần làm việc hiệu quả", false),
+    ("Cậu bé hay kể chuyện cười cho cả lớp", false),
+    ("Không cần vội cứ làm từ từ thôi", false),
+    ("Tôi muốn hỏi thêm một chút về lịch trình", false),
+]
+
+var qTP = 0, qFP = 0, qTN = 0, qFN = 0
+var qFailures: [String] = []
+for item in heldOutQuestions {
+    let pred = SmartPunctuation.isLikelyVietnameseQuestion(item.sentence)
+    switch (item.isQuestion, pred) {
+    case (true, true): qTP += 1
+    case (false, false): qTN += 1
+    case (false, true):
+        qFP += 1
+        qFailures.append("FP: '\(item.sentence)'")
+    case (true, false):
+        qFN += 1
+        qFailures.append("FN: '\(item.sentence)'")
+    }
+}
+let qPrecision = (qTP + qFP) == 0 ? 1.0 : Double(qTP) / Double(qTP + qFP)
+let qRecall = (qTP + qFN) == 0 ? 1.0 : Double(qTP) / Double(qTP + qFN)
+let qF1 = (qPrecision + qRecall) == 0 ? 0.0 : 2.0 * qPrecision * qRecall / (qPrecision + qRecall)
+let questionHeldOutReport = SuiteReport(
+    suite: "question_intent_heldout",
+    passed: qTP + qTN,
+    total: heldOutQuestions.count,
+    accuracyPercent: (Double(qTP + qTN) / Double(heldOutQuestions.count)) * 100.0,
+    failures: qFailures
+)
+let questionHeldOutOK = qF1 >= 0.95 && qPrecision >= 0.95 && qRecall >= 0.95
+
+let cleanProseCases: [String] = [
+    "Hệ thống xử lý dữ liệu hoạt động ổn định và chính xác trong suốt quá trình triển khai.",
+    "Đội ngũ kỹ thuật cần kiểm tra kỹ lưỡng trước khi phát hành bản cập nhật mới.",
+    "Chúng tôi cam kết chia sẻ kinh nghiệm thực tế và luôn sẵn sàng hỗ trợ người dùng.",
+    "Bác sĩ khuyến cáo duy trì dinh dưỡng cân bằng và tập luyện thể dục mỗi ngày.",
+    "Mọi vấn đề phát sinh đều được giải quyết nhanh chóng, rõ ràng và minh bạch.",
+    "Bản báo cáo tài chính quý này cho thấy năng suất và hiệu suất đều tăng trưởng tốt.",
+    "Hợp đồng lao động quy định đầy đủ trách nhiệm và quyền lợi của hai bên.",
+    "Chương trình đào tạo giúp học viên trau dồi kỹ năng và nâng cao năng lực chuyên môn.",
+    "Sản phẩm hướng đến trải nghiệm mượt mà, gọn gàng và dễ hiểu cho mọi đối tượng.",
+    "Tài liệu hướng dẫn giải thích cặn kẽ cách cài đặt và sử dụng bàn phím tiếng Việt.",
+    "Việc sao lưu dữ liệu định kỳ giúp giảm thiểu rủi ro và đảm bảo an toàn thông tin.",
+    "Trân trọng cảm ơn quý khách đã đồng hành và đóng góp ý kiến xây dựng sản phẩm.",
+]
+
+let misspelledCases: [(String, String)] = [
+    ("Cần sử lý nhanh vấn đề này.", "Cần xử lý nhanh vấn đề này."),
+    ("Nhóm sẽ bổ xung thêm tài liệu hướng dẫn.", "Nhóm sẽ bổ sung thêm tài liệu hướng dẫn."),
+    ("Đây là một kết quả suất sắc!", "Đây là một kết quả xuất sắc!"),
+    ("Vô hình chung điều này gây khó khăn.", "Vô hình trung điều này gây khó khăn."),
+    ("Xin vui lòng chia sẽ bài viết này.", "Xin vui lòng chia sẻ bài viết này."),
+    ("CHỈNH CHU VÀ XẮP XẾP LẠI HỒ XƠ", "CHỈN CHU VÀ SẮP XẾP LẠI HỒ SƠ"),
+    ("Kỷ Thuật viên đã kiễm tra kỷ lưỡng.", "Kỹ Thuật viên đã kiểm tra kỹ lưỡng."),
+    ("Xem chi tiết tại https://example.com/su_ly nhé, đừng để lổi chính tả.", "Xem chi tiết tại https://example.com/su_ly nhé, đừng để lỗi chính tả."),
+    ("Cần sửa chửa giao diện để hổ trợ người dùng tốt hơn.", "Cần sửa chữa giao diện để hỗ trợ người dùng tốt hơn."),
+    ("Dút kinh nghiệm từ lần chiển khai trước.", "Rút kinh nghiệm từ lần triển khai trước."),
+    ("Mọi thông tin phải rỏ ràng và chính sác.", "Mọi thông tin phải rõ ràng và chính xác."),
+    ("Liên hệ user@example.com để được giải quyếc — dải quyết ngay.", "Liên hệ user@example.com để được giải quyếc — giải quyết ngay."),
+]
+
+var pCleanPass = 0
+var pMisspelledPass = 0
+var pFailures: [String] = []
+for s in cleanProseCases {
+    let actual = HomophoneHints.proofread(s)
+    if actual == s {
+        pCleanPass += 1
+    } else {
+        pFailures.append("FALSE_EDIT: '\(s)' -> '\(actual)'")
+    }
+}
+for (input, expected) in misspelledCases {
+    let actual = HomophoneHints.proofread(input)
+    if actual == expected {
+        pMisspelledPass += 1
+    } else {
+        pFailures.append("MISS: '\(input)' -> expected '\(expected)', got '\(actual)'")
+    }
+}
+let proofreadReport = SuiteReport(
+    suite: "proofread_heldout",
+    passed: pCleanPass + pMisspelledPass,
+    total: cleanProseCases.count + misspelledCases.count,
+    accuracyPercent: (Double(pCleanPass + pMisspelledPass) / Double(cleanProseCases.count + misspelledCases.count)) * 100.0,
+    failures: pFailures
+)
+let proofreadPrecision = Double(pCleanPass) / Double(cleanProseCases.count)
+let proofreadRecall = Double(pMisspelledPass) / Double(misspelledCases.count)
+let proofreadOK = proofreadPrecision == 1.0 && proofreadRecall >= 0.95
+
+let polishChecks: [(String, String, String)] = [
+    ("teencode_and_homophone", TextConverter.convert("mng ơi hnay ko chỉnh chu", mode: .polishVietnameseSentence), "Mọi người ơi hôm nay không chỉn chu."),
+    ("question_polish", TextConverter.convert("bạn khỏe ko", mode: .polishVietnameseSentence), "Bạn khoẻ không?"),
+    ("clause_comma_and_typo", TextConverter.convert("hôm nay trời đẹp nhưng tôi chưa xắp xếp xong", mode: .polishVietnameseSentence), "Hôm nay trời đẹp, nhưng tôi chưa sắp xếp xong."),
+    ("tone_modern_polish", TextConverter.convert("tối qua trời hòa bình và khỏe mạnh", mode: .polishVietnameseSentence), "Tối qua trời hoà bình và khoẻ mạnh."),
+    ("polite_share", TextConverter.convert("nhờ mng chia sẽ giúp mình nhé", mode: .polishVietnameseSentence), "Nhờ mọi người chia sẻ giúp mình nhé."),
+    ("vocative_question", TextConverter.convert("anh ăn cơm chưa ạ", mode: .polishVietnameseSentence), "Anh ăn cơm chưa ạ?"),
+    ("choice_question", TextConverter.convert("bạn dùng mac hay windows", mode: .polishVietnameseSentence), "Bạn dùng mac hay windows?"),
+    ("tech_fix", TextConverter.convert("cần sử lý lổi chính tả ngay", mode: .polishVietnameseSentence), "Cần xử lý lỗi chính tả ngay."),
+    ("url_preserved", TextConverter.convert("xem tại https://github.com/luongbinhf/viTek nhé", mode: .polishVietnameseSentence), "Xem tại https://github.com/luongbinhf/viTek nhé."),
+    ("clean_statement", TextConverter.convert("dự án đã sẵn sàng phát hành", mode: .polishVietnameseSentence), "Dự án đã sẵn sàng phát hành."),
+    ("support_typo", TextConverter.convert("cảm ơn đã hổ trợ nhiệt tình", mode: .polishVietnameseSentence), "Cảm ơn đã hỗ trợ nhiệt tình."),
+    ("summary_typo", TextConverter.convert("báo cáo cần chính sác và ngắn gộn", mode: .polishVietnameseSentence), "Báo cáo cần chính xác và ngắn gọn."),
+]
+let (polishReport, polishOK) = runTransformSuite(name: "complete_sentence_polish", checks: polishChecks, threshold: 90.0)
+
+let completePhraseCases: [(String, String, String)] = [
+    ("co_so", "cơ sở ", "dữ liệu"),
+    ("cham_soc", "chăm sóc ", "sức khỏe"),
+    ("bao_ve", "bảo vệ ", "môi trường"),
+    ("hop_dong", "hợp đồng ", "lao động"),
+    ("tri_tue", "trí tuệ ", "nhân tạo"),
+    ("phat_trien", "phát triển ", "bền vững"),
+    ("quan_ly", "quản lý ", "dự án"),
+    ("chinh_sach", "chính sách ", "bảo hành"),
+    ("chuong_trinh", "chương trình ", "đào tạo"),
+    ("kiem_soat", "kiểm soát ", "phiên bản"),
+    ("giao_dien", "giao diện ", "người dùng"),
+    ("cong_nghe", "giải pháp công nghệ ", "thông tin"),
+    ("bien_doi", "biến đổi ", "khí hậu"),
+    ("chuc_mung", "chúc mừng ", "năm mới"),
+]
+var cpHit1 = 0, cpHit3 = 0
+var cpMRRSum = 0.0
+var cpFailures: [String] = []
+for (name, ctx, expected) in completePhraseCases {
+    let cands = WordPrediction.suggest(context: ctx, prefix: "", limit: 5, completePhrases: true).map { $0.text.lowercased() }
+    if let rankIdx = cands.firstIndex(of: expected) {
+        cpMRRSum += 1.0 / Double(rankIdx + 1)
+        if rankIdx == 0 { cpHit1 += 1 }
+        if rankIdx < 3 { cpHit3 += 1 }
+    } else {
+        cpFailures.append("\(name): expected '\(expected)' in top-5, got \(cands)")
+    }
+}
+let cpSuppressionInputs = ["tiếng", "người", "Việt", "tr", "ch", "ab"]
+var cpSuppressed = 0
+for w in cpSuppressionInputs {
+    let out = WordPrediction.suggest(context: w, prefix: w, limit: 5, completePhrases: true)
+    if out.isEmpty {
+        cpSuppressed += 1
+    } else {
+        cpFailures.append("suppress(\(w)): expected empty, got \(out.map(\.text))")
+    }
+}
+let cpMRR = cpMRRSum / Double(completePhraseCases.count)
+let cpTotal = completePhraseCases.count + cpSuppressionInputs.count
+let cpPassed = cpHit3 + cpSuppressed
+let completePhraseReport = SuiteReport(
+    suite: "complete_phrase_heldout",
+    passed: cpPassed,
+    total: cpTotal,
+    accuracyPercent: (Double(cpPassed) / Double(cpTotal)) * 100.0,
+    failures: cpFailures
+)
+let completePhraseOK = (Double(cpPassed) / Double(cpTotal)) >= 0.85
+
+let fullReports = allReports + [questionHeldOutReport, proofreadReport, polishReport, completePhraseReport]
+
 if CommandLine.arguments.contains("--json") {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    let data = try encoder.encode(allReports)
+    let data = try encoder.encode(fullReports)
     print(String(decoding: data, as: UTF8.self))
 } else {
     print("viTek Evaluation Suite")
     print("======================")
-    for report in allReports {
+    for report in fullReports {
         let label = report.suite.padding(toLength: 24, withPad: " ", startingAt: 0)
         print("• \(label) \(String(format: "%2d/%-2d (%6.2f%%)", report.passed, report.total, report.accuracyPercent))")
         for failure in report.failures {
@@ -353,6 +576,12 @@ if CommandLine.arguments.contains("--json") {
     }
     let top1Label = "ranking_top1".padding(toLength: 24, withPad: " ", startingAt: 0)
     print("• \(top1Label) \(String(format: "%2d/%-2d (Top-1 hits)", top1Hits, rankingCases.count))")
+    let qLabel = "question_metrics".padding(toLength: 24, withPad: " ", startingAt: 0)
+    print("• \(qLabel) \(String(format: "P=%.2f%% R=%.2f%% F1=%.2f%% (TP=%d FP=%d TN=%d FN=%d)", qPrecision * 100, qRecall * 100, qF1 * 100, qTP, qFP, qTN, qFN))")
+    let pLabel = "proofread_metrics".padding(toLength: 24, withPad: " ", startingAt: 0)
+    print("• \(pLabel) \(String(format: "P=%.2f%% R=%.2f%% (clean=%d/%d misspelled=%d/%d)", proofreadPrecision * 100, proofreadRecall * 100, pCleanPass, cleanProseCases.count, pMisspelledPass, misspelledCases.count))")
+    let cpLabel = "complete_phrase_metrics".padding(toLength: 24, withPad: " ", startingAt: 0)
+    print("• \(cpLabel) \(String(format: "Hit@1=%d/%d Hit@3=%d/%d MRR=%.3f", cpHit1, completePhraseCases.count, cpHit3, completePhraseCases.count, cpMRR))")
 }
 
 let allPassed = orthographyReport.accuracyPercent == 100.0
@@ -362,6 +591,10 @@ let allPassed = orthographyReport.accuracyPercent == 100.0
     && teencodeOK
     && punctuationOK
     && utilityOK
+    && questionHeldOutOK
+    && proofreadOK
+    && polishOK
+    && completePhraseOK
 
 if !allPassed {
     Foundation.exit(1)

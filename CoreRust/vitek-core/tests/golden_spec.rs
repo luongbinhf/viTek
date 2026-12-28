@@ -581,8 +581,32 @@ fn golden_spec_full_parity() {
             let ctx = CString::new(v.get("context").as_str()).unwrap();
             let pfx = CString::new(v.get("prefix").as_str()).unwrap();
             let limit = v.get("limit").as_i64() as usize;
+            let complete_phrases = v
+                .as_obj()
+                .get("completePhrases")
+                .map(|j| j.as_bool())
+                .unwrap_or(false);
             let mut cands = vec![VitekCandidate::default(); limit.max(1)];
-            let n = vitek_session_suggest(h, ctx.as_ptr(), pfx.as_ptr(), limit as i32, cands.as_mut_ptr(), cands.len() as i32);
+            let n = if complete_phrases {
+                vitek_session_suggest_ex(
+                    h,
+                    ctx.as_ptr(),
+                    pfx.as_ptr(),
+                    limit as i32,
+                    true,
+                    cands.as_mut_ptr(),
+                    cands.len() as i32,
+                )
+            } else {
+                vitek_session_suggest(
+                    h,
+                    ctx.as_ptr(),
+                    pfx.as_ptr(),
+                    limit as i32,
+                    cands.as_mut_ptr(),
+                    cands.len() as i32,
+                )
+            };
             let got: Vec<String> = cands[..n.max(0) as usize]
                 .iter()
                 .map(|c| CStr::from_ptr(c.text_utf8).to_str().unwrap().to_string())
