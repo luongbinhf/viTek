@@ -154,6 +154,12 @@ VITEK_API int32_t vitek_session_set_custom_english_words(
     const char *const *words,
     int32_t count
 );
+/* Enables opt-in domain vocabulary packs via CSV IDs (e.g. "tech,finance,legal,medical").
+ * Returns the active bitmask (tech=1, finance=2, legal=4, medical=8). */
+VITEK_API uint32_t vitek_session_set_vocabulary_packs(
+    VitekSessionHandle *handle,
+    const char *pack_ids_csv
+);
 
 /* Keystroke & Editing Protocol
  * Returned `text_utf8` pointers remain valid until the next mutating call on the same handle.

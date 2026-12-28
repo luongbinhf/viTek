@@ -111,9 +111,20 @@ impl Default for VitekCandidate {
 pub struct VitekSessionHandle {
     session: InputSession,
     arena: Vec<u8>,
+    explicit_custom_english_words: HashSet<String>,
+    enabled_packs_mask: u8,
 }
 
 impl VitekSessionHandle {
+    fn sync_effective_english_words(&mut self) {
+        let mut effective = self.explicit_custom_english_words.clone();
+        for term in prediction::protected_english_terms_for_mask(self.enabled_packs_mask) {
+            effective.insert(term.to_string());
+        }
+        let mut opts = self.session.engine.options().clone();
+        opts.custom_english_words = effective;
+        self.session.engine.set_options(opts);
+    }
     /// Appends a NUL-terminated UTF-8 string into `self.arena` assuming sufficient reserved capacity.
     /// Callers MUST reserve the exact total required bytes before taking any pointers.
     #[inline]
@@ -341,6 +352,8 @@ pub unsafe extern "C" fn vitek_session_create(
     let boxed = Box::new(VitekSessionHandle {
         session,
         arena: Vec::with_capacity(256),
+        explicit_custom_english_words: HashSet::new(),
+        enabled_packs_mask: 0,
     });
     Box::into_raw(boxed)
 }
@@ -361,10 +374,9 @@ pub unsafe extern "C" fn vitek_session_set_options(
         return;
     }
     let inst = &mut *handle;
-    let existing_custom = inst.session.engine.options().custom_english_words.clone();
-    let (mut engine_opts, shortcuts_in_en, teencode) = decode_options(options);
-    engine_opts.custom_english_words = existing_custom;
+    let (engine_opts, shortcuts_in_en, teencode) = decode_options(options);
     inst.session.engine.set_options(engine_opts);
+    inst.sync_effective_english_words();
     inst.session.shortcuts_in_english_mode = shortcuts_in_en;
     inst.session.auto_normalize_teencode = teencode;
 }
@@ -459,10 +471,9 @@ pub unsafe extern "C" fn vitek_session_set_custom_english_words(
         return 0;
     }
     let inst = &mut *handle;
-    let mut opts = inst.session.engine.options().clone();
     if words.is_null() || count <= 0 {
-        opts.custom_english_words.clear();
-        inst.session.engine.set_options(opts);
+        inst.explicit_custom_english_words.clear();
+        inst.sync_effective_english_words();
         return 0;
     }
     let mut set = HashSet::with_capacity(count as usize);
@@ -475,9 +486,24 @@ pub unsafe extern "C" fn vitek_session_set_custom_english_words(
         }
     }
     let len = set.len() as i32;
-    opts.custom_english_words = set;
-    inst.session.engine.set_options(opts);
+    inst.explicit_custom_english_words = set;
+    inst.sync_effective_english_words();
     len
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn vitek_session_set_vocabulary_packs(
+    handle: *mut VitekSessionHandle,
+    pack_ids_csv: *const c_char,
+) -> u32 {
+    if handle.is_null() {
+        return 0;
+    }
+    let inst = &mut *handle;
+    let csv = cstr_to_str(pack_ids_csv).unwrap_or("");
+    inst.enabled_packs_mask = prediction::parse_pack_mask_csv(csv);
+    inst.sync_effective_english_words();
+    inst.enabled_packs_mask as u32
 }
 
 // MARK: - Keystroke & Editing Protocol
@@ -617,13 +643,14 @@ pub unsafe extern "C" fn vitek_session_suggest_ex(
     } else {
         None
     };
-    let cands = prediction::suggest_with_options(
+    let cands = prediction::suggest_with_packs(
         context,
         prefix,
         Some(&inst.session.shortcuts),
         raw_prefix.as_deref(),
         limit as usize,
         complete_phrases,
+        inst.enabled_packs_mask,
     );
     inst.write_candidates(&cands, out_candidates, cand_cap)
 }

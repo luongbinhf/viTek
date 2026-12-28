@@ -21,6 +21,57 @@ public struct VocabularyEntry: Sendable {
 /// A word bucket uses at most three folded letters; a context edge uses its last word.
 public struct PredictionLexicon: Sendable {
     public static let standard = PredictionLexicon(entries: BuiltinVocabulary.entries)
+
+    public static func forPacks(_ packs: Set<DomainVocabularyPack>) -> PredictionLexicon {
+        let mask = DomainVocabularyPack.bitmask(for: packs)
+        guard mask != 0 else { return standard }
+        return PackLexiconCache.lexicon(for: mask)
+    }
+
+    private enum PackLexiconCache {
+        private static func build(_ mask: UInt8) -> PredictionLexicon {
+            let extra = DomainVocabularyPack.entries(for: DomainVocabularyPack.fromBitmask(mask))
+            return PredictionLexicon(entries: BuiltinVocabulary.entries + extra)
+        }
+
+        private static let m1 = build(1)
+        private static let m2 = build(2)
+        private static let m3 = build(3)
+        private static let m4 = build(4)
+        private static let m5 = build(5)
+        private static let m6 = build(6)
+        private static let m7 = build(7)
+        private static let m8 = build(8)
+        private static let m9 = build(9)
+        private static let m10 = build(10)
+        private static let m11 = build(11)
+        private static let m12 = build(12)
+        private static let m13 = build(13)
+        private static let m14 = build(14)
+        private static let m15 = build(15)
+
+        static func lexicon(for mask: UInt8) -> PredictionLexicon {
+            switch mask & 0x0F {
+            case 1: m1
+            case 2: m2
+            case 3: m3
+            case 4: m4
+            case 5: m5
+            case 6: m6
+            case 7: m7
+            case 8: m8
+            case 9: m9
+            case 10: m10
+            case 11: m11
+            case 12: m12
+            case 13: m13
+            case 14: m14
+            case 15: m15
+            default: PredictionLexicon.standard
+            }
+        }
+    }
+
     public let entryCount: Int
     public let rejectedEntryCount: Int
     public let wordCount: Int

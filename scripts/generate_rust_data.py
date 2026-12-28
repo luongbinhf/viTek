@@ -227,6 +227,26 @@ def parse_semantic_profiles() -> list[tuple[int, list[str], list[str]]]:
     return profiles
 
 
+def parse_domain_vocabulary_packs() -> tuple[list[tuple[str, int, int, int]], list[tuple[str, int]]]:
+    text = (ROOT / "Sources/VitekSession/Prediction/DomainVocabularyPacks.swift").read_text(encoding="utf-8")
+    specs = [
+        ("techPhrases", "techEnglishTerms", DOMAIN_IDS["technology"], 1 << 0),
+        ("financePhrases", "financeEnglishTerms", DOMAIN_IDS["business"], 1 << 1),
+        ("legalPhrases", "legalEnglishTerms", DOMAIN_IDS["business"], 1 << 2),
+        ("medicalPhrases", "medicalEnglishTerms", DOMAIN_IDS["health"], 1 << 3),
+    ]
+    entries: list[tuple[str, int, int, int]] = []
+    english_terms: list[tuple[str, int]] = []
+    for phrases_sym, en_sym, dom_id, bit in specs:
+        phrase_block = text.split(f"static let {phrases_sym}: [String] = [")[1].split("]")[0]
+        for phrase in quoted_strings(phrase_block):
+            entries.append((phrase, dom_id, 760, bit))
+        en_block = text.split(f"static let {en_sym}: [String] = [")[1].split("]")[0]
+        for term in quoted_strings(en_block):
+            english_terms.append((term.lower(), bit))
+    return entries, english_terms
+
+
 def generate() -> str:
     onsets, rhymes = parse_orthography()
     word_list, repeated_tone = parse_english_words()
@@ -234,6 +254,7 @@ def generate() -> str:
     transposition_protected = parse_transposition_protected()
     common_english = parse_common_english()
     tech_tokens, vocab_entries = parse_builtin_vocabulary()
+    domain_pack_entries, domain_pack_en_terms = parse_domain_vocabulary_packs()
     emoji_cats, emoji_single, emoji_two, emoji_extra = parse_emoji_suggestions()
     teencode_direct, teencode_curated, teencode_vi_ctx, teencode_en_keep = parse_teencode()
     diacritic_uni, diacritic_bi, diacritic_tri = parse_diacritic_restorer()
@@ -246,6 +267,8 @@ def generate() -> str:
     assert len(word_list) == 91, f"Expected 91 English word list items, got {len(word_list)}"
     assert len(repeated_tone) == 215, f"Expected 215 repeated tone key words, got {len(repeated_tone)}"
     assert len(vocab_entries) == 2078, f"Expected 2078 vocabulary entries, got {len(vocab_entries)}"
+    assert len(domain_pack_entries) >= 140, f"Expected >= 140 domain pack entries, got {len(domain_pack_entries)}"
+    assert len(domain_pack_en_terms) >= 50, f"Expected >= 50 domain pack EN terms, got {len(domain_pack_en_terms)}"
     assert len(homophones) == 314, f"Expected 314 homophone pairs, got {len(homophones)}"
     assert len(semantic_profiles) == 7, f"Expected 7 semantic profiles, got {len(semantic_profiles)}"
     assert len(emoji_cats) == 4 and len(emoji_single) > 50 and len(emoji_two) > 10
@@ -287,6 +310,22 @@ def generate() -> str:
     lines = ["pub const VOCABULARY_ENTRIES: &[(&str, u8, i32)] = &["]
     for text, dom, prio in vocab_entries:
         lines.append(f"    ({rs_str(text)}, {dom}, {prio}),")
+    lines.append("];")
+    parts.append("\n".join(lines))
+    parts.append("")
+
+    # Opt-in domain vocabulary pack entries: (text, domain_id, priority, pack_bit)
+    lines = ["pub const DOMAIN_PACK_ENTRIES: &[(&str, u8, i32, u8)] = &["]
+    for text, dom, prio, bit in domain_pack_entries:
+        lines.append(f"    ({rs_str(text)}, {dom}, {prio}, {bit}),")
+    lines.append("];")
+    parts.append("\n".join(lines))
+    parts.append("")
+
+    # Opt-in domain vocabulary pack protected English terms: (term, pack_bit)
+    lines = ["pub const DOMAIN_PACK_ENGLISH_TERMS: &[(&str, u8)] = &["]
+    for term, bit in domain_pack_en_terms:
+        lines.append(f"    ({rs_str(term)}, {bit}),")
     lines.append("];")
     parts.append("\n".join(lines))
     parts.append("")

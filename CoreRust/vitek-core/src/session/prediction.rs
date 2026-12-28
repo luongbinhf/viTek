@@ -1,7 +1,7 @@
 //! Word prediction, lexicon, emoji shortcodes, code completion, homophone hints, and semantic ranking.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::LazyLock;
+use std::sync::{LazyLock, OnceLock};
 
 use crate::generated_data;
 use crate::shortcuts::Shortcuts;
@@ -138,100 +138,149 @@ struct Lexicon {
     exact_words: HashSet<String>,
 }
 
-static LEXICON: LazyLock<Lexicon> = LazyLock::new(|| {
-    let mut prefixes: HashMap<String, Vec<LexWord>> = HashMap::new();
-    let mut edges: HashMap<String, Vec<LexEdge>> = HashMap::new();
-    let mut phrase_edges: HashMap<String, Vec<PhraseEdge>> = HashMap::new();
-    let mut unique: HashMap<(Domain, String), LexWord> = HashMap::new();
-    let mut exact_words: HashSet<String> = HashSet::new();
+impl Lexicon {
+    fn build(pack_mask: u8) -> Lexicon {
+        let mut prefixes: HashMap<String, Vec<LexWord>> = HashMap::new();
+        let mut edges: HashMap<String, Vec<LexEdge>> = HashMap::new();
+        let mut phrase_edges: HashMap<String, Vec<PhraseEdge>> = HashMap::new();
+        let mut unique: HashMap<(Domain, String), LexWord> = HashMap::new();
+        let mut exact_words: HashSet<String> = HashSet::new();
 
-    for &(text, dom_id, prio) in generated_data::VOCABULARY_ENTRIES {
-        let domain = Domain::from_u8(dom_id);
-        let parts: Vec<&str> = text.split(' ').collect();
-        if text.len() > 1_024 || !(1..=8).contains(&parts.len()) || !parts.iter().all(|p| is_token(p)) {
-            continue;
-        }
-        let clamped = prio.clamp(0, 1_000);
-        for (idx, &part) in parts.iter().enumerate() {
-            let lower = part.to_lowercase();
-            exact_words.insert(lower.clone());
-            let word = LexWord {
-                text: part.to_string(),
-                folded_key: spelling::lookup_key(part),
-                domain,
-                priority: clamped,
-            };
-            let id = (domain, lower);
-            if unique
-                .get(&id)
-                .map(|existing| existing.priority < word.priority)
-                .unwrap_or(true)
-            {
-                unique.insert(id, word.clone());
+        let mut ingest = |text: &str, dom_id: u8, prio: i32| {
+            let domain = Domain::from_u8(dom_id);
+            let parts: Vec<&str> = text.split(' ').collect();
+            if text.len() > 1_024 || !(1..=8).contains(&parts.len()) || !parts.iter().all(|p| is_token(p)) {
+                return;
             }
-            if idx > 0 {
-                let start = idx.saturating_sub(5);
-                let prev_slice: Vec<String> = parts[start..idx].iter().map(|s| s.to_lowercase()).collect();
-                let last_lower = prev_slice.last().unwrap().clone();
-                let edge = LexEdge {
-                    before: prev_slice,
-                    last_before_lower: last_lower,
-                    next: word,
+            let clamped = prio.clamp(0, 1_000);
+            for (idx, &part) in parts.iter().enumerate() {
+                let lower = part.to_lowercase();
+                exact_words.insert(lower.clone());
+                let word = LexWord {
+                    text: part.to_string(),
+                    folded_key: spelling::lookup_key(part),
+                    domain,
+                    priority: clamped,
                 };
-                edges
-                    .entry(spelling::lookup_key(parts[idx - 1]))
-                    .or_default()
-                    .push(edge);
-            }
-        }
-        if (3..=6).contains(&parts.len()) {
-            for split in 1..(parts.len() - 1) {
-                let rem_count = parts.len() - split;
-                if !(2..=3).contains(&rem_count) {
-                    continue;
+                let id = (domain, lower);
+                if unique
+                    .get(&id)
+                    .map(|existing| existing.priority < word.priority)
+                    .unwrap_or(true)
+                {
+                    unique.insert(id, word.clone());
                 }
-                let start = split.saturating_sub(3);
-                let prev_slice: Vec<String> = parts[start..split].iter().map(|s| s.to_lowercase()).collect();
-                let last_lower = prev_slice.last().unwrap().clone();
-                let remaining = &parts[split..];
-                let joined = remaining.join(" ");
-                phrase_edges
-                    .entry(spelling::lookup_key(parts[split - 1]))
-                    .or_default()
-                    .push(PhraseEdge {
+                if idx > 0 {
+                    let start = idx.saturating_sub(5);
+                    let prev_slice: Vec<String> = parts[start..idx].iter().map(|s| s.to_lowercase()).collect();
+                    let last_lower = prev_slice.last().unwrap().clone();
+                    let edge = LexEdge {
                         before: prev_slice,
                         last_before_lower: last_lower,
-                        first_remaining: remaining[0].to_string(),
-                        first_remaining_folded: spelling::lookup_key(remaining[0]),
-                        text: joined,
-                        domain,
-                        priority: clamped,
-                    });
+                        next: word,
+                    };
+                    edges
+                        .entry(spelling::lookup_key(parts[idx - 1]))
+                        .or_default()
+                        .push(edge);
+                }
             }
-        }
-    }
+            if (3..=6).contains(&parts.len()) {
+                for split in 1..(parts.len() - 1) {
+                    let rem_count = parts.len() - split;
+                    if !(2..=3).contains(&rem_count) {
+                        continue;
+                    }
+                    let start = split.saturating_sub(3);
+                    let prev_slice: Vec<String> = parts[start..split].iter().map(|s| s.to_lowercase()).collect();
+                    let last_lower = prev_slice.last().unwrap().clone();
+                    let remaining = &parts[split..];
+                    let joined = remaining.join(" ");
+                    phrase_edges
+                        .entry(spelling::lookup_key(parts[split - 1]))
+                        .or_default()
+                        .push(PhraseEdge {
+                            before: prev_slice,
+                            last_before_lower: last_lower,
+                            first_remaining: remaining[0].to_string(),
+                            first_remaining_folded: spelling::lookup_key(remaining[0]),
+                            text: joined,
+                            domain,
+                            priority: clamped,
+                        });
+                }
+            }
+        };
 
-    let mut sorted_words: Vec<LexWord> = unique.into_values().collect();
-    sorted_words.sort_by(|a, b| a.text.cmp(&b.text));
-    for word in sorted_words {
-        let key = &word.folded_key;
-        let max_len = key.chars().count().min(3);
-        let mut pfx = String::new();
-        for (i, ch) in key.chars().enumerate() {
-            if i >= max_len {
-                break;
+        for &(text, dom_id, prio) in generated_data::VOCABULARY_ENTRIES {
+            ingest(text, dom_id, prio);
+        }
+        if pack_mask != 0 {
+            for &(text, dom_id, prio, bit) in generated_data::DOMAIN_PACK_ENTRIES {
+                if (bit & pack_mask) != 0 {
+                    ingest(text, dom_id, prio);
+                }
             }
-            pfx.push(ch);
-            prefixes.entry(pfx.clone()).or_default().push(word.clone());
+        }
+
+        let mut sorted_words: Vec<LexWord> = unique.into_values().collect();
+        sorted_words.sort_by(|a, b| a.text.cmp(&b.text));
+        for word in sorted_words {
+            let key = &word.folded_key;
+            let max_len = key.chars().count().min(3);
+            let mut pfx = String::new();
+            for (i, ch) in key.chars().enumerate() {
+                if i >= max_len {
+                    break;
+                }
+                pfx.push(ch);
+                prefixes.entry(pfx.clone()).or_default().push(word.clone());
+            }
+        }
+        Lexicon {
+            prefixes,
+            continuations: edges,
+            phrase_continuations: phrase_edges,
+            exact_words,
         }
     }
-    Lexicon {
-        prefixes,
-        continuations: edges,
-        phrase_continuations: phrase_edges,
-        exact_words,
+}
+
+static LEXICON: LazyLock<Lexicon> = LazyLock::new(|| Lexicon::build(0));
+static PACK_LEXICONS: [OnceLock<Lexicon>; 15] = [const { OnceLock::new() }; 15];
+
+fn lexicon_for_mask(pack_mask: u8) -> &'static Lexicon {
+    let masked = pack_mask & 0x0F;
+    if masked == 0 {
+        return &LEXICON;
     }
-});
+    PACK_LEXICONS[(masked - 1) as usize].get_or_init(|| Lexicon::build(masked))
+}
+
+pub fn parse_pack_mask_csv(csv: &str) -> u8 {
+    let mut mask = 0u8;
+    for token in csv.split(|c: char| c == ',' || c.is_whitespace()) {
+        match token.to_lowercase().as_str() {
+            "tech" => mask |= 1 << 0,
+            "finance" => mask |= 1 << 1,
+            "legal" => mask |= 1 << 2,
+            "medical" => mask |= 1 << 3,
+            _ => {}
+        }
+    }
+    mask
+}
+
+pub fn protected_english_terms_for_mask(pack_mask: u8) -> Vec<&'static str> {
+    let masked = pack_mask & 0x0F;
+    if masked == 0 {
+        return Vec::new();
+    }
+    generated_data::DOMAIN_PACK_ENGLISH_TERMS
+        .iter()
+        .filter_map(|&(term, bit)| if (bit & masked) != 0 { Some(term) } else { None })
+        .collect()
+}
 
 struct LexMatch {
     text: String,
@@ -1207,6 +1256,19 @@ pub fn suggest_with_options(
     limit: usize,
     complete_phrases: bool,
 ) -> Vec<WordCandidate> {
+    suggest_with_packs(context, prefix, shortcuts, raw_prefix, limit, complete_phrases, 0)
+}
+
+pub fn suggest_with_packs(
+    context: &str,
+    prefix: &str,
+    shortcuts: Option<&Shortcuts>,
+    raw_prefix: Option<&str>,
+    limit: usize,
+    complete_phrases: bool,
+    pack_mask: u8,
+) -> Vec<WordCandidate> {
+    let lexicon = lexicon_for_mask(pack_mask);
     if limit == 0 || prefix.chars().count() > 80 {
         return Vec::new();
     }
@@ -1284,7 +1346,7 @@ pub fn suggest_with_options(
                 && prefix != lower_prefix
                 && prefix == prefix.to_uppercase();
 
-            let local: Vec<WordCandidate> = LEXICON
+            let local: Vec<WordCandidate> = lexicon
                 .matches(&previous, prefix, effective_domain, complete_phrases)
                 .into_iter()
                 .filter_map(|m| {
@@ -1353,7 +1415,7 @@ pub fn suggest_with_options(
             } else {
                 if complete_phrases && !prefix.is_empty() && teencode_matches.is_empty() {
                     let has_diacritic = spelling::lookup_key(prefix) != lower_prefix;
-                    if (prefix.chars().count() < 3 && !has_diacritic) || LEXICON.contains_exact_word(prefix) {
+                    if (prefix.chars().count() < 3 && !has_diacritic) || lexicon.contains_exact_word(prefix) {
                         return Vec::new();
                     }
                 }

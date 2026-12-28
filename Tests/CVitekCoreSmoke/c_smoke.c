@@ -123,6 +123,25 @@ int main(void) {
     assert(strstr(merged_buf, "\"toneStyle\": \"modern\"") != NULL);
     assert(strstr(merged_buf, "\"ko\": \"không\"") != NULL);
 
+    /* Domain vocabulary packs (C11 ABI v1 additive symbol #28) */
+    assert(vitek_session_set_vocabulary_packs(handle, "") == 0u);
+    assert(vitek_session_suggest_ex(handle, "triển khai lên ", "", 5, true, cands, 5) == 0);
+    type_utf8_ascii(handle, "terraform ", out, sizeof(out));
+    assert(strcmp(out, "teraform ") == 0);
+
+    assert(vitek_session_set_vocabulary_packs(handle, "tech,finance") == 3u);
+    type_utf8_ascii(handle, "terraform offshore ", out, sizeof(out));
+    assert(strcmp(out, "terraform offshore ") == 0);
+    int32_t dp_n = vitek_session_suggest_ex(handle, "triển khai lên ", "", 5, true, cands, 5);
+    bool found_prod = false;
+    for (int32_t i = 0; i < dp_n && i < 5; ++i) {
+        if (cands[i].text_utf8 != NULL && strcmp(cands[i].text_utf8, "production") == 0) {
+            found_prod = true;
+        }
+    }
+    assert(found_prod);
+    assert(vitek_session_set_vocabulary_packs(handle, "") == 0u);
+
     vitek_session_destroy(handle);
     printf("PASS C11 ABI smoke test (ABI v%u, core %s)\n", vitek_core_abi_version(), vitek_core_version());
     return 0;

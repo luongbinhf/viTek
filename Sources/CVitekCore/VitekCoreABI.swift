@@ -46,6 +46,8 @@ private final class ScratchArena {
 private final class VitekSessionBox {
     var session: InputSession
     let arena = ScratchArena()
+    var explicitCustomEnglishWords: Set<String> = []
+    var enabledPacks: Set<DomainVocabularyPack> = []
 
     init(options: EngineOptions, shortcutsInEnglishMode: Bool, autoNormalizeTeencode: Bool) {
         self.session = InputSession(
@@ -54,6 +56,12 @@ private final class VitekSessionBox {
             shortcutsInEnglishMode: shortcutsInEnglishMode,
             autoNormalizeTeencode: autoNormalizeTeencode
         )
+    }
+
+    func syncEffectiveEnglishWords() {
+        var effective = explicitCustomEnglishWords
+        effective.formUnion(DomainVocabularyPack.protectedEnglishTerms(for: enabledPacks))
+        session.engine.options.customEnglishWords = effective
     }
 
     func writeCommands(
@@ -295,10 +303,9 @@ public func _vitek_session_destroy(_ handle: OpaquePointer?) {
 @_cdecl("vitek_session_set_options")
 public func _vitek_session_set_options(_ handle: OpaquePointer?, _ options: UnsafePointer<VitekOptions>?) {
     guard let instance = box(from: handle), let options else { return }
-    let existingCustom = instance.session.engine.options.customEnglishWords
-    var (engineOpts, shortcutsInEN, teencode) = decodeOptions(options)
-    engineOpts.customEnglishWords = existingCustom
+    let (engineOpts, shortcutsInEN, teencode) = decodeOptions(options)
     instance.session.engine.options = engineOpts
+    instance.syncEffectiveEnglishWords()
     instance.session.shortcutsInEnglishMode = shortcutsInEN
     instance.session.autoNormalizeTeencode = teencode
 }
@@ -375,7 +382,8 @@ public func _vitek_session_set_custom_english_words(
 ) -> Int32 {
     guard let instance = box(from: handle) else { return 0 }
     guard let words, count > 0 else {
-        instance.session.engine.options.customEnglishWords = []
+        instance.explicitCustomEnglishWords = []
+        instance.syncEffectiveEnglishWords()
         return 0
     }
     var set = Set<String>()
@@ -385,8 +393,21 @@ public func _vitek_session_set_custom_english_words(
         let word = TextConverter.lowercaseVietnamese(String(cString: wPtr))
         if !word.isEmpty { set.insert(word) }
     }
-    instance.session.engine.options.customEnglishWords = set
+    instance.explicitCustomEnglishWords = set
+    instance.syncEffectiveEnglishWords()
     return Int32(set.count)
+}
+
+@_cdecl("vitek_session_set_vocabulary_packs")
+public func _vitek_session_set_vocabulary_packs(
+    _ handle: OpaquePointer?,
+    _ packIDsCSV: UnsafePointer<CChar>?
+) -> UInt32 {
+    guard let instance = box(from: handle) else { return 0 }
+    let csv = packIDsCSV.map { String(cString: $0) } ?? ""
+    instance.enabledPacks = DomainVocabularyPack.parseCSV(csv)
+    instance.syncEffectiveEnglishWords()
+    return UInt32(DomainVocabularyPack.bitmask(for: instance.enabledPacks))
 }
 
 // MARK: - Keystroke & Editing Protocol
@@ -497,6 +518,7 @@ public func _vitek_session_suggest_ex(
     let candidates = WordPrediction.suggest(
         context: context,
         prefix: prefix,
+        lexicon: PredictionLexicon.forPacks(instance.enabledPacks),
         shortcuts: instance.session.shortcuts,
         rawPrefix: rawPrefix,
         limit: Int(limit),
