@@ -626,7 +626,7 @@ public struct ClipboardHistory: Sendable, Equatable {
         return entry
     }
 
-    private static func isValidText(_ text: String) -> Bool {
+    static func isValidText(_ text: String) -> Bool {
         guard !text.isEmpty, text.utf8.count <= maxItemUTF8Bytes else { return false }
         return text.contains { !$0.isWhitespace && !$0.isNewline }
     }
