@@ -55,7 +55,7 @@ Mỗi bản phát hành chính thức được gắn tag theo chuẩn [phiên b�
 
 ## Các hạng mục hoàn thiện tiếp theo
 
-- [ ] **Lộ trình cốt lõi không gạch chân, tiên đoán tinh gọn, vốn từ & câu hỏi ([CORE-EXPERIENCE-ROADMAP.md](CORE-EXPERIENCE-ROADMAP.md)):** Phase A (0 gạch chân mặc định, gợi ý tắt mặc định, cụm từ hoàn chỉnh, ~1.900+ mục từ vựng, 180+ cặp đồng âm & sửa 3 tiếng, `SmartPunctuation` v2) triển khai trực tiếp trên cả Swift lẫn Rust; Phase B tích hợp corpus tần suất giấy phép sạch + bộ đo ngoài mẫu; Phase C gói từ vựng chuyên ngành.
+- [x] **Lộ trình cốt lõi không gạch chân, tiên đoán tinh gọn, vốn từ, câu hỏi & 4 gói từ vựng chuyên ngành ([CORE-EXPERIENCE-ROADMAP.md](CORE-EXPERIENCE-ROADMAP.md)):** Hoàn tất Phase A, Phase B và **Phase C (4 gói `tech`/`finance`/`legal`/`medical` tuỳ chọn)** đồng bộ Swift ↔ Rust (28 ký hiệu C11 ABI v1, **1.111/1.111 vector vàng**, **12 suite `vitek-eval`**) trên cả 5 nền tảng & CLI; tiếp tục tích hợp corpus tần suất giấy phép sạch khi có nguồn phù hợp.
 - [ ] **Developer ID & Notarization (macOS):** điền 3 secrets `DEVELOPER_ID_APPLICATION`, `DEVELOPMENT_TEAM`, `NOTARY_PROFILE` vào GitHub Actions để `release.yml` xuất bản DMG notarized không cảnh báo Gatekeeper.
 - [ ] **TestFlight / App Store (iOS & iPadOS):** điền 4 secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_BASE64` ([APPSTORE.md](APPSTORE.md)) và đẩy bản đầu tiên lên TestFlight.
 - [ ] **Corpus tần suất tiếng Việt giấy phép sạch & đánh giá ngoài mẫu:** tích hợp dữ liệu có giấy phép phân phối hợp lệ (ghi đủ vào [SOURCES.md](../SOURCES.md)) và đo chất lượng ngoài mẫu cho cả 5 hệ điều hành.

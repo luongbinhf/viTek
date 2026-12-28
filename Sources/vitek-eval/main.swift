@@ -557,7 +557,44 @@ let completePhraseReport = SuiteReport(
 )
 let completePhraseOK = (Double(cpPassed) / Double(cpTotal)) >= 0.85
 
-let fullReports = allReports + [questionHeldOutReport, proofreadReport, polishReport, completePhraseReport]
+// Suite 12: Opt-in Domain Vocabulary Packs (held-out isolation & EN protection)
+let domainPackCases: [(DomainVocabularyPack, String, String, String, String)] = [
+    (.technology, "triển khai lên ", "production", "terraform ", "teraform "),
+    (.finance, "bảng cân đối ", "kế toán", "offshore ", "ofshore "),
+    (.legal, "biên bản thanh lý ", "hợp đồng", "affidavit ", "afidavit "),
+    (.medical, "chụp cộng ", "hưởng từ", "arrhythmia ", "arhythmia "),
+]
+var dpPassed = 0
+var dpFailures: [String] = []
+for (pack, ctx, phrase, enTyped, enMangled) in domainPackCases {
+    let offCands = WordPrediction.suggest(context: ctx, prefix: "", lexicon: .standard, completePhrases: true).map(\.text)
+    let onCands = WordPrediction.suggest(context: ctx, prefix: "", lexicon: PredictionLexicon.forPacks([pack]), completePhrases: true).map(\.text)
+    if !offCands.contains(phrase) && onCands.contains(phrase) {
+        dpPassed += 1
+    } else {
+        dpFailures.append("pack.\(pack.rawValue).phrase: off=\(offCands) on=\(onCands)")
+    }
+    let offTyped = SimulatedTextField.result(of: enTyped, session: InputSession(engine: VitekEngine(options: EngineOptions(automaticallyDetectsMethod: true))))
+    var onOpts = EngineOptions(automaticallyDetectsMethod: true)
+    onOpts.customEnglishWords = DomainVocabularyPack.protectedEnglishTerms(for: [pack])
+    let onTyped = SimulatedTextField.result(of: enTyped, session: InputSession(engine: VitekEngine(options: onOpts)))
+    if offTyped == enMangled && onTyped == enTyped {
+        dpPassed += 1
+    } else {
+        dpFailures.append("pack.\(pack.rawValue).en: off='\(offTyped)' on='\(onTyped)'")
+    }
+}
+let dpTotal = domainPackCases.count * 2
+let domainPacksReport = SuiteReport(
+    suite: "domain_packs_heldout",
+    passed: dpPassed,
+    total: dpTotal,
+    accuracyPercent: (Double(dpPassed) / Double(dpTotal)) * 100.0,
+    failures: dpFailures
+)
+let domainPacksOK = dpPassed == dpTotal
+
+let fullReports = allReports + [questionHeldOutReport, proofreadReport, polishReport, completePhraseReport, domainPacksReport]
 
 if CommandLine.arguments.contains("--json") {
     let encoder = JSONEncoder()
@@ -595,6 +632,7 @@ let allPassed = orthographyReport.accuracyPercent == 100.0
     && proofreadOK
     && polishOK
     && completePhraseOK
+    && domainPacksOK
 
 if !allPassed {
     Foundation.exit(1)

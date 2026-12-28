@@ -287,7 +287,7 @@ fn load_spec() -> Json {
 }
 
 fn run_typing_rust(v: &Json) -> String {
-    let opts = EngineOptions {
+    let mut opts = EngineOptions {
         input_method: if v.get("inputMethod").as_str() == "vni" {
             InputMethod::Vni
         } else {
@@ -306,6 +306,12 @@ fn run_typing_rust(v: &Json) -> String {
         keep_english_words: v.get("keepEnglishWords").as_bool(),
         ..Default::default()
     };
+    if let Some(packs) = v.get_opt("packs").and_then(|j| j.as_opt_str()) {
+        let mask = vitek_core::prediction::parse_pack_mask_csv(packs);
+        for term in vitek_core::prediction::protected_english_terms_for_mask(mask) {
+            opts.custom_english_words.insert(term.to_string());
+        }
+    }
     let hint = match v.get("contextHint").as_str() {
         "vietnamese" => ContextLanguageHint::Vietnamese,
         "english" => ContextLanguageHint::English,
@@ -387,6 +393,10 @@ unsafe fn run_typing_c_abi(v: &Json) -> String {
         _ => VITEK_LANG_HINT_AUTOMATIC,
     };
     vitek_session_set_context_hint(handle, hint_val);
+    if let Some(packs) = v.get_opt("packs").and_then(|j| j.as_opt_str()) {
+        let csv = CString::new(packs).unwrap();
+        vitek_session_set_vocabulary_packs(handle, csv.as_ptr());
+    }
 
     let mut buffer = String::new();
     let mut marked = String::new();
@@ -421,6 +431,10 @@ unsafe fn run_typing_c_abi(v: &Json) -> String {
                 buffer.push(ch);
                 if ch == ' ' && hint_val != VITEK_LANG_HINT_AUTOMATIC {
                     vitek_session_set_context_hint(handle, hint_val);
+    if let Some(packs) = v.get_opt("packs").and_then(|j| j.as_opt_str()) {
+        let csv = CString::new(packs).unwrap();
+        vitek_session_set_vocabulary_packs(handle, csv.as_ptr());
+    }
                 }
             }
         }
@@ -578,6 +592,12 @@ fn golden_spec_full_parity() {
         for v in spec.get("predictions").as_arr() {
             total += 1;
             let name = v.get("name").as_str();
+            let packs_csv = v
+                .get_opt("packs")
+                .and_then(|j| j.as_opt_str())
+                .unwrap_or("");
+            let packs_c = CString::new(packs_csv).unwrap();
+            vitek_session_set_vocabulary_packs(h, packs_c.as_ptr());
             let ctx = CString::new(v.get("context").as_str()).unwrap();
             let pfx = CString::new(v.get("prefix").as_str()).unwrap();
             let limit = v.get("limit").as_i64() as usize;

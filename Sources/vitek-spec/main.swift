@@ -21,6 +21,7 @@ struct TypingVector: Codable, Equatable {
     let keepEnglishWords: Bool
     let autoNormalizeTeencode: Bool
     let contextHint: String
+    let packs: String?
     let expected: String
 }
 
@@ -59,6 +60,7 @@ struct PredictionVector: Codable, Equatable {
     let prefix: String
     let limit: Int
     let completePhrases: Bool?
+    let packs: String?
     let expectedTop: [String]
 }
 
@@ -205,6 +207,9 @@ private func runTypingCABI(_ v: TypingVector) -> String {
     default: VITEK_LANG_HINT_AUTOMATIC.rawValue
     }
     vitek_session_set_context_hint(handle, hintVal)
+    if let packs = v.packs, !packs.isEmpty {
+        _ = packs.withCString { vitek_session_set_vocabulary_packs(handle, $0) }
+    }
 
     var buffer = ""
     var marked = ""
@@ -242,6 +247,9 @@ private func runTypingCABI(_ v: TypingVector) -> String {
                 buffer.append(ch)
                 if ch == " " && hintVal != VITEK_LANG_HINT_AUTOMATIC.rawValue {
                     vitek_session_set_context_hint(handle, hintVal)
+    if let packs = v.packs, !packs.isEmpty {
+        _ = packs.withCString { vitek_session_set_vocabulary_packs(handle, $0) }
+    }
                 }
             }
         }
@@ -324,9 +332,10 @@ private func buildSpec() -> GoldenSpec {
         smartTypo: Bool = true,
         keepEnglish: Bool = true,
         teencode: Bool = false,
-        hint: ContextLanguageHint = .automatic
+        hint: ContextLanguageHint = .automatic,
+        packs: String? = nil
     ) {
-        let opts = EngineOptions(
+        var opts = EngineOptions(
             inputMethod: inputMethod,
             automaticallyDetectsMethod: auto,
             toneStyle: tone,
@@ -336,6 +345,9 @@ private func buildSpec() -> GoldenSpec {
             quickTelexW: quickTelexW,
             smartTypoRecovery: smartTypo
         )
+        if let packs {
+            opts.customEnglishWords = DomainVocabularyPack.protectedEnglishTerms(for: DomainVocabularyPack.parseCSV(packs))
+        }
         let expected = runTypingSwift(keys: keys, options: opts, autoNormalizeTeencode: teencode, contextHint: hint)
         let hintStr = switch hint { case .vietnamese: "vietnamese"; case .english: "english"; case .automatic: "automatic" }
         typing.append(TypingVector(
@@ -351,6 +363,7 @@ private func buildSpec() -> GoldenSpec {
             keepEnglishWords: keepEnglish,
             autoNormalizeTeencode: teencode,
             contextHint: hintStr,
+            packs: packs,
             expected: expected
         ))
     }
@@ -400,6 +413,10 @@ private func buildSpec() -> GoldenSpec {
     addTyping("auto.dev_words", "xem docs vaf check diff treen cors cho backend nhes ", auto: true)
     addTyping("auto.hint_en", "max tax bus box mix six raw has see ", auto: true, hint: .english)
     addTyping("auto.hint_vi", "mas tas hoor ddi lafm sowms ", auto: true, hint: .vietnamese)
+    addTyping("pack.tech.terraform", "terraform ", auto: true, packs: "tech")
+    addTyping("pack.finance.offshore", "offshore ", auto: true, packs: "finance")
+    addTyping("pack.legal.affidavit", "affidavit ", auto: true, packs: "legal")
+    addTyping("pack.medical.arrhythmia", "arrhythmia ", auto: true, packs: "medical")
 
     // Common Vietnamese syllable matrix (ensures broad orthography parity across ports)
     let commonTelexWords = [
@@ -519,29 +536,39 @@ private func buildSpec() -> GoldenSpec {
     ]
 
     // Prediction vectors
-    let predictionInputs: [(String, String, String, Int, Bool)] = [
-        ("phrase.co_so_du_lieu", "cơ sở dữ ", "", 5, false),
-        ("prefix.nguoi", "ngư", "ngư", 3, false),
-        ("calc.dual", "=45k*12", "", 3, false),
-        ("emoji.cuoi", "Xin chào :cuoi", "", 3, false),
-        ("homophone.chin_chu", "chỉnh chu ", "", 3, false),
-        ("homophone.3word_vo_hinh_chung", "vô hình chung ", "", 3, false),
-        ("homophone.3word_loi_chinh_ta", "lổi chính tả ", "", 3, false),
-        ("code.json_parse", "JSON.par", "par", 3, false),
-        ("suppress.url", "https://example.com/ng", "ng", 3, false),
-        ("complete.co_so", "cơ sở ", "", 5, true),
-        ("complete.cham_soc", "chăm sóc ", "", 5, true),
-        ("complete.suppress_exact_word", "tiếng", "tiếng", 5, true),
-        ("complete.suppress_short_ascii", "ng", "ng", 5, true),
+    let predictionInputs: [(String, String, String, Int, Bool, String?)] = [
+        ("phrase.co_so_du_lieu", "cơ sở dữ ", "", 5, false, nil),
+        ("prefix.nguoi", "ngư", "ngư", 3, false, nil),
+        ("calc.dual", "=45k*12", "", 3, false, nil),
+        ("emoji.cuoi", "Xin chào :cuoi", "", 3, false, nil),
+        ("homophone.chin_chu", "chỉnh chu ", "", 3, false, nil),
+        ("homophone.3word_vo_hinh_chung", "vô hình chung ", "", 3, false, nil),
+        ("homophone.3word_loi_chinh_ta", "lổi chính tả ", "", 3, false, nil),
+        ("code.json_parse", "JSON.par", "par", 3, false, nil),
+        ("suppress.url", "https://example.com/ng", "ng", 3, false, nil),
+        ("complete.co_so", "cơ sở ", "", 5, true, nil),
+        ("complete.cham_soc", "chăm sóc ", "", 5, true, nil),
+        ("complete.suppress_exact_word", "tiếng", "tiếng", 5, true, nil),
+        ("complete.suppress_short_ascii", "ng", "ng", 5, true, nil),
+        ("pack.off.tech", "triển khai lên ", "", 5, true, nil),
+        ("pack.on.tech", "triển khai lên ", "", 5, true, "tech"),
+        ("pack.off.finance", "bảng cân đối ", "", 5, true, nil),
+        ("pack.on.finance", "bảng cân đối ", "", 5, true, "finance"),
+        ("pack.off.legal", "biên bản thanh lý ", "", 5, true, nil),
+        ("pack.on.legal", "biên bản thanh lý ", "", 5, true, "legal"),
+        ("pack.off.medical", "chụp cộng ", "", 5, true, nil),
+        ("pack.on.medical", "chụp cộng ", "", 5, true, "medical"),
     ]
-    let predictions = predictionInputs.map { name, ctx, prefix, limit, complete in
-        let top = WordPrediction.suggest(context: ctx, prefix: prefix, limit: limit, completePhrases: complete).map(\.text)
+    let predictions = predictionInputs.map { name, ctx, prefix, limit, complete, packs in
+        let lex = packs.map { PredictionLexicon.forPacks(DomainVocabularyPack.parseCSV($0)) } ?? .standard
+        let top = WordPrediction.suggest(context: ctx, prefix: prefix, lexicon: lex, limit: limit, completePhrases: complete).map(\.text)
         return PredictionVector(
             name: name,
             context: ctx,
             prefix: prefix,
             limit: limit,
             completePhrases: complete ? true : nil,
+            packs: packs,
             expectedTop: top
         )
     }
@@ -608,11 +635,18 @@ private func buildSpec() -> GoldenSpec {
         local: try! VitekBackupBundle.decode(mergedTombstone),
         incoming: try! VitekBackupBundle.decode(rawTombstoneRecreate)
     ).encode()
+    let rawPackLocal = #"{"formatVersion":1,"exportedAt":100,"settings":{"vocabularyPacks":"tech,finance"}}"#
+    let rawPackIncoming = #"{"formatVersion":1,"exportedAt":220,"settings":{"vocabularyPacks":"legal,medical"}}"#
+    let mergedPacks = VitekBackupBundle.merge(
+        local: try! VitekBackupBundle.decode(rawPackLocal),
+        incoming: try! VitekBackupBundle.decode(rawPackIncoming)
+    ).encode()
     let backups: [BackupVector] = [
         BackupVector(name: "normalize_strip_secrets_and_otp", kind: "normalize", input: rawDirtyBackup, incoming: nil, expected: normalizedDirty, expectedValid: true),
         BackupVector(name: "merge_timestamp_precedence", kind: "merge", input: rawDirtyBackup, incoming: rawIncomingBackup, expected: mergedBackup, expectedValid: true),
         BackupVector(name: "merge_tombstone_no_resurrection", kind: "merge", input: rawTombstoneLocal, incoming: rawTombstoneDel, expected: mergedTombstone, expectedValid: true),
         BackupVector(name: "merge_newer_recreation_clears_tombstone", kind: "merge", input: mergedTombstone, incoming: rawTombstoneRecreate, expected: recreatedTombstone, expectedValid: true),
+        BackupVector(name: "merge_vocabulary_packs_setting", kind: "merge", input: rawPackLocal, incoming: rawPackIncoming, expected: mergedPacks, expectedValid: true),
         BackupVector(name: "reject_future_version", kind: "reject", input: #"{"formatVersion":99}"#, incoming: nil, expected: nil, expectedValid: false),
         BackupVector(name: "reject_trailing_junk", kind: "reject", input: #"{"formatVersion":1} trailing"#, incoming: nil, expected: nil, expectedValid: false),
     ]
@@ -640,7 +674,7 @@ private func verifySpec(_ spec: GoldenSpec) -> Int {
     for v in spec.typing {
         let method: InputMethod = v.inputMethod == "vni" ? .vni : .telex
         let tone: ToneStyle = v.toneStyle == "traditional" ? .traditional : .modern
-        let opts = EngineOptions(
+        var opts = EngineOptions(
             inputMethod: method,
             automaticallyDetectsMethod: v.automaticallyDetectsMethod,
             toneStyle: tone,
@@ -650,6 +684,9 @@ private func verifySpec(_ spec: GoldenSpec) -> Int {
             quickTelexW: v.quickTelexW,
             smartTypoRecovery: v.smartTypoRecovery
         )
+        if let packs = v.packs, !packs.isEmpty {
+            opts.customEnglishWords = DomainVocabularyPack.protectedEnglishTerms(for: DomainVocabularyPack.parseCSV(packs))
+        }
         let swiftOut = runTypingSwift(keys: v.keys, options: opts, autoNormalizeTeencode: v.autoNormalizeTeencode, contextHint: parseHint(v.contextHint))
         if swiftOut != v.expected {
             print("FAIL [swift typing] \(v.name): expected '\(v.expected)', got '\(swiftOut)'")
@@ -707,6 +744,8 @@ private func verifySpec(_ spec: GoldenSpec) -> Int {
     if let handle = vitek_session_create(nil) {
         defer { vitek_session_destroy(handle) }
         for v in spec.predictions {
+            let packsCSV = v.packs ?? ""
+            _ = packsCSV.withCString { vitek_session_set_vocabulary_packs(handle, $0) }
             var cands = [VitekCandidate](repeating: VitekCandidate(), count: max(v.limit, 1))
             let useComplete = v.completePhrases ?? false
             let n = v.context.withCString { ctxPtr in

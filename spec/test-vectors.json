@@ -33,6 +33,14 @@
       "name" : "merge_newer_recreation_clears_tombstone"
     },
     {
+      "expected" : "{\n  \"formatVersion\": 1,\n  \"exportedAt\": 220,\n  \"settings\": {\n    \"vocabularyPacks\": \"legal,medical\"\n  },\n  \"shortcuts\": {},\n  \"customEnglishWords\": [],\n  \"pinnedClipboard\": []\n}\n",
+      "expectedValid" : true,
+      "incoming" : "{\"formatVersion\":1,\"exportedAt\":220,\"settings\":{\"vocabularyPacks\":\"legal,medical\"}}",
+      "input" : "{\"formatVersion\":1,\"exportedAt\":100,\"settings\":{\"vocabularyPacks\":\"tech,finance\"}}",
+      "kind" : "merge",
+      "name" : "merge_vocabulary_packs_setting"
+    },
+    {
       "expectedValid" : false,
       "input" : "{\"formatVersion\":99}",
       "kind" : "reject",
@@ -399,6 +407,93 @@
       "limit" : 5,
       "name" : "complete.suppress_short_ascii",
       "prefix" : "ng"
+    },
+    {
+      "completePhrases" : true,
+      "context" : "triển khai lên ",
+      "expectedTop" : [
+
+      ],
+      "limit" : 5,
+      "name" : "pack.off.tech",
+      "prefix" : ""
+    },
+    {
+      "completePhrases" : true,
+      "context" : "triển khai lên ",
+      "expectedTop" : [
+        "production"
+      ],
+      "limit" : 5,
+      "name" : "pack.on.tech",
+      "packs" : "tech",
+      "prefix" : ""
+    },
+    {
+      "completePhrases" : true,
+      "context" : "bảng cân đối ",
+      "expectedTop" : [
+        "chiếu"
+      ],
+      "limit" : 5,
+      "name" : "pack.off.finance",
+      "prefix" : ""
+    },
+    {
+      "completePhrases" : true,
+      "context" : "bảng cân đối ",
+      "expectedTop" : [
+        "kế",
+        "kế toán"
+      ],
+      "limit" : 5,
+      "name" : "pack.on.finance",
+      "packs" : "finance",
+      "prefix" : ""
+    },
+    {
+      "completePhrases" : true,
+      "context" : "biên bản thanh lý ",
+      "expectedTop" : [
+        "hợp"
+      ],
+      "limit" : 5,
+      "name" : "pack.off.legal",
+      "prefix" : ""
+    },
+    {
+      "completePhrases" : true,
+      "context" : "biên bản thanh lý ",
+      "expectedTop" : [
+        "hợp",
+        "hợp đồng"
+      ],
+      "limit" : 5,
+      "name" : "pack.on.legal",
+      "packs" : "legal",
+      "prefix" : ""
+    },
+    {
+      "completePhrases" : true,
+      "context" : "chụp cộng ",
+      "expectedTop" : [
+        "đồng"
+      ],
+      "limit" : 5,
+      "name" : "pack.off.medical",
+      "prefix" : ""
+    },
+    {
+      "completePhrases" : true,
+      "context" : "chụp cộng ",
+      "expectedTop" : [
+        "hưởng từ",
+        "hưởng"
+      ],
+      "limit" : 5,
+      "name" : "pack.on.medical",
+      "packs" : "medical",
+      "prefix" : ""
     }
   ],
   "schemaVersion" : 1,
@@ -1623,6 +1718,70 @@
       "keepEnglishWords" : true,
       "keys" : "mas tas hoor ddi lafm sowms ",
       "name" : "auto.hint_vi",
+      "quickEndConsonants" : false,
+      "quickStartConsonants" : false,
+      "quickTelexW" : true,
+      "smartTypoRecovery" : true,
+      "toneStyle" : "modern"
+    },
+    {
+      "autoNormalizeTeencode" : false,
+      "automaticallyDetectsMethod" : true,
+      "contextHint" : "automatic",
+      "expected" : "terraform ",
+      "inputMethod" : "telex",
+      "keepEnglishWords" : true,
+      "keys" : "terraform ",
+      "name" : "pack.tech.terraform",
+      "packs" : "tech",
+      "quickEndConsonants" : false,
+      "quickStartConsonants" : false,
+      "quickTelexW" : true,
+      "smartTypoRecovery" : true,
+      "toneStyle" : "modern"
+    },
+    {
+      "autoNormalizeTeencode" : false,
+      "automaticallyDetectsMethod" : true,
+      "contextHint" : "automatic",
+      "expected" : "offshore ",
+      "inputMethod" : "telex",
+      "keepEnglishWords" : true,
+      "keys" : "offshore ",
+      "name" : "pack.finance.offshore",
+      "packs" : "finance",
+      "quickEndConsonants" : false,
+      "quickStartConsonants" : false,
+      "quickTelexW" : true,
+      "smartTypoRecovery" : true,
+      "toneStyle" : "modern"
+    },
+    {
+      "autoNormalizeTeencode" : false,
+      "automaticallyDetectsMethod" : true,
+      "contextHint" : "automatic",
+      "expected" : "affidavit ",
+      "inputMethod" : "telex",
+      "keepEnglishWords" : true,
+      "keys" : "affidavit ",
+      "name" : "pack.legal.affidavit",
+      "packs" : "legal",
+      "quickEndConsonants" : false,
+      "quickStartConsonants" : false,
+      "quickTelexW" : true,
+      "smartTypoRecovery" : true,
+      "toneStyle" : "modern"
+    },
+    {
+      "autoNormalizeTeencode" : false,
+      "automaticallyDetectsMethod" : true,
+      "contextHint" : "automatic",
+      "expected" : "arrhythmia ",
+      "inputMethod" : "telex",
+      "keepEnglishWords" : true,
+      "keys" : "arrhythmia ",
+      "name" : "pack.medical.arrhythmia",
+      "packs" : "medical",
       "quickEndConsonants" : false,
       "quickStartConsonants" : false,
       "quickTelexW" : true,
