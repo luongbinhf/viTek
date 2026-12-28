@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+  <name>io.github.luongbinhf.viTek</name>
+  <description>viTek Vietnamese Input Method (Rust core)</description>
+  <exec>@CMAKE_INSTALL_FULL_LIBEXECDIR@/ibus-engine-vitek --ibus</exec>
+  <version>@PROJECT_VERSION@</version>
+  <author>viTek Contributors</author>
+  <license>MIT</license>
+  <homepage>https://github.com/luongbinhf/viTek</homepage>
+  <engines>
+    <engine>
+      <name>vitek</name>
+      <language>vi</language>
+      <license>MIT</license>
+      <author>viTek Contributors</author>
+      <icon>ibus-vitek</icon>
+      <layout>us</layout>
+      <longname>viTek (Telex / VNI)</longname>
+      <description>Vietnamese input method powered by viTek Rust core</description>
+      <rank>80</rank>
+      <symbol>VI</symbol>
+    </engine>
+  </engines>
+</component>
