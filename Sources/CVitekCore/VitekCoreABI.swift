@@ -5,7 +5,7 @@ import VitekSession
 // Pure-Swift 6, zero-Foundation C11 ABI bridge for Linux (`libVitekCore.so`), Windows (`VitekCore.dll`),
 // and Android JNI (`libVitekCore.so`).
 
-private let coreVersionLiteral: StaticString = "20261128.1.001"
+private let coreVersionLiteral: StaticString = "20261228.1.001"
 
 private final class ScratchArena {
     private var base: UnsafeMutablePointer<CChar>?
@@ -600,4 +600,42 @@ public func _vitek_backup_merge(
     }
     let merged = VitekBackupBundle.merge(local: local, incoming: incoming)
     return writeUTF8String(merged.encode(), to: outBuf, cap: bufCap)
+}
+
+@_cdecl("vitek_backup_encrypt")
+public func _vitek_backup_encrypt(
+    _ backupJSONUTF8: UnsafePointer<CChar>?,
+    _ passphraseUTF8: UnsafePointer<CChar>?,
+    _ iterations: UInt32,
+    _ outBuf: UnsafeMutablePointer<CChar>?,
+    _ bufCap: Int32
+) -> Int32 {
+    guard let backupJSONUTF8, let passphraseUTF8 else { return -1 }
+    let iter = iterations == 0 ? VitekEncryptedBackup.defaultIterations : Int(iterations)
+    guard let bundle = try? VitekBackupBundle.decode(String(cString: backupJSONUTF8)),
+          let envelope = try? VitekEncryptedBackup.seal(
+              bundle,
+              passphrase: String(cString: passphraseUTF8),
+              iterations: iter
+          ) else {
+        return -1
+    }
+    return writeUTF8String(envelope, to: outBuf, cap: bufCap)
+}
+
+@_cdecl("vitek_backup_decrypt")
+public func _vitek_backup_decrypt(
+    _ envelopeJSONUTF8: UnsafePointer<CChar>?,
+    _ passphraseUTF8: UnsafePointer<CChar>?,
+    _ outBuf: UnsafeMutablePointer<CChar>?,
+    _ bufCap: Int32
+) -> Int32 {
+    guard let envelopeJSONUTF8, let passphraseUTF8,
+          let bundle = try? VitekEncryptedBackup.open(
+              String(cString: envelopeJSONUTF8),
+              passphrase: String(cString: passphraseUTF8)
+          ) else {
+        return -1
+    }
+    return writeUTF8String(bundle.encode(), to: outBuf, cap: bufCap)
 }

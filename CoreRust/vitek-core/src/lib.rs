@@ -5,6 +5,8 @@ mod generated_data;
 
 #[path = "storage/backup.rs"]
 pub mod backup;
+#[path = "storage/encrypted_backup.rs"]
+pub mod encrypted_backup;
 #[path = "engine/composer.rs"]
 pub mod composer;
 #[path = "nlp/diacritic_restorer.rs"]

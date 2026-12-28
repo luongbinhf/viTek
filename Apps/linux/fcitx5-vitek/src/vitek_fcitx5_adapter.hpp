@@ -137,6 +137,25 @@ public:
     std::string export_backup_json(std::int64_t exported_at_epoch = 0) const;
     bool import_and_merge_backup_json(const std::string &incoming_json, std::string *merged_out = nullptr);
 
+    // Cross-platform `.viteksync` v1 E2EE (PBKDF2-HMAC-SHA256 + ChaCha20-Poly1305) via C11 ABI.
+    std::string export_encrypted_backup_json(
+        const std::string &passphrase,
+        std::int64_t exported_at_epoch = 0,
+        std::uint32_t iterations = 0
+    ) const;
+    bool import_and_merge_encrypted_backup_json(
+        const std::string &envelope_json,
+        const std::string &passphrase,
+        std::string *merged_out = nullptr
+    );
+    bool sync_encrypted_folder(
+        const std::string &sync_dir,
+        const std::string &passphrase,
+        std::int64_t exported_at_epoch = 0,
+        std::uint32_t iterations = 0,
+        std::string *merged_out = nullptr
+    );
+
     bool effective_vietnamese(const FocusContext &focus) const;
     bool is_vietnamese() const;
     bool is_composing() const;

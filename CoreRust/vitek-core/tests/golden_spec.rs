@@ -801,6 +801,68 @@ fn golden_spec_full_parity() {
         }
     }
 
+    // 9. Cross-platform `.viteksync` v1 E2EE vectors (Rust API + C11 FFI)
+    unsafe {
+        let hex_to_bytes = |hex: &str| -> Vec<u8> {
+            (0..hex.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+                .collect()
+        };
+        for v in spec.get("encryptedBackups").as_arr() {
+            total += 1;
+            let name = v.get("name").as_str();
+            let kind = v.get("kind").as_str();
+            let pass = v.get("passphrase").as_str();
+            match kind {
+                "seal_deterministic" => {
+                    let backup_json = v.get("backupJSON").as_str();
+                    let salt = hex_to_bytes(v.get("saltHex").as_str());
+                    let nonce = hex_to_bytes(v.get("nonceHex").as_str());
+                    let iters = v.get("iterations").as_i64() as u32;
+                    let expected = v.get("expectedEnvelope").as_str();
+                    let bundle = vitek_core::backup::VitekBackupBundle::decode(backup_json).unwrap();
+                    let got = vitek_core::encrypted_backup::seal_deterministic(&bundle, pass, &salt, &nonce, iters).unwrap();
+                    if got != expected {
+                        failures.push(format!("[rust e2ee seal] {name}: mismatch\nexpected:\n{expected}\ngot:\n{got}"));
+                    }
+                }
+                "open" => {
+                    let env = v.get("envelope").as_str();
+                    let expected = v.get("expectedPlaintext").as_str();
+                    let rust_out = vitek_core::encrypted_backup::open(env, pass).map(|b| b.encode());
+                    if rust_out.as_deref() != Ok(expected) {
+                        failures.push(format!("[rust e2ee open] {name}: mismatch"));
+                    }
+                    let env_c = CString::new(env).unwrap();
+                    let pass_c = CString::new(pass).unwrap();
+                    let needed = vitek_backup_decrypt(env_c.as_ptr(), pass_c.as_ptr(), ptr::null_mut(), 0);
+                    if needed < 0 {
+                        failures.push(format!("[c-abi e2ee open] {name}: returned -1"));
+                    } else {
+                        let mut buf = vec![0i8; needed as usize + 1];
+                        vitek_backup_decrypt(env_c.as_ptr(), pass_c.as_ptr(), buf.as_mut_ptr(), buf.len() as i32);
+                        let got = CStr::from_ptr(buf.as_ptr()).to_str().unwrap();
+                        if got != expected {
+                            failures.push(format!("[c-abi e2ee open] {name}: mismatch"));
+                        }
+                    }
+                }
+                "reject" => {
+                    let env = v.get("envelope").as_str();
+                    let rust_ok = vitek_core::encrypted_backup::open(env, pass).is_ok();
+                    let env_c = CString::new(env).unwrap();
+                    let pass_c = CString::new(pass).unwrap();
+                    let c_needed = vitek_backup_decrypt(env_c.as_ptr(), pass_c.as_ptr(), ptr::null_mut(), 0);
+                    if rust_ok || c_needed != -1 {
+                        failures.push(format!("[e2ee reject] {name}: rust_ok={rust_ok} c_needed={c_needed}"));
+                    }
+                }
+                other => panic!("unknown encryptedBackup vector kind: {other}"),
+            }
+        }
+    }
+
     if !failures.is_empty() {
         for f in &failures {
             eprintln!("FAIL {f}");

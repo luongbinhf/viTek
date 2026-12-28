@@ -4,6 +4,9 @@
 #include <array>
 #include <cctype>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 
 namespace vitek::fcitx5_host {
 
@@ -1281,6 +1284,100 @@ bool VitekFcitx5Adapter::import_and_merge_backup_json(
     set_custom_english_words(parse_canonical_string_array(merged, "customEnglishWords"));
     if (merged_out != nullptr) {
         *merged_out = std::move(merged);
+    }
+    return true;
+}
+
+std::string VitekFcitx5Adapter::export_encrypted_backup_json(
+    const std::string &passphrase,
+    std::int64_t exported_at_epoch,
+    std::uint32_t iterations
+) const {
+    if (passphrase.empty()) {
+        return {};
+    }
+    const std::string plain = export_backup_json(exported_at_epoch);
+    if (plain.empty()) {
+        return {};
+    }
+    const std::int32_t needed = vitek_backup_encrypt(plain.c_str(), passphrase.c_str(), iterations, nullptr, 0);
+    if (needed < 0) {
+        return {};
+    }
+    std::string out(static_cast<std::size_t>(needed), '\0');
+    (void)vitek_backup_encrypt(plain.c_str(), passphrase.c_str(), iterations, out.data(), needed + 1);
+    return out;
+}
+
+bool VitekFcitx5Adapter::import_and_merge_encrypted_backup_json(
+    const std::string &envelope_json,
+    const std::string &passphrase,
+    std::string *merged_out
+) {
+    if (passphrase.empty() || envelope_json.empty()) {
+        return false;
+    }
+    const std::int32_t needed = vitek_backup_decrypt(envelope_json.c_str(), passphrase.c_str(), nullptr, 0);
+    if (needed < 0) {
+        return false;
+    }
+    std::string plain(static_cast<std::size_t>(needed), '\0');
+    (void)vitek_backup_decrypt(envelope_json.c_str(), passphrase.c_str(), plain.data(), needed + 1);
+    return import_and_merge_backup_json(plain, merged_out);
+}
+
+bool VitekFcitx5Adapter::sync_encrypted_folder(
+    const std::string &sync_dir,
+    const std::string &passphrase,
+    std::int64_t exported_at_epoch,
+    std::uint32_t iterations,
+    std::string *merged_out
+) {
+    namespace fs = std::filesystem;
+    if (sync_dir.empty() || passphrase.empty()) {
+        return false;
+    }
+    std::error_code ec;
+    const fs::path dir(sync_dir);
+    fs::create_directories(dir, ec);
+    if (ec) {
+        return false;
+    }
+    const fs::path target = dir / "viTek-sync.viteksync";
+    if (fs::exists(target, ec) && !ec) {
+        std::ifstream ifs(target, std::ios::binary);
+        if (!ifs.is_open()) {
+            return false;
+        }
+        std::ostringstream oss;
+        oss << ifs.rdbuf();
+        if (!import_and_merge_encrypted_backup_json(oss.str(), passphrase, merged_out)) {
+            return false;
+        }
+    } else if (merged_out != nullptr) {
+        *merged_out = export_backup_json(exported_at_epoch);
+    }
+
+    const std::string envelope = export_encrypted_backup_json(passphrase, exported_at_epoch, iterations);
+    if (envelope.empty()) {
+        return false;
+    }
+    const fs::path tmp = dir / "viTek-sync.viteksync.tmp";
+    {
+        std::ofstream ofs(tmp, std::ios::binary | std::ios::trunc);
+        if (!ofs.is_open()) {
+            return false;
+        }
+        ofs.write(envelope.data(), static_cast<std::streamsize>(envelope.size()));
+        ofs.flush();
+        if (!ofs.good()) {
+            return false;
+        }
+    }
+    fs::rename(tmp, target, ec);
+    if (ec) {
+        fs::remove(tmp, ec);
+        return false;
     }
     return true;
 }

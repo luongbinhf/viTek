@@ -193,6 +193,14 @@ public final class VitekCoreBridge implements AutoCloseable {
         return nativeMergeBackup(localJson, incomingJson);
     }
 
+    public static String encryptBackup(String json, String passphrase, int iterations) {
+        return nativeEncryptBackup(json, passphrase, iterations);
+    }
+
+    public static String decryptBackup(String envelopeJson, String passphrase) {
+        return nativeDecryptBackup(envelopeJson, passphrase);
+    }
+
     @Override
     public void close() {
         if (handle != 0L) {
@@ -255,4 +263,6 @@ public final class VitekCoreBridge implements AutoCloseable {
     private static native String nativeInlineCalculate(String expr);
     private static native String nativeValidateBackup(String json);
     private static native String nativeMergeBackup(String localJson, String incomingJson);
+    private static native String nativeEncryptBackup(String json, String passphrase, int iterations);
+    private static native String nativeDecryptBackup(String envelopeJson, String passphrase);
 }

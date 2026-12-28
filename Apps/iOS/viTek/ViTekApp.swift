@@ -184,8 +184,16 @@ private struct KeyboardSettingsView: View {
     @Bindable private var settings = IOSKeyboardSettings.shared
     @State private var showingBackupExporter = false
     @State private var showingBackupImporter = false
+    @State private var showingSyncExporter = false
+    @State private var showingSyncImporter = false
     @State private var exportedBackupDocument = VitekBackupDocument(text: "{}")
+    @State private var exportedSyncDocument = VitekBackupDocument(text: "{}")
     @State private var backupStatus: String?
+    @State private var e2eePassphrase = ""
+    @State private var e2eeWebDAVURL = ""
+    @State private var e2eeWebDAVUser = ""
+    @State private var e2eeWebDAVPassword = ""
+    @State private var e2eeSyncing = false
 
     var body: some View {
         NavigationStack {
@@ -417,6 +425,75 @@ private struct KeyboardSettingsView: View {
                             Text("Nhập & Gộp .vitekbackup…")
                         }
                     }
+                    DisclosureGroup("Đồng bộ mã hoá E2EE (.viteksync / WebDAV)") {
+                        SecureField("Mật khẩu mã hoá E2EE", text: $e2eePassphrase)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button("Xuất tệp mã hoá .viteksync…") {
+                            let pass = e2eePassphrase.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !pass.isEmpty else {
+                                backupStatus = "Vui lòng nhập mật khẩu mã hoá E2EE."
+                                return
+                            }
+                            let local = settings.exportBackupBundle()
+                            e2eeSyncing = true
+                            Task { @MainActor in
+                                defer { e2eeSyncing = false }
+                                do {
+                                    let env = try await Task.detached(priority: .userInitiated) {
+                                        try VitekEncryptedBackup.seal(local, passphrase: pass)
+                                    }.value
+                                    exportedSyncDocument = VitekBackupDocument(text: env)
+                                    showingSyncExporter = true
+                                } catch {
+                                    backupStatus = "Không thể mã hoá tệp .viteksync."
+                                }
+                            }
+                        }
+                        .disabled(e2eeSyncing || e2eePassphrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        Button("Nhập & Gộp .viteksync…") {
+                            showingSyncImporter = true
+                        }
+                        .disabled(e2eeSyncing || e2eePassphrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        TextField("URL WebDAV (https://.../viTek-sync.viteksync)", text: $e2eeWebDAVURL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                        TextField("Tài khoản WebDAV (tuỳ chọn)", text: $e2eeWebDAVUser)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        SecureField("Mật khẩu WebDAV", text: $e2eeWebDAVPassword)
+                        Button(e2eeSyncing ? "Đang đồng bộ WebDAV…" : "Đồng bộ WebDAV ngay") {
+                            let local = settings.exportBackupBundle()
+                            let pass = e2eePassphrase
+                            let url = e2eeWebDAVURL
+                            let user = e2eeWebDAVUser
+                            let wp = e2eeWebDAVPassword
+                            e2eeSyncing = true
+                            backupStatus = "Đang đồng bộ WebDAV mã hoá E2EE…"
+                            Task { @MainActor in
+                                defer { e2eeSyncing = false }
+                                do {
+                                    let merged = try await E2EESyncManager.syncWebDAV(
+                                        urlString: url,
+                                        username: user,
+                                        password: wp,
+                                        passphrase: pass,
+                                        local: local
+                                    )
+                                    let summary = settings.importBackupBundle(merged)
+                                    backupStatus = "Đã đồng bộ WebDAV E2EE: \(summary.shortcuts) gõ tắt, \(summary.customWords) từ ngoại lệ, \(summary.pinned) mục ghim."
+                                } catch {
+                                    backupStatus = error.localizedDescription
+                                }
+                            }
+                        }
+                        .disabled(e2eeSyncing ||
+                                  e2eePassphrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                                  e2eeWebDAVURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
                     if let backupStatus {
                         Text(backupStatus)
                             .font(.caption)
@@ -495,6 +572,51 @@ private struct KeyboardSettingsView: View {
                     }
                 case .failure(let error):
                     backupStatus = "Không thể đọc tệp: \(error.localizedDescription)"
+                }
+            }
+            .fileExporter(
+                isPresented: $showingSyncExporter,
+                document: exportedSyncDocument,
+                contentType: .json,
+                defaultFilename: E2EESyncManager.defaultSyncFilename
+            ) { result in
+                switch result {
+                case .success(let url):
+                    backupStatus = "Đã xuất tệp mã hoá \(url.lastPathComponent)."
+                case .failure(let error):
+                    backupStatus = "Không thể xuất tệp mã hoá: \(error.localizedDescription)"
+                }
+            }
+            .fileImporter(
+                isPresented: $showingSyncImporter,
+                allowedContentTypes: [.json, .plainText, .data],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    guard let url = urls.first else { return }
+                    let accessed = url.startAccessingSecurityScopedResource()
+                    defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                    guard let raw = try? String(contentsOf: url, encoding: .utf8) else {
+                        backupStatus = "Không thể đọc tệp mã hoá .viteksync."
+                        return
+                    }
+                    let pass = e2eePassphrase
+                    e2eeSyncing = true
+                    Task { @MainActor in
+                        defer { e2eeSyncing = false }
+                        do {
+                            let bundle = try await Task.detached(priority: .userInitiated) {
+                                try VitekEncryptedBackup.open(raw, passphrase: pass)
+                            }.value
+                            let summary = settings.importBackupBundle(bundle)
+                            backupStatus = "Đã giải mã & gộp: \(summary.shortcuts) gõ tắt, \(summary.customWords) từ ngoại lệ, \(summary.pinned) mục ghim."
+                        } catch {
+                            backupStatus = "Giải mã thất bại (sai mật khẩu hoặc tệp bị chỉnh sửa)."
+                        }
+                    }
+                case .failure(let error):
+                    backupStatus = "Không thể đọc tệp mã hoá: \(error.localizedDescription)"
                 }
             }
         }

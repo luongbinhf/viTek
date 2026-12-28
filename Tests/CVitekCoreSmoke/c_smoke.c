@@ -123,6 +123,23 @@ int main(void) {
     assert(strstr(merged_buf, "\"toneStyle\": \"modern\"") != NULL);
     assert(strstr(merged_buf, "\"ko\": \"không\"") != NULL);
 
+    /* Cross-platform `.viteksync` v1 E2EE (C11 ABI v1 additive symbols #29 & #30) */
+    char env1[2048];
+    char env2[2048];
+    char dec_buf[2048];
+    int32_t e1_len = vitek_backup_encrypt(merged_buf, "test-passphrase-2026", 10000u, env1, sizeof(env1));
+    int32_t e2_len = vitek_backup_encrypt(merged_buf, "test-passphrase-2026", 10000u, env2, sizeof(env2));
+    assert(e1_len > 0 && e2_len > 0);
+    assert(strcmp(env1, env2) != 0); /* fresh CSPRNG salt/nonce */
+    assert(vitek_backup_decrypt(env1, "test-passphrase-2026", dec_buf, sizeof(dec_buf)) > 0);
+    assert(strcmp(dec_buf, merged_buf) == 0);
+    assert(vitek_backup_decrypt(env1, "wrong-passphrase", dec_buf, sizeof(dec_buf)) == -1);
+    char *ct_pos = strstr(env1, "\"ciphertext\": \"");
+    assert(ct_pos != NULL);
+    ct_pos += 15 + 4;
+    *ct_pos = (*ct_pos == 'A') ? 'B' : 'A';
+    assert(vitek_backup_decrypt(env1, "test-passphrase-2026", dec_buf, sizeof(dec_buf)) == -1);
+
     /* Domain vocabulary packs (C11 ABI v1 additive symbol #28) */
     assert(vitek_session_set_vocabulary_packs(handle, "") == 0u);
     assert(vitek_session_suggest_ex(handle, "triển khai lên ", "", 5, true, cands, 5) == 0);

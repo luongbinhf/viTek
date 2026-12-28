@@ -188,7 +188,49 @@
       "name" : "polish_vietnamese"
     }
   ],
-  "generatorVersion" : "20261128.1.001",
+  "encryptedBackups" : [
+    {
+      "backupJSON" : "{\n  \"formatVersion\": 1,\n  \"exportedAt\": 1735000000,\n  \"settings\": {\n    \"toneStyle\": \"modern\",\n    \"vocabularyPacks\": \"tech\"\n  },\n  \"shortcuts\": {\n    \"ko\": \"không\"\n  },\n  \"customEnglishWords\": [\n    \"rust\",\n    \"vitek\"\n  ],\n  \"pinnedClipboard\": [\n    {\"text\": \"Chào bạn 😀\", \"alias\": \"Lời chào\", \"ts\": 10}\n  ]\n}\n",
+      "expectedEnvelope" : "{\n  \"formatVersion\": 1,\n  \"kdf\": \"pbkdf2-hmac-sha256\",\n  \"iterations\": 10000,\n  \"cipher\": \"chacha20-poly1305\",\n  \"salt\": \"AAECAwQFBgcICQoLDA0ODw==\",\n  \"nonce\": \"EBESExQVFhcYGRob\",\n  \"ciphertext\": \"kZMwxynZXyaDWLy1UNkNxpIvkMzPaOFseP4VLXqsiPJ4o2UZXMlctW\/rf+9Ko5nNu+alPJSyHbFL9f6UZBucvaNSTlDtWK+qhb7PUvskE4YY6PMmcxeV8TvhP6h8phwK7yoDqsXOY8RKRuMnIQflTlJyzezEwfk9SN\/ZamW5zUABk0\/dCiymR4IW0\/p8V1tGzApXS6EZcfH9\/AqpKKrXiR+Jx6W5SqHoNdJl2w32ez0sOIaO83XL00g1SNCPT\/vh3uiuPPiM6VpzcyE0J8E9NGVvtkfdWr0Il9Jfh7DVCRfLmGpayI6olHdDAE\/C2aAV1bK0ZlHAMUvY1lWCuHgtfVVrEHqGz817jYlL6Qn36KNQ3xR1WO1Hl74ew+Jr3NaKU77QnxulHAg7C8ac8b\/SlFCjdEVZ4yYhqrkK6uz+SvDlcau6IPlaXNXOqAUJloTVkzU=\"\n}\n",
+      "expectedValid" : true,
+      "iterations" : 10000,
+      "kind" : "seal_deterministic",
+      "name" : "seal_deterministic_parity",
+      "nonceHex" : "101112131415161718191a1b",
+      "passphrase" : "vitek-e2ee-golden-pass",
+      "saltHex" : "000102030405060708090a0b0c0d0e0f"
+    },
+    {
+      "envelope" : "{\n  \"formatVersion\": 1,\n  \"kdf\": \"pbkdf2-hmac-sha256\",\n  \"iterations\": 10000,\n  \"cipher\": \"chacha20-poly1305\",\n  \"salt\": \"AAECAwQFBgcICQoLDA0ODw==\",\n  \"nonce\": \"EBESExQVFhcYGRob\",\n  \"ciphertext\": \"kZMwxynZXyaDWLy1UNkNxpIvkMzPaOFseP4VLXqsiPJ4o2UZXMlctW\/rf+9Ko5nNu+alPJSyHbFL9f6UZBucvaNSTlDtWK+qhb7PUvskE4YY6PMmcxeV8TvhP6h8phwK7yoDqsXOY8RKRuMnIQflTlJyzezEwfk9SN\/ZamW5zUABk0\/dCiymR4IW0\/p8V1tGzApXS6EZcfH9\/AqpKKrXiR+Jx6W5SqHoNdJl2w32ez0sOIaO83XL00g1SNCPT\/vh3uiuPPiM6VpzcyE0J8E9NGVvtkfdWr0Il9Jfh7DVCRfLmGpayI6olHdDAE\/C2aAV1bK0ZlHAMUvY1lWCuHgtfVVrEHqGz817jYlL6Qn36KNQ3xR1WO1Hl74ew+Jr3NaKU77QnxulHAg7C8ac8b\/SlFCjdEVZ4yYhqrkK6uz+SvDlcau6IPlaXNXOqAUJloTVkzU=\"\n}\n",
+      "expectedPlaintext" : "{\n  \"formatVersion\": 1,\n  \"exportedAt\": 1735000000,\n  \"settings\": {\n    \"toneStyle\": \"modern\",\n    \"vocabularyPacks\": \"tech\"\n  },\n  \"shortcuts\": {\n    \"ko\": \"không\"\n  },\n  \"customEnglishWords\": [\n    \"rust\",\n    \"vitek\"\n  ],\n  \"pinnedClipboard\": [\n    {\"text\": \"Chào bạn 😀\", \"alias\": \"Lời chào\", \"ts\": 10}\n  ]\n}\n",
+      "expectedValid" : true,
+      "kind" : "open",
+      "name" : "open_valid_envelope",
+      "passphrase" : "vitek-e2ee-golden-pass"
+    },
+    {
+      "envelope" : "{\n  \"formatVersion\": 1,\n  \"kdf\": \"pbkdf2-hmac-sha256\",\n  \"iterations\": 10000,\n  \"cipher\": \"chacha20-poly1305\",\n  \"salt\": \"AAECAwQFBgcICQoLDA0ODw==\",\n  \"nonce\": \"EBESExQVFhcYGRob\",\n  \"ciphertext\": \"kZMwxynZXyaDWLy1UNkNxpIvkMzPaOFseP4VLXqsiPJ4o2UZXMlctW\/rf+9Ko5nNu+alPJSyHbFL9f6UZBucvaNSTlDtWK+qhb7PUvskE4YY6PMmcxeV8TvhP6h8phwK7yoDqsXOY8RKRuMnIQflTlJyzezEwfk9SN\/ZamW5zUABk0\/dCiymR4IW0\/p8V1tGzApXS6EZcfH9\/AqpKKrXiR+Jx6W5SqHoNdJl2w32ez0sOIaO83XL00g1SNCPT\/vh3uiuPPiM6VpzcyE0J8E9NGVvtkfdWr0Il9Jfh7DVCRfLmGpayI6olHdDAE\/C2aAV1bK0ZlHAMUvY1lWCuHgtfVVrEHqGz817jYlL6Qn36KNQ3xR1WO1Hl74ew+Jr3NaKU77QnxulHAg7C8ac8b\/SlFCjdEVZ4yYhqrkK6uz+SvDlcau6IPlaXNXOqAUJloTVkzU=\"\n}\n",
+      "expectedValid" : false,
+      "kind" : "reject",
+      "name" : "reject_wrong_passphrase",
+      "passphrase" : "wrong-passphrase"
+    },
+    {
+      "envelope" : "{\n  \"formatVersion\": 1,\n  \"kdf\": \"pbkdf2-hmac-sha256\",\n  \"iterations\": 10001,\n  \"cipher\": \"chacha20-poly1305\",\n  \"salt\": \"AAECAwQFBgcICQoLDA0ODw==\",\n  \"nonce\": \"EBESExQVFhcYGRob\",\n  \"ciphertext\": \"kZMwxynZXyaDWLy1UNkNxpIvkMzPaOFseP4VLXqsiPJ4o2UZXMlctW\/rf+9Ko5nNu+alPJSyHbFL9f6UZBucvaNSTlDtWK+qhb7PUvskE4YY6PMmcxeV8TvhP6h8phwK7yoDqsXOY8RKRuMnIQflTlJyzezEwfk9SN\/ZamW5zUABk0\/dCiymR4IW0\/p8V1tGzApXS6EZcfH9\/AqpKKrXiR+Jx6W5SqHoNdJl2w32ez0sOIaO83XL00g1SNCPT\/vh3uiuPPiM6VpzcyE0J8E9NGVvtkfdWr0Il9Jfh7DVCRfLmGpayI6olHdDAE\/C2aAV1bK0ZlHAMUvY1lWCuHgtfVVrEHqGz817jYlL6Qn36KNQ3xR1WO1Hl74ew+Jr3NaKU77QnxulHAg7C8ac8b\/SlFCjdEVZ4yYhqrkK6uz+SvDlcau6IPlaXNXOqAUJloTVkzU=\"\n}\n",
+      "expectedValid" : false,
+      "kind" : "reject",
+      "name" : "reject_tampered_aad_iterations",
+      "passphrase" : "vitek-e2ee-golden-pass"
+    },
+    {
+      "envelope" : "{\n  \"formatVersion\": 1,\n  \"kdf\": \"pbkdf2-hmac-sha256\",\n  \"iterations\": 10000,\n  \"cipher\": \"chacha20-poly1305\",\n  \"salt\": \"AAECAwQFBgcICQoLDA0ODw==\",\n  \"nonce\": \"EBESExQVFhcYGRob\",\n  \"ciphertext\": \"AAAAkZMwxynZXyaDWLy1UNkNxpIvkMzPaOFseP4VLXqsiPJ4o2UZXMlctW\/rf+9Ko5nNu+alPJSyHbFL9f6UZBucvaNSTlDtWK+qhb7PUvskE4YY6PMmcxeV8TvhP6h8phwK7yoDqsXOY8RKRuMnIQflTlJyzezEwfk9SN\/ZamW5zUABk0\/dCiymR4IW0\/p8V1tGzApXS6EZcfH9\/AqpKKrXiR+Jx6W5SqHoNdJl2w32ez0sOIaO83XL00g1SNCPT\/vh3uiuPPiM6VpzcyE0J8E9NGVvtkfdWr0Il9Jfh7DVCRfLmGpayI6olHdDAE\/C2aAV1bK0ZlHAMUvY1lWCuHgtfVVrEHqGz817jYlL6Qn36KNQ3xR1WO1Hl74ew+Jr3NaKU77QnxulHAg7C8ac8b\/SlFCjdEVZ4yYhqrkK6uz+SvDlcau6IPlaXNXOqAUJloTVkzU=\"\n}\n",
+      "expectedValid" : false,
+      "kind" : "reject",
+      "name" : "reject_tampered_ciphertext",
+      "passphrase" : "vitek-e2ee-golden-pass"
+    }
+  ],
+  "generatorVersion" : "20261228.1.001",
   "languageMode" : [
     {
       "bundleID" : "com.apple.TextEdit",

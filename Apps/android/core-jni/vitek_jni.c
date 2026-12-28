@@ -676,3 +676,75 @@ Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeMergeBackup(
     free(buf);
     return out;
 }
+
+JNIEXPORT jstring JNICALL
+Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeEncryptBackup(
+    JNIEnv *env,
+    jclass cls,
+    jstring json,
+    jstring passphrase,
+    jint iterations
+) {
+    (void)cls;
+    char *c_json = dup_jstring_utf8(env, json);
+    char *c_pass = dup_jstring_utf8(env, passphrase);
+    if (c_json == NULL || c_pass == NULL) {
+        free(c_json);
+        free(c_pass);
+        return NULL;
+    }
+    uint32_t iter = iterations > 0 ? (uint32_t)iterations : 0u;
+    int32_t needed = vitek_backup_encrypt(c_json, c_pass, iter, NULL, 0);
+    if (needed < 0) {
+        free(c_json);
+        free(c_pass);
+        return NULL;
+    }
+    char *buf = (char *)malloc((size_t)needed + 1u);
+    if (buf == NULL) {
+        free(c_json);
+        free(c_pass);
+        return NULL;
+    }
+    (void)vitek_backup_encrypt(c_json, c_pass, iter, buf, needed + 1);
+    free(c_json);
+    free(c_pass);
+    jstring out = make_jstring_utf8(env, buf);
+    free(buf);
+    return out;
+}
+
+JNIEXPORT jstring JNICALL
+Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeDecryptBackup(
+    JNIEnv *env,
+    jclass cls,
+    jstring envelope_json,
+    jstring passphrase
+) {
+    (void)cls;
+    char *c_env = dup_jstring_utf8(env, envelope_json);
+    char *c_pass = dup_jstring_utf8(env, passphrase);
+    if (c_env == NULL || c_pass == NULL) {
+        free(c_env);
+        free(c_pass);
+        return NULL;
+    }
+    int32_t needed = vitek_backup_decrypt(c_env, c_pass, NULL, 0);
+    if (needed < 0) {
+        free(c_env);
+        free(c_pass);
+        return NULL;
+    }
+    char *buf = (char *)malloc((size_t)needed + 1u);
+    if (buf == NULL) {
+        free(c_env);
+        free(c_pass);
+        return NULL;
+    }
+    (void)vitek_backup_decrypt(c_env, c_pass, buf, needed + 1);
+    free(c_env);
+    free(c_pass);
+    jstring out = make_jstring_utf8(env, buf);
+    free(buf);
+    return out;
+}

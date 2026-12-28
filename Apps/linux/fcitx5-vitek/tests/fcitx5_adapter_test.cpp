@@ -1,6 +1,8 @@
 #include "vitek_fcitx5_adapter.hpp"
 
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -422,6 +424,62 @@ void test_domain_vocabulary_packs_and_backup_sync() {
     VITEK_CHECK(type_ascii(adapter, "terraform arrhythmia ", focus) == "terraform arrhythmia ");
 }
 
+void test_e2ee_encrypted_folder_sync() {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "vitek-fcitx5-e2ee-test";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+
+    VitekFcitx5Adapter a;
+    a.set_shortcuts({{"ko", "không"}});
+    a.set_custom_english_words({"linux"});
+    std::string merged_a;
+    VITEK_CHECK(a.sync_encrypted_folder(dir.string(), "fcitx-sync-pw", 100, 10000, &merged_a));
+    const fs::path sync_file = dir / "viTek-sync.viteksync";
+    VITEK_CHECK(fs::exists(sync_file));
+
+    // Wrong passphrase must fail without overwriting remote file.
+    VitekFcitx5Adapter bad;
+    std::string before_bad;
+    {
+        std::ifstream ifs(sync_file);
+        before_bad.assign(std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>());
+    }
+    VITEK_CHECK(!bad.sync_encrypted_folder(dir.string(), "wrong-pw", 200, 10000));
+    std::string after_bad;
+    {
+        std::ifstream ifs(sync_file);
+        after_bad.assign(std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>());
+    }
+    VITEK_CHECK(before_bad == after_bad);
+
+    // Second node merges cleanly and receives shortcuts & words.
+    VitekFcitx5Adapter b;
+    b.set_shortcuts({{"dc", "được"}});
+    std::string merged_b;
+    VITEK_CHECK(b.sync_encrypted_folder(dir.string(), "fcitx-sync-pw", 200, 10000, &merged_b));
+    VITEK_CHECK(merged_b.find("\"ko\": \"không\"") != std::string::npos);
+    VITEK_CHECK(merged_b.find("\"dc\": \"được\"") != std::string::npos);
+    VITEK_CHECK(merged_b.find("\"linux\"") != std::string::npos);
+
+    fs::remove_all(dir, ec);
+}
+
+void test_e2ee_export_and_import_reject_tamper() {
+    VitekFcitx5Adapter a;
+    a.set_shortcuts({{"mn", "mọi người"}});
+    const std::string env = a.export_encrypted_backup_json("pw-12345", 100, 10000);
+    VITEK_CHECK(!env.empty());
+    VITEK_CHECK(env.find("mọi người") == std::string::npos);
+    VITEK_CHECK(!a.import_and_merge_encrypted_backup_json(env, "wrong"));
+    const std::string tampered = env.substr(0, env.size() - 6) + "X\n}\n";
+    VITEK_CHECK(!a.import_and_merge_encrypted_backup_json(tampered, "pw-12345"));
+    VitekFcitx5Adapter b;
+    std::string merged;
+    VITEK_CHECK(b.import_and_merge_encrypted_backup_json(env, "pw-12345", &merged));
+    VITEK_CHECK(merged.find("\"mn\": \"mọi người\"") != std::string::npos);
+}
+
 } // namespace
 
 int main() {
@@ -442,7 +500,9 @@ int main() {
     test_complete_phrases_and_calm_suppression();
     test_backup_export_and_merge_roundtrip();
     test_domain_vocabulary_packs_and_backup_sync();
+    test_e2ee_encrypted_folder_sync();
+    test_e2ee_export_and_import_reject_tamper();
 
-    std::cout << "PASS fcitx5_adapter_test (17/17 scenarios)\n";
+    std::cout << "PASS fcitx5_adapter_test (19/19 scenarios)\n";
     return 0;
 }

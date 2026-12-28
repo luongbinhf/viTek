@@ -939,6 +939,11 @@ struct AboutPage: View {
     @State private var installError: String?
     @State private var backupStatus: String?
     @State private var backupIsError = false
+    @State private var e2eePassphrase = ""
+    @State private var e2eeWebDAVURL = ""
+    @State private var e2eeWebDAVUser = ""
+    @State private var e2eeWebDAVPassword = ""
+    @State private var e2eeSyncing = false
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
@@ -1025,6 +1030,33 @@ struct AboutPage: View {
                         .glassButton()
                     Button("Nhập & Gộp .vitekbackup…") { importBackup() }
                         .glassButton()
+                }
+                DisclosureGroup("Đồng bộ mã hoá đầu cuối E2EE (Thư mục / WebDAV)") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SecureField("Mật khẩu mã hoá E2EE", text: $e2eePassphrase)
+                            .textFieldStyle(.roundedBorder)
+                        HStack(spacing: 10) {
+                            Button("Đồng bộ thư mục (.viteksync)…") { syncE2EEFolder() }
+                                .glassButton()
+                                .disabled(e2eeSyncing || e2eePassphrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
+                        Divider()
+                        TextField("URL WebDAV (https://.../viTek-sync.viteksync)", text: $e2eeWebDAVURL)
+                            .textFieldStyle(.roundedBorder)
+                        HStack(spacing: 8) {
+                            TextField("Tài khoản WebDAV (tuỳ chọn)", text: $e2eeWebDAVUser)
+                                .textFieldStyle(.roundedBorder)
+                            SecureField("Mật khẩu WebDAV", text: $e2eeWebDAVPassword)
+                                .textFieldStyle(.roundedBorder)
+                        }
+                        Button(e2eeSyncing ? "Đang đồng bộ WebDAV…" : "Đồng bộ WebDAV ngay") { syncE2EEWebDAV() }
+                            .glassButton()
+                            .disabled(e2eeSyncing ||
+                                      e2eePassphrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                                      e2eeWebDAVURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        Footnote("Mã hoá bằng PBKDF2-HMAC-SHA256 (210.000 vòng) + ChaCha20-Poly1305 AEAD ngay trên máy trước khi ghi ra thư mục hoặc gửi lên WebDAV.")
+                    }
+                    .padding(.top, 6)
                 }
                 if let backupStatus {
                     Text(backupStatus)
@@ -1155,6 +1187,67 @@ struct AboutPage: View {
         } catch {
             backupIsError = true
             backupStatus = "Tệp sao lưu không hợp lệ hoặc phiên bản không được hỗ trợ."
+        }
+    }
+
+    private func syncE2EEFolder() {
+        let panel = NSOpenPanel()
+        panel.title = "Chọn thư mục đồng bộ E2EE (iCloud Drive / Syncthing / Nextcloud)"
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let dir = panel.url else { return }
+        let fileURL = dir.appendingPathComponent(E2EESyncManager.defaultSyncFilename)
+        let local = SettingsStore.shared.exportBackupBundle()
+        let pass = e2eePassphrase
+        e2eeSyncing = true
+        backupStatus = "Đang mã hoá & đồng bộ thư mục…"
+        backupIsError = false
+        Task { @MainActor in
+            defer { e2eeSyncing = false }
+            do {
+                let result = try await Task.detached(priority: .userInitiated) {
+                    try E2EESyncManager.syncFolder(fileURL: fileURL, passphrase: pass, local: local)
+                }.value
+                let summary = SettingsStore.shared.importBackupBundle(result.merged)
+                backupIsError = false
+                backupStatus = result.createdNew
+                    ? "Đã tạo bản đồng bộ mã hoá \(fileURL.lastPathComponent)."
+                    : "Đã đồng bộ E2EE: \(summary.shortcuts) gõ tắt, \(summary.customWords) từ ngoại lệ, \(summary.pinned) mục ghim."
+            } catch {
+                backupIsError = true
+                backupStatus = "Đồng bộ E2EE thất bại (kiểm tra mật khẩu hoặc tệp)."
+            }
+        }
+    }
+
+    private func syncE2EEWebDAV() {
+        let urlStr = e2eeWebDAVURL
+        let user = e2eeWebDAVUser
+        let webdavPass = e2eeWebDAVPassword
+        let e2eePass = e2eePassphrase
+        let local = SettingsStore.shared.exportBackupBundle()
+        e2eeSyncing = true
+        backupStatus = "Đang đồng bộ WebDAV mã hoá E2EE…"
+        backupIsError = false
+        Task { @MainActor in
+            defer { e2eeSyncing = false }
+            do {
+                let merged = try await E2EESyncManager.syncWebDAV(
+                    urlString: urlStr,
+                    username: user,
+                    password: webdavPass,
+                    passphrase: e2eePass,
+                    local: local
+                )
+                let summary = SettingsStore.shared.importBackupBundle(merged)
+                backupIsError = false
+                backupStatus = "Đã đồng bộ WebDAV E2EE: \(summary.shortcuts) gõ tắt, \(summary.customWords) từ ngoại lệ, \(summary.pinned) mục ghim."
+            } catch {
+                backupIsError = true
+                backupStatus = error.localizedDescription
+            }
         }
     }
 }

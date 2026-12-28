@@ -111,8 +111,20 @@ public final class VitekJniSmokeTest {
             check(bridge.suggest("chụp cộng ", "", 5, true).stream().anyMatch(c -> "hưởng từ".equals(c.text)), "medical phrase on");
             check(typeAscii(bridge, "terraform arrhythmia ").equals("terraform arrhythmia "), "pack terms protected");
             check(bridge.setVocabularyPacks("") == 0, "packs cleared");
+
+            // 14. E2EE `.viteksync` v1 round-trip & CSPRNG non-determinism
+            String env1 = VitekCoreBridge.encryptBackup(merged, "android-e2ee-pass", 10000);
+            String env2 = VitekCoreBridge.encryptBackup(merged, "android-e2ee-pass", 10000);
+            check(env1 != null && env2 != null && !env1.equals(env2), "E2EE fresh CSPRNG salt/nonce");
+            String decrypted = VitekCoreBridge.decryptBackup(env1, "android-e2ee-pass");
+            check(merged.equals(decrypted), "E2EE round-trip exact match");
+
+            // 15. E2EE rejects wrong passphrase & tampered envelope
+            check(VitekCoreBridge.decryptBackup(env1, "wrong-pass") == null, "E2EE rejects wrong passphrase");
+            String tampered = env1.replace("\"iterations\": 10000", "\"iterations\": 10001");
+            check(VitekCoreBridge.decryptBackup(tampered, "android-e2ee-pass") == null, "E2EE rejects tampered header");
         }
 
-        System.out.println("PASS VitekJniSmokeTest (13/13 JNI scenarios)");
+        System.out.println("PASS VitekJniSmokeTest (15/15 JNI scenarios)");
     }
 }

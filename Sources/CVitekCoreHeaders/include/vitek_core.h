@@ -244,6 +244,25 @@ VITEK_API int32_t vitek_backup_merge(
     int32_t buf_cap
 );
 
+/* Cross-Platform `.viteksync` v1 E2EE Envelope Utilities
+ * Uses PBKDF2-HMAC-SHA256 + ChaCha20-Poly1305 AEAD with OS CSPRNG salt/nonce.
+ * `iterations == 0` uses the default (210000).
+ * Returns required UTF-8 byte length (excluding NUL), or -1 on error / auth failure.
+ */
+VITEK_API int32_t vitek_backup_encrypt(
+    const char *backup_json_utf8,
+    const char *passphrase_utf8,
+    uint32_t iterations,
+    char *out_buf,
+    int32_t buf_cap
+);
+VITEK_API int32_t vitek_backup_decrypt(
+    const char *envelope_json_utf8,
+    const char *passphrase_utf8,
+    char *out_buf,
+    int32_t buf_cap
+);
+
 #ifdef __cplusplus
 }
 #endif

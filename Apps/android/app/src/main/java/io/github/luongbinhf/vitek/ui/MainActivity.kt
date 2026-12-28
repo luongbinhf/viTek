@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -120,6 +121,7 @@ private fun SettingsTab() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vitek_backup_v1", Context.MODE_PRIVATE) }
     var backupStatus by remember { mutableStateOf<String?>(null) }
+    var e2eePassphrase by remember { mutableStateOf("") }
     val packDefs = remember {
         listOf(
             "tech" to "Công nghệ & DevOps",
@@ -197,6 +199,69 @@ private fun SettingsTab() {
         }
     }
 
+    val exportEncryptedLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val pass = e2eePassphrase.trim()
+        if (pass.isEmpty()) {
+            backupStatus = "Vui lòng nhập mật khẩu mã hoá E2EE."
+            return@rememberLauncherForActivityResult
+        }
+        runCatching {
+            val stored = prefs.getString("bundle_json", defaultLocalBackup) ?: defaultLocalBackup
+            val withPacks = runCatching { updateStoredPacksInJson(stored, formatPacksCsv(enabledPacks)) }.getOrDefault(stored)
+            val encrypted = VitekCoreBridge.encryptBackup(withPacks, pass, 0)
+                ?: error("Mã hoá E2EE thất bại.")
+            context.contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.write(encrypted.toByteArray(Charsets.UTF_8))
+            }
+            backupStatus = "Đã xuất tệp mã hoá .viteksync (ChaCha20-Poly1305, 0 quyền INTERNET)."
+        }.onFailure {
+            backupStatus = "Không thể xuất tệp mã hoá: ${it.localizedMessage}"
+        }
+    }
+
+    val importEncryptedLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val pass = e2eePassphrase.trim()
+        if (pass.isEmpty()) {
+            backupStatus = "Vui lòng nhập mật khẩu mã hoá E2EE."
+            return@rememberLauncherForActivityResult
+        }
+        runCatching {
+            val env = context.contentResolver.openInputStream(uri)?.use { stream ->
+                stream.readBytes().toString(Charsets.UTF_8)
+            } ?: error("Không thể đọc tệp.")
+            val incoming = VitekCoreBridge.decryptBackup(env, pass)
+            if (incoming == null) {
+                backupStatus = "Giải mã thất bại (sai mật khẩu hoặc tệp bị chỉnh sửa)."
+            } else {
+                val local = prefs.getString("bundle_json", defaultLocalBackup) ?: defaultLocalBackup
+                val merged = VitekCoreBridge.mergeBackup(local, incoming)
+                if (merged == null) {
+                    backupStatus = "Không thể gộp dữ liệu sau giải mã."
+                } else {
+                    val importedPacks = runCatching {
+                        val obj = org.json.JSONObject(merged)
+                        val csv = obj.optJSONObject("settings")?.optString("vocabularyPacks", "") ?: ""
+                        csv.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+                    }.getOrDefault(enabledPacks)
+                    enabledPacks = importedPacks
+                    prefs.edit()
+                        .putString("bundle_json", merged)
+                        .putString("vocabulary_packs", formatPacksCsv(importedPacks))
+                        .apply()
+                    backupStatus = "Đã giải mã & gộp tệp .viteksync thành công."
+                }
+            }
+        }.onFailure {
+            backupStatus = "Không thể nhập tệp mã hoá: ${it.localizedMessage}"
+        }
+    }
+
     Text("Quyền riêng tư & Kiến trúc", style = MaterialTheme.typography.titleLarge)
     Text("• Lõi Rust thuần std (CoreRust/vitek-core) qua C11 ABI v1.")
     Text("• Không có GMS, Firebase hay analytics.")
@@ -235,6 +300,33 @@ private fun SettingsTab() {
         modifier = Modifier.fillMaxWidth()
     ) {
         Text("Nhập & Gộp .vitekbackup…")
+    }
+
+    Text("Đồng bộ mã hoá E2EE (.viteksync)", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Dùng qua Syncthing / Nextcloud / thư mục local bằng Android SAF — vẫn giữ 0 quyền INTERNET.",
+        style = MaterialTheme.typography.bodySmall
+    )
+    OutlinedTextField(
+        value = e2eePassphrase,
+        onValueChange = { e2eePassphrase = it },
+        label = { Text("Mật khẩu mã hoá E2EE") },
+        visualTransformation = PasswordVisualTransformation(),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Button(
+        onClick = { exportEncryptedLauncher.launch("viTek-sync.viteksync") },
+        enabled = e2eePassphrase.trim().isNotEmpty(),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text("Xuất tệp mã hoá .viteksync…")
+    }
+    OutlinedButton(
+        onClick = { importEncryptedLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+        enabled = e2eePassphrase.trim().isNotEmpty(),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text("Nhập & Gộp .viteksync…")
     }
     backupStatus?.let { status ->
         Text(status, style = MaterialTheme.typography.bodySmall)

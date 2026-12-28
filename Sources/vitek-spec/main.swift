@@ -103,6 +103,20 @@ struct BackupVector: Codable, Equatable {
     let expectedValid: Bool
 }
 
+struct EncryptedBackupVector: Codable, Equatable {
+    let name: String
+    let kind: String // "seal_deterministic", "open", "reject"
+    let passphrase: String
+    let backupJSON: String?
+    let saltHex: String?
+    let nonceHex: String?
+    let iterations: Int?
+    let envelope: String?
+    let expectedEnvelope: String?
+    let expectedPlaintext: String?
+    let expectedValid: Bool
+}
+
 struct GoldenSpec: Codable, Equatable {
     let schemaVersion: Int
     let abiVersion: Int
@@ -115,10 +129,12 @@ struct GoldenSpec: Codable, Equatable {
     let languageMode: [LanguageModeVector]
     let suggestionShortcuts: [SuggestionShortcutVector]
     let backups: [BackupVector]
+    let encryptedBackups: [EncryptedBackupVector]
 
     var totalVectors: Int {
         typing.count + shortcuts.count + conversions.count + smartPunctuation.count
-            + predictions.count + languageMode.count + suggestionShortcuts.count + backups.count
+            + predictions.count + languageMode.count + suggestionShortcuts.count
+            + backups.count + encryptedBackups.count
     }
 }
 
@@ -651,6 +667,97 @@ private func buildSpec() -> GoldenSpec {
         BackupVector(name: "reject_trailing_junk", kind: "reject", input: #"{"formatVersion":1} trailing"#, incoming: nil, expected: nil, expectedValid: false),
     ]
 
+    // Cross-platform `.viteksync` v1 E2EE vectors (deterministic PBKDF2-HMAC-SHA256 + ChaCha20-Poly1305)
+    let e2eeBundle = VitekBackupBundle(
+        exportedAt: 1_735_000_000,
+        settings: ["toneStyle": "modern", "vocabularyPacks": "tech"],
+        shortcuts: ["ko": "không"],
+        customEnglishWords: ["vitek", "rust"],
+        pinnedClipboard: [ClipboardItem(text: "Chào bạn 😀", alias: "Lời chào", isPinned: true, timestamp: 10)]
+    )
+    let e2eePlain = e2eeBundle.encode()
+    let e2eeSalt: [UInt8] = Array(0..<16)
+    let e2eeNonce: [UInt8] = Array(16..<28)
+    let e2eeSaltHex = e2eeSalt.map { String(format: "%02x", $0) }.joined()
+    let e2eeNonceHex = e2eeNonce.map { String(format: "%02x", $0) }.joined()
+    let e2eePass = "vitek-e2ee-golden-pass"
+    let e2eeEnv = try! VitekEncryptedBackup.sealDeterministic(
+        e2eeBundle,
+        passphrase: e2eePass,
+        salt: e2eeSalt,
+        nonce: e2eeNonce,
+        iterations: 10_000
+    )
+    let e2eeTamperedAAD = e2eeEnv.replacingOccurrences(of: "\"iterations\": 10000", with: "\"iterations\": 10001")
+    let e2eeTamperedCT = e2eeEnv.replacingOccurrences(of: "  \"ciphertext\": \"", with: "  \"ciphertext\": \"AAAA")
+    let encryptedBackups: [EncryptedBackupVector] = [
+        EncryptedBackupVector(
+            name: "seal_deterministic_parity",
+            kind: "seal_deterministic",
+            passphrase: e2eePass,
+            backupJSON: e2eePlain,
+            saltHex: e2eeSaltHex,
+            nonceHex: e2eeNonceHex,
+            iterations: 10_000,
+            envelope: nil,
+            expectedEnvelope: e2eeEnv,
+            expectedPlaintext: nil,
+            expectedValid: true
+        ),
+        EncryptedBackupVector(
+            name: "open_valid_envelope",
+            kind: "open",
+            passphrase: e2eePass,
+            backupJSON: nil,
+            saltHex: nil,
+            nonceHex: nil,
+            iterations: nil,
+            envelope: e2eeEnv,
+            expectedEnvelope: nil,
+            expectedPlaintext: e2eePlain,
+            expectedValid: true
+        ),
+        EncryptedBackupVector(
+            name: "reject_wrong_passphrase",
+            kind: "reject",
+            passphrase: "wrong-passphrase",
+            backupJSON: nil,
+            saltHex: nil,
+            nonceHex: nil,
+            iterations: nil,
+            envelope: e2eeEnv,
+            expectedEnvelope: nil,
+            expectedPlaintext: nil,
+            expectedValid: false
+        ),
+        EncryptedBackupVector(
+            name: "reject_tampered_aad_iterations",
+            kind: "reject",
+            passphrase: e2eePass,
+            backupJSON: nil,
+            saltHex: nil,
+            nonceHex: nil,
+            iterations: nil,
+            envelope: e2eeTamperedAAD,
+            expectedEnvelope: nil,
+            expectedPlaintext: nil,
+            expectedValid: false
+        ),
+        EncryptedBackupVector(
+            name: "reject_tampered_ciphertext",
+            kind: "reject",
+            passphrase: e2eePass,
+            backupJSON: nil,
+            saltHex: nil,
+            nonceHex: nil,
+            iterations: nil,
+            envelope: e2eeTamperedCT,
+            expectedEnvelope: nil,
+            expectedPlaintext: nil,
+            expectedValid: false
+        ),
+    ]
+
     let version = String(cString: vitek_core_version())
     return GoldenSpec(
         schemaVersion: 1,
@@ -663,7 +770,8 @@ private func buildSpec() -> GoldenSpec {
         predictions: predictions,
         languageMode: languageMode,
         suggestionShortcuts: suggestionShortcuts,
-        backups: backups
+        backups: backups,
+        encryptedBackups: encryptedBackups
     )
 }
 
@@ -832,6 +940,62 @@ private func verifySpec(_ spec: GoldenSpec) -> Int {
         }
     }
 
+    func decodeHexBytes(_ hex: String) -> [UInt8] {
+        var bytes: [UInt8] = []
+        var idx = hex.startIndex
+        while idx < hex.endIndex {
+            let next = hex.index(idx, offsetBy: 2)
+            bytes.append(UInt8(hex[idx..<next], radix: 16) ?? 0)
+            idx = next
+        }
+        return bytes
+    }
+    for v in spec.encryptedBackups {
+        switch v.kind {
+        case "seal_deterministic":
+            guard let json = v.backupJSON, let saltHex = v.saltHex, let nonceHex = v.nonceHex,
+                  let iters = v.iterations, let expected = v.expectedEnvelope,
+                  let bundle = try? VitekBackupBundle.decode(json),
+                  let actual = try? VitekEncryptedBackup.sealDeterministic(
+                      bundle, passphrase: v.passphrase, salt: decodeHexBytes(saltHex),
+                      nonce: decodeHexBytes(nonceHex), iterations: iters
+                  ),
+                  actual == expected else {
+                print("FAIL [swift e2ee seal] \(v.name)")
+                failures += 1
+                continue
+            }
+        case "open":
+            guard let env = v.envelope, let expected = v.expectedPlaintext else {
+                failures += 1
+                continue
+            }
+            let swiftOut = (try? VitekEncryptedBackup.open(env, passphrase: v.passphrase))?.encode()
+            if swiftOut != expected {
+                print("FAIL [swift e2ee open] \(v.name)")
+                failures += 1
+            }
+            let needed = env.withCString { e in v.passphrase.withCString { p in vitek_backup_decrypt(e, p, nil, 0) } }
+            var buf = [CChar](repeating: 0, count: max(Int(needed) + 1, 1))
+            _ = env.withCString { e in v.passphrase.withCString { p in vitek_backup_decrypt(e, p, &buf, Int32(buf.count)) } }
+            let cOut = needed >= 0 ? String(decoding: buf.prefix(Int(needed)).map { UInt8(bitPattern: $0) }, as: UTF8.self) : nil
+            if cOut != expected {
+                print("FAIL [c-abi e2ee open] \(v.name)")
+                failures += 1
+            }
+        case "reject":
+            let env = v.envelope ?? ""
+            let swiftOK = (try? VitekEncryptedBackup.open(env, passphrase: v.passphrase)) != nil
+            let cNeeded = env.withCString { e in v.passphrase.withCString { p in vitek_backup_decrypt(e, p, nil, 0) } }
+            if swiftOK || cNeeded != -1 {
+                print("FAIL [e2ee reject] \(v.name): swiftOK=\(swiftOK) cNeeded=\(cNeeded)")
+                failures += 1
+            }
+        default:
+            failures += 1
+        }
+    }
+
     return failures
 }
 
@@ -855,7 +1019,7 @@ case "--generate":
     let data = try encoder.encode(spec) + Data("\n".utf8)
     try FileManager.default.createDirectory(at: targetURL.deletingLastPathComponent(), withIntermediateDirectories: true)
     try data.write(to: targetURL)
-    print("Generated \(targetPath): \(spec.totalVectors) vectors (typing=\(spec.typing.count), shortcuts=\(spec.shortcuts.count), conversions=\(spec.conversions.count), smartPunct=\(spec.smartPunctuation.count), predictions=\(spec.predictions.count), langMode=\(spec.languageMode.count), suggestionShortcuts=\(spec.suggestionShortcuts.count), backups=\(spec.backups.count))")
+    print("Generated \(targetPath): \(spec.totalVectors) vectors (typing=\(spec.typing.count), shortcuts=\(spec.shortcuts.count), conversions=\(spec.conversions.count), smartPunct=\(spec.smartPunctuation.count), predictions=\(spec.predictions.count), langMode=\(spec.languageMode.count), suggestionShortcuts=\(spec.suggestionShortcuts.count), backups=\(spec.backups.count), encryptedBackups=\(spec.encryptedBackups.count))")
 
 case "--check":
     let spec = buildSpec()

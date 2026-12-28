@@ -6,6 +6,7 @@ use std::ffi::{c_char, CStr};
 use std::ptr;
 
 use crate::backup::VitekBackupBundle;
+use crate::encrypted_backup;
 use crate::engine::{ContextLanguageHint, VitekEngine};
 use crate::options::{EngineOptions, InputMethod, ToneStyle};
 use crate::prediction::{self, WordCandidate};
@@ -757,4 +758,49 @@ pub unsafe extern "C" fn vitek_backup_merge(
     };
     let merged = VitekBackupBundle::merge(&local, &incoming);
     write_utf8_buf(&merged.encode(), out_buf, buf_cap)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn vitek_backup_encrypt(
+    backup_json_utf8: *const c_char,
+    passphrase_utf8: *const c_char,
+    iterations: u32,
+    out_buf: *mut c_char,
+    buf_cap: i32,
+) -> i32 {
+    let (Some(backup_str), Some(pass_str)) =
+        (cstr_to_str(backup_json_utf8), cstr_to_str(passphrase_utf8))
+    else {
+        return -1;
+    };
+    let iter = if iterations == 0 {
+        encrypted_backup::DEFAULT_ITERATIONS
+    } else {
+        iterations
+    };
+    let Ok(bundle) = VitekBackupBundle::decode(backup_str) else {
+        return -1;
+    };
+    let Ok(envelope) = encrypted_backup::seal(&bundle, pass_str, iter) else {
+        return -1;
+    };
+    write_utf8_buf(&envelope, out_buf, buf_cap)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn vitek_backup_decrypt(
+    envelope_json_utf8: *const c_char,
+    passphrase_utf8: *const c_char,
+    out_buf: *mut c_char,
+    buf_cap: i32,
+) -> i32 {
+    let (Some(env_str), Some(pass_str)) =
+        (cstr_to_str(envelope_json_utf8), cstr_to_str(passphrase_utf8))
+    else {
+        return -1;
+    };
+    let Ok(bundle) = encrypted_backup::open(env_str, pass_str) else {
+        return -1;
+    };
+    write_utf8_buf(&bundle.encode(), out_buf, buf_cap)
 }
