@@ -915,6 +915,8 @@ struct AboutPage: View {
     @State private var installingUpdate = false
     @State private var installProgress: String?
     @State private var installError: String?
+    @State private var backupStatus: String?
+    @State private var backupIsError = false
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
@@ -994,6 +996,20 @@ struct AboutPage: View {
                 }
                 LabeledContent("Nguồn nhập") { Text("Vietnamese → viTek") }
                 LabeledContent("Đổi nguồn nhập") { Text("🌐 hoặc ⌃ Space") }
+            }
+            Section("Sao lưu & Đồng bộ đa nền tảng (.vitekbackup)") {
+                HStack(spacing: 10) {
+                    Button("Xuất tệp .vitekbackup…") { exportBackup() }
+                        .glassButton()
+                    Button("Nhập & Gộp .vitekbackup…") { importBackup() }
+                        .glassButton()
+                }
+                if let backupStatus {
+                    Text(backupStatus)
+                        .font(.callout)
+                        .foregroundStyle(backupIsError ? Color.red : Color.secondary)
+                }
+                Footnote("Định dạng JSON v1 dùng chung giữa macOS, iOS, Linux, Windows & Android. Tự động loại trừ mật khẩu, khoá API và mã OTP khỏi bản sao lưu.")
             }
             Section("Kết nối & Chẩn đoán") {
                 HStack {
@@ -1081,6 +1097,42 @@ struct AboutPage: View {
             } catch {
                 installError = error.localizedDescription
             }
+        }
+    }
+
+    private func exportBackup() {
+        let panel = NSSavePanel()
+        panel.title = "Xuất bản sao lưu viTek"
+        panel.nameFieldStringValue = "viTek-backup.vitekbackup"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let json = SettingsStore.shared.exportBackupBundle().encode()
+            try json.write(to: url, atomically: true, encoding: .utf8)
+            backupIsError = false
+            backupStatus = "Đã xuất \(url.lastPathComponent) (đã tự động lọc mật khẩu & OTP)."
+        } catch {
+            backupIsError = true
+            backupStatus = "Không thể xuất tệp: \(error.localizedDescription)"
+        }
+    }
+
+    private func importBackup() {
+        let panel = NSOpenPanel()
+        panel.title = "Chọn tệp .vitekbackup để nhập & gộp"
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.json, .plainText, .data]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let raw = try String(contentsOf: url, encoding: .utf8)
+            let bundle = try VitekBackupBundle.decode(raw)
+            let summary = SettingsStore.shared.importBackupBundle(bundle)
+            backupIsError = false
+            backupStatus = "Đã gộp: \(summary.shortcuts) gõ tắt, \(summary.customWords) từ ngoại lệ, \(summary.pinned) mục ghim."
+        } catch {
+            backupIsError = true
+            backupStatus = "Tệp sao lưu không hợp lệ hoặc phiên bản không được hỗ trợ."
         }
     }
 }

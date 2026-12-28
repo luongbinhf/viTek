@@ -1,7 +1,29 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 import VitekEngine
 import VitekSession
+
+private struct VitekBackupDocument: FileDocument {
+    static let readableContentTypes: [UTType] = [.json, .plainText]
+    var text: String
+
+    init(text: String) {
+        self.text = text
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents,
+              let decoded = String(data: data, encoding: .utf8) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        self.text = decoded
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
+    }
+}
 
 @main
 struct ViTekApp: App {
@@ -160,6 +182,10 @@ private struct KeyboardGuide: View {
 
 private struct KeyboardSettingsView: View {
     @Bindable private var settings = IOSKeyboardSettings.shared
+    @State private var showingBackupExporter = false
+    @State private var showingBackupImporter = false
+    @State private var exportedBackupDocument = VitekBackupDocument(text: "{}")
+    @State private var backupStatus: String?
 
     var body: some View {
         NavigationStack {
@@ -348,6 +374,35 @@ private struct KeyboardSettingsView: View {
                 }
 
                 Section {
+                    Button {
+                        exportedBackupDocument = VitekBackupDocument(text: settings.exportBackupBundle().encode())
+                        showingBackupExporter = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            SettingsBadgeIcon(symbol: "square.and.arrow.up.fill", tint: .blue)
+                            Text("Xuất tệp .vitekbackup…")
+                        }
+                    }
+                    Button {
+                        showingBackupImporter = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            SettingsBadgeIcon(symbol: "square.and.arrow.down.fill", tint: .indigo)
+                            Text("Nhập & Gộp .vitekbackup…")
+                        }
+                    }
+                    if let backupStatus {
+                        Text(backupStatus)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Sao lưu đa nền tảng (.vitekbackup)")
+                } footer: {
+                    Text("Đồng bộ thủ công giữa macOS, iOS, Linux, Windows & Android. Tự động loại trừ mật khẩu, khoá API và mã OTP.")
+                }
+
+                Section {
                     Toggle(isOn: $settings.clipboardHistoryEnabled) {
                         HStack(spacing: 12) {
                             SettingsBadgeIcon(symbol: "clock.arrow.circlepath", tint: .teal)
@@ -381,6 +436,41 @@ private struct KeyboardSettingsView: View {
                 }
             }
             .navigationTitle("Cài đặt")
+            .fileExporter(
+                isPresented: $showingBackupExporter,
+                document: exportedBackupDocument,
+                contentType: .json,
+                defaultFilename: "viTek-backup.vitekbackup"
+            ) { result in
+                switch result {
+                case .success(let url):
+                    backupStatus = "Đã xuất \(url.lastPathComponent) (đã lọc mật khẩu & OTP)."
+                case .failure(let error):
+                    backupStatus = "Không thể xuất tệp: \(error.localizedDescription)"
+                }
+            }
+            .fileImporter(
+                isPresented: $showingBackupImporter,
+                allowedContentTypes: [.json, .plainText, .data],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    guard let url = urls.first else { return }
+                    let accessed = url.startAccessingSecurityScopedResource()
+                    defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                    do {
+                        let raw = try String(contentsOf: url, encoding: .utf8)
+                        let bundle = try VitekBackupBundle.decode(raw)
+                        let summary = settings.importBackupBundle(bundle)
+                        backupStatus = "Đã gộp: \(summary.shortcuts) gõ tắt, \(summary.customWords) từ ngoại lệ, \(summary.pinned) mục ghim."
+                    } catch {
+                        backupStatus = "Tệp sao lưu không hợp lệ hoặc phiên bản không được hỗ trợ."
+                    }
+                case .failure(let error):
+                    backupStatus = "Không thể đọc tệp: \(error.localizedDescription)"
+                }
+            }
         }
     }
 }

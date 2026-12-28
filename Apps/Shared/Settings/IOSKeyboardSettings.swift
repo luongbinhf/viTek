@@ -390,6 +390,75 @@ final class IOSKeyboardSettings {
         defaults.set(clipboardHistory.serialized(), forKey: Key.clipboardItems.rawValue)
     }
 
+    // MARK: Cross-platform `.vitekbackup` v1
+
+    func exportBackupBundle() -> VitekBackupBundle {
+        let portableSettings: [String: String] = [
+            "toneStyle": toneStyle.rawValue,
+            "spellCheck": spellCheck ? "1" : "0",
+            "restoreInvalidWords": restoreInvalidWords ? "1" : "0",
+            "keepEnglishWords": keepEnglishWords ? "1" : "0",
+            "quickStartConsonants": quickStartConsonants ? "1" : "0",
+            "quickEndConsonants": quickEndConsonants ? "1" : "0",
+            "smartTypoRecovery": smartTypoRecovery ? "1" : "0",
+            "shortcutsEnabled": shortcutsEnabled ? "1" : "0",
+            "shortcutsInEnglishMode": shortcutsInEnglishMode ? "1" : "0",
+            "autoCapitalization": autoCapitalization ? "1" : "0",
+            "doubleSpacePeriod": doubleSpacePeriod ? "1" : "0",
+            "smartPunctuationSpacing": smartPunctuationSpacing ? "1" : "0",
+            "autoNormalizeTeencode": autoNormalizeTeencode ? "1" : "0",
+        ]
+        var shortcutMap: [String: String] = [:]
+        for item in shortcuts {
+            let key = item.abbreviation.trimmingCharacters(in: .whitespaces)
+            guard !key.isEmpty, !item.expansion.isEmpty else { continue }
+            shortcutMap[key] = item.expansion
+        }
+        return VitekBackupBundle(
+            exportedAt: Int(Date().timeIntervalSince1970),
+            settings: portableSettings,
+            shortcuts: shortcutMap,
+            customEnglishWords: customEnglishWords,
+            pinnedClipboard: clipboardHistory.pinnedItems
+        )
+    }
+
+    @discardableResult
+    func importBackupBundle(_ incoming: VitekBackupBundle) -> (shortcuts: Int, customWords: Int, pinned: Int) {
+        let merged = VitekBackupBundle.merge(local: exportBackupBundle(), incoming: incoming)
+        func boolVal(_ key: String, fallback: Bool) -> Bool {
+            guard let raw = merged.settings[key] else { return fallback }
+            return raw == "1" || raw == "true"
+        }
+        if let rawTone = merged.settings["toneStyle"], let style = ToneStyle(rawValue: rawTone) {
+            toneStyle = style
+        }
+        spellCheck = boolVal("spellCheck", fallback: spellCheck)
+        restoreInvalidWords = boolVal("restoreInvalidWords", fallback: restoreInvalidWords)
+        keepEnglishWords = boolVal("keepEnglishWords", fallback: keepEnglishWords)
+        quickStartConsonants = boolVal("quickStartConsonants", fallback: quickStartConsonants)
+        quickEndConsonants = boolVal("quickEndConsonants", fallback: quickEndConsonants)
+        smartTypoRecovery = boolVal("smartTypoRecovery", fallback: smartTypoRecovery)
+        shortcutsEnabled = boolVal("shortcutsEnabled", fallback: shortcutsEnabled)
+        shortcutsInEnglishMode = boolVal("shortcutsInEnglishMode", fallback: shortcutsInEnglishMode)
+        autoCapitalization = boolVal("autoCapitalization", fallback: autoCapitalization)
+        doubleSpacePeriod = boolVal("doubleSpacePeriod", fallback: doubleSpacePeriod)
+        smartPunctuationSpacing = boolVal("smartPunctuationSpacing", fallback: smartPunctuationSpacing)
+        autoNormalizeTeencode = boolVal("autoNormalizeTeencode", fallback: autoNormalizeTeencode)
+
+        shortcuts = merged.shortcuts.keys.sorted().compactMap { key in
+            guard let value = merged.shortcuts[key] else { return nil }
+            return Shortcut(abbreviation: key, expansion: value)
+        }
+        customEnglishWords = merged.customEnglishWords
+        for item in merged.pinnedClipboard.reversed() {
+            clipboardHistory.addPinned(item.text, alias: item.alias, timestamp: item.timestamp)
+        }
+        persistClipboard(syncCloud: false)
+        NotificationCenter.default.post(name: .vitekLocalSettingsDidChange, object: nil)
+        return (merged.shortcuts.count, merged.customEnglishWords.count, merged.pinnedClipboard.count)
+    }
+
     private func persistClipboard(syncCloud: Bool) {
         defaults.set(clipboardHistory.serialized(), forKey: Key.clipboardItems.rawValue)
         if syncCloud {
