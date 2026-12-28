@@ -32,6 +32,7 @@ endif()
 
 add_library(vitek_tsf_adapter STATIC
     src/vitek_tsf_adapter.cpp
+    src/tsf_settings_store.cpp
 )
 target_include_directories(vitek_tsf_adapter
     PUBLIC
@@ -68,6 +69,7 @@ endif()
 if(WIN32)
     add_library(vitek_tsf SHARED
         src/tsf_text_service.cpp
+        src/candidate_overlay.cpp
         src/dll_main.cpp
         src/vitek_tsf.def
     )
@@ -80,10 +82,37 @@ if(WIN32)
         uuid
         advapi32
         user32
+        gdi32
+        dwmapi
     )
     add_custom_command(TARGET vitek_tsf POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${VITEK_CORE_LIB_DIR}/vitek_core.dll"
             "$<TARGET_FILE_DIR:vitek_tsf>"
     )
+
+    add_executable(viTekSettings WIN32
+        src/settings_app.cpp
+        src/vitek_settings.manifest
+    )
+    target_compile_definitions(viTekSettings PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+    target_compile_options(viTekSettings PRIVATE /W4 /utf-8)
+    target_link_libraries(viTekSettings PRIVATE
+        vitek_tsf_adapter
+        ole32
+        uuid
+        advapi32
+        user32
+        gdi32
+        comctl32
+        comdlg32
+        shell32
+        dwmapi
+    )
+    add_custom_command(TARGET viTekSettings POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${VITEK_CORE_LIB_DIR}/vitek_core.dll"
+            "$<TARGET_FILE_DIR:viTekSettings>"
+    )
+    add_test(NAME vitek_settings_headless COMMAND viTekSettings --check-headless)
 endif()

@@ -18,6 +18,7 @@ c++ -std=c++20 -Wall -Wextra -Werror -O2 \
   -I "$INC_DIR" \
   -I "$TSF_DIR/src" \
   "$TSF_DIR/src/vitek_tsf_adapter.cpp" \
+  "$TSF_DIR/src/tsf_settings_store.cpp" \
   "$TSF_DIR/tests/tsf_adapter_test.cpp" \
   -L "$LIB_DIR" -lvitek_core \
   -Wl,-rpath,"$LIB_DIR" \

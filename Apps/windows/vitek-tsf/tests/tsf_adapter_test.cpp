@@ -1,6 +1,9 @@
 #include "vitek_tsf_adapter.hpp"
+#include "tsf_settings_store.hpp"
 
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -366,6 +369,73 @@ void test_domain_vocabulary_packs_and_backup_sync() {
     VITEK_CHECK(utf16_to_utf8(type_ascii(adapter, "offshore affidavit ", focus)) == "offshore affidavit ");
 }
 
+void test_e2ee_encrypted_folder_sync() {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "vitek-tsf-e2ee-test";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+
+    VitekTsfAdapter a;
+    a.set_shortcuts({{"ko", "không"}});
+    a.set_custom_english_words({"winui"});
+    std::string merged_a;
+    VITEK_CHECK(a.sync_encrypted_folder(dir.string(), "tsf-sync-pw", 100, 10000, &merged_a));
+    const fs::path sync_file = dir / "viTek-sync.viteksync";
+    VITEK_CHECK(fs::exists(sync_file));
+
+    std::string before_bad;
+    {
+        std::ifstream ifs(sync_file);
+        before_bad.assign(std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>());
+    }
+    VitekTsfAdapter bad;
+    VITEK_CHECK(!bad.sync_encrypted_folder(dir.string(), "wrong-pw", 200, 10000));
+    std::string after_bad;
+    {
+        std::ifstream ifs(sync_file);
+        after_bad.assign(std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>());
+    }
+    VITEK_CHECK(before_bad == after_bad);
+
+    VitekTsfAdapter b;
+    b.set_shortcuts({{"dc", "được"}});
+    std::string merged_b;
+    VITEK_CHECK(b.sync_encrypted_folder(dir.string(), "tsf-sync-pw", 200, 10000, &merged_b));
+    VITEK_CHECK(merged_b.find("\"ko\": \"không\"") != std::string::npos);
+    VITEK_CHECK(merged_b.find("\"dc\": \"được\"") != std::string::npos);
+    VITEK_CHECK(merged_b.find("\"winui\"") != std::string::npos);
+
+    fs::remove_all(dir, ec);
+}
+
+void test_e2ee_export_and_settings_store_hot_reload() {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "vitek-tsf-store-test";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir, ec);
+    const fs::path file = dir / "settings.vitekbackup";
+
+    vitek::tsf_host::TsfSettingsStore store(file.string());
+    VitekTsfAdapter a;
+    auto cfg = a.config();
+    cfg.tone_style = VITEK_TONE_TRADITIONAL;
+    cfg.vocabulary_packs_csv = "tech,finance";
+    a.set_config(cfg);
+    a.set_shortcuts({{"ko", "không"}});
+    VITEK_CHECK(store.save_from_adapter(a, 500));
+
+    VitekTsfAdapter b;
+    vitek::tsf_host::TsfSettingsStore reader_store(file.string());
+    VITEK_CHECK(reader_store.load_if_changed(b));
+    VITEK_CHECK(b.config().tone_style == VITEK_TONE_TRADITIONAL);
+    VITEK_CHECK(b.config().vocabulary_packs_csv == "tech,finance");
+    // Unchanged file must skip redundant reload.
+    VITEK_CHECK(!reader_store.load_if_changed(b));
+
+    fs::remove_all(dir, ec);
+}
+
 } // namespace
 
 int main() {
@@ -387,7 +457,9 @@ int main() {
     test_complete_phrases_opt_in();
     test_backup_export_and_merge_roundtrip();
     test_domain_vocabulary_packs_and_backup_sync();
+    test_e2ee_encrypted_folder_sync();
+    test_e2ee_export_and_settings_store_hot_reload();
 
-    std::cout << "PASS tsf_adapter_test (18/18 scenarios)\n";
+    std::cout << "PASS tsf_adapter_test (20/20 scenarios)\n";
     return 0;
 }

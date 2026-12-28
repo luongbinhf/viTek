@@ -1,6 +1,8 @@
 #ifndef VITEK_TSF_TEXT_SERVICE_HPP
 #define VITEK_TSF_TEXT_SERVICE_HPP
 
+#include "candidate_overlay.hpp"
+#include "tsf_settings_store.hpp"
 #include "vitek_tsf_adapter.hpp"
 
 #include <windows.h>
@@ -58,12 +60,16 @@ private:
     vitek::tsf_host::TsfKeyInput map_vk(WPARAM wParam, LPARAM lParam) const;
     HRESULT apply_plan(ITfContext *pContext, const vitek::tsf_host::TsfEditPlan &plan);
 
+    void refresh_settings_if_changed();
+
     std::atomic<ULONG> ref_count_{1};
     ITfThreadMgr *thread_mgr_ = nullptr;
     ITfComposition *composition_ = nullptr;
     TfClientId client_id_ = TF_CLIENTID_NULL;
     DWORD thread_mgr_event_sink_cookie_ = TF_INVALID_COOKIE;
     vitek::tsf_host::VitekTsfAdapter adapter_;
+    vitek::tsf_host::TsfSettingsStore settings_store_;
+    CandidateOverlay overlay_;
     std::string exe_name_;
 };
 

@@ -25,6 +25,67 @@ std::string current_process_exe() {
     return vitek::tsf_host::exe_basename_lower(vitek::tsf_host::utf16_to_utf8(u16));
 }
 
+std::string default_settings_file_path() {
+    std::array<wchar_t, MAX_PATH> appdata{};
+    const DWORD len = GetEnvironmentVariableW(L"APPDATA", appdata.data(), static_cast<DWORD>(appdata.size()));
+    if (len == 0 || len >= appdata.size()) {
+        return {};
+    }
+    std::wstring path(appdata.data(), len);
+    path.append(L"\\viTek\\settings.vitekbackup");
+    return vitek::tsf_host::utf16_to_utf8(std::u16string_view(reinterpret_cast<const char16_t *>(path.data()), path.size()));
+}
+
+class VitekQueryCaretRectSession final : public ITfEditSession {
+public:
+    VitekQueryCaretRectSession(ITfContext *ctx, RECT &out_rect, bool &out_ok)
+        : ctx_(ctx), rect_(out_rect), ok_(out_ok) {
+        ctx_->AddRef();
+    }
+    ~VitekQueryCaretRectSession() { ctx_->Release(); }
+
+    STDMETHODIMP QueryInterface(REFIID riid, void **ppvObj) override {
+        if (ppvObj == nullptr) return E_POINTER;
+        *ppvObj = nullptr;
+        if (IsEqualIID(riid, IID_IUnknown) || IsEqualIID(riid, IID_ITfEditSession)) {
+            *ppvObj = static_cast<ITfEditSession *>(this);
+            AddRef();
+            return S_OK;
+        }
+        return E_NOINTERFACE;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return static_cast<ULONG>(InterlockedIncrement(&ref_)); }
+    STDMETHODIMP_(ULONG) Release() override {
+        const ULONG r = static_cast<ULONG>(InterlockedDecrement(&ref_));
+        if (r == 0) delete this;
+        return r;
+    }
+
+    STDMETHODIMP DoEditSession(TfEditCookie ec) override {
+        TF_SELECTION sel{};
+        ULONG fetched = 0;
+        if (FAILED(ctx_->GetSelection(ec, TF_DEFAULT_SELECTION, 1, &sel, &fetched)) || fetched == 0 || !sel.range) {
+            return S_OK;
+        }
+        ITfContextView *view = nullptr;
+        if (SUCCEEDED(ctx_->GetActiveView(&view)) && view != nullptr) {
+            BOOL clipped = FALSE;
+            if (SUCCEEDED(view->GetTextExt(ec, sel.range, &rect_, &clipped))) {
+                ok_ = (rect_.right > rect_.left || rect_.bottom > rect_.top);
+            }
+            view->Release();
+        }
+        sel.range->Release();
+        return S_OK;
+    }
+
+private:
+    LONG ref_ = 1;
+    ITfContext *ctx_;
+    RECT &rect_;
+    bool &ok_;
+};
+
 class VitekReadSnapshotSession final : public ITfEditSession {
 public:
     VitekReadSnapshotSession(
@@ -284,14 +345,21 @@ private:
 
 } // namespace
 
-VitekTextService::VitekTextService() : exe_name_(current_process_exe()) {}
+VitekTextService::VitekTextService()
+    : settings_store_(default_settings_file_path()),
+      exe_name_(current_process_exe()) {}
 
 VitekTextService::~VitekTextService() {
+    overlay_.destroy();
     set_composition(nullptr);
     if (thread_mgr_ != nullptr) {
         thread_mgr_->Release();
         thread_mgr_ = nullptr;
     }
+}
+
+void VitekTextService::refresh_settings_if_changed() {
+    (void)settings_store_.load_if_changed(adapter_);
 }
 
 void VitekTextService::set_composition(ITfComposition *comp) {
@@ -356,10 +424,12 @@ STDMETHODIMP VitekTextService::ActivateEx(ITfThreadMgr *pThreadMgr, TfClientId t
         km->AdviseKeyEventSink(client_id_, static_cast<ITfKeyEventSink *>(this), TRUE);
         km->Release();
     }
+    refresh_settings_if_changed();
     return S_OK;
 }
 
 STDMETHODIMP VitekTextService::Deactivate() {
+    overlay_.destroy();
     if (thread_mgr_ != nullptr) {
         ITfKeystrokeMgr *km = nullptr;
         if (SUCCEEDED(thread_mgr_->QueryInterface(IID_ITfKeystrokeMgr, reinterpret_cast<void **>(&km))) && km) {
@@ -385,10 +455,21 @@ STDMETHODIMP VitekTextService::Deactivate() {
 
 STDMETHODIMP VitekTextService::OnInitDocumentMgr(ITfDocumentMgr *) { return S_OK; }
 STDMETHODIMP VitekTextService::OnUninitDocumentMgr(ITfDocumentMgr *) { return S_OK; }
-STDMETHODIMP VitekTextService::OnSetFocus(ITfDocumentMgr *, ITfDocumentMgr *) { return S_OK; }
+STDMETHODIMP VitekTextService::OnSetFocus(ITfDocumentMgr *, ITfDocumentMgr *) {
+    refresh_settings_if_changed();
+    overlay_.hide();
+    return S_OK;
+}
 STDMETHODIMP VitekTextService::OnPushContext(ITfContext *) { return S_OK; }
 STDMETHODIMP VitekTextService::OnPopContext(ITfContext *) { return S_OK; }
-STDMETHODIMP VitekTextService::OnSetFocus(BOOL) { return S_OK; }
+STDMETHODIMP VitekTextService::OnSetFocus(BOOL fForeground) {
+    if (fForeground) {
+        refresh_settings_if_changed();
+    } else {
+        overlay_.hide();
+    }
+    return S_OK;
+}
 STDMETHODIMP VitekTextService::OnTestKeyUp(ITfContext *, WPARAM, LPARAM, BOOL *pfEaten) {
     if (pfEaten) *pfEaten = FALSE;
     return S_OK;
@@ -403,6 +484,7 @@ STDMETHODIMP VitekTextService::OnPreservedKey(ITfContext *, REFGUID, BOOL *pfEat
 }
 
 STDMETHODIMP VitekTextService::OnCompositionTerminated(TfEditCookie, ITfComposition *) {
+    overlay_.hide();
     set_composition(nullptr);
     adapter_.on_composition_terminated();
     return S_OK;
@@ -455,7 +537,7 @@ STDMETHODIMP VitekTextService::OnTestKeyDown(ITfContext *pContext, WPARAM wParam
         return S_OK;
     }
     const auto key = map_vk(wParam, lParam);
-    if (key.ctrl && key.alt && !key.shift && !key.win && (wParam == 'V' || wParam == 'v')) {
+    if (key.alt && key.shift && !key.ctrl && !key.win && (wParam == 'V' || wParam == 'v')) {
         *pfEaten = TRUE;
         return S_OK;
     }
@@ -517,12 +599,38 @@ STDMETHODIMP VitekTextService::OnKeyDown(ITfContext *pContext, WPARAM wParam, LP
     if (key.alt && key.shift && !key.ctrl && !key.win && (wParam == 'V' || wParam == 'v')) {
         const auto plan = adapter_.toggle_vietnamese(focus);
         apply_plan(pContext, plan);
+        overlay_.hide();
         *pfEaten = plan.eat_key ? TRUE : FALSE;
         return S_OK;
     }
 
     const auto plan = adapter_.handle_key(key, focus, snap);
     apply_plan(pContext, plan);
+    if (plan.update_candidates) {
+        if (plan.candidates.empty()) {
+            overlay_.hide();
+        } else {
+            RECT anchor{100, 100, 102, 120};
+            bool got_rect = false;
+            auto *qs = new VitekQueryCaretRectSession(pContext, anchor, got_rect);
+            HRESULT hr_q = S_OK;
+            pContext->RequestEditSession(client_id_, qs, TF_ES_READ | TF_ES_SYNC, &hr_q);
+            qs->Release();
+            if (!got_rect) {
+                GUITHREADINFO gti{};
+                gti.cbSize = sizeof(gti);
+                if (GetGUIThreadInfo(0, &gti) && gti.hwndCaret != nullptr) {
+                    anchor = gti.rcCaret;
+                    MapWindowPoints(gti.hwndCaret, nullptr, reinterpret_cast<LPPOINT>(&anchor), 2);
+                } else {
+                    POINT cur{};
+                    GetCursorPos(&cur);
+                    anchor = {cur.x, cur.y, cur.x + 2, cur.y + 20};
+                }
+            }
+            overlay_.update(plan.candidates, plan.selected_candidate, plan.primary_key_badge, anchor);
+        }
+    }
     *pfEaten = plan.eat_key ? TRUE : FALSE;
     return S_OK;
 }
