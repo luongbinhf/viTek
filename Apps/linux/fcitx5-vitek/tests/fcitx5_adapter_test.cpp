@@ -338,6 +338,23 @@ void test_word_list_file_parser() {
     assert(words[0] == "vitek" && words[1] == "fastlane");
 }
 
+void test_complete_phrases_and_calm_suppression() {
+    auto cfg = AdapterConfig::with_defaults();
+    cfg.show_suggestions = true;
+    VitekFcitx5Adapter adapter(cfg);
+    FocusContext focus{.program = "gedit", .supports_surrounding = true};
+
+    const std::string ctx = "cơ sở ";
+    SurroundingSnapshot snap{.valid = true, .text_utf8 = ctx, .cursor_cp = utf8_codepoint_count(ctx), .anchor_cp = utf8_codepoint_count(ctx)};
+    auto r = adapter.handle_key(char_key(' '), focus, snap);
+    assert(r.update_candidates);
+    bool found = false;
+    for (const auto &c : r.candidates) {
+        if (c.text == "dữ liệu") found = true;
+    }
+    assert(found);
+}
+
 } // namespace
 
 int main() {
@@ -355,7 +372,8 @@ int main() {
     test_smart_punctuation_snap_and_double_space();
     test_edit_previous_word_and_english_safety();
     test_word_list_file_parser();
+    test_complete_phrases_and_calm_suppression();
 
-    std::cout << "PASS fcitx5_adapter_test (14/14 scenarios)\n";
+    std::cout << "PASS fcitx5_adapter_test (15/15 scenarios)\n";
     return 0;
 }

@@ -420,16 +420,14 @@ Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeComposition(
     return res;
 }
 
-JNIEXPORT jobjectArray JNICALL
-Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeSuggest(
+static jobjectArray run_suggest(
     JNIEnv *env,
-    jclass cls,
     jlong handle,
     jstring context,
     jstring prefix,
-    jint limit
+    jint limit,
+    bool complete_phrases
 ) {
-    (void)cls;
     jclass str_cls = find_string_class(env);
     if (limit <= 0) {
         jobjectArray empty = (*env)->NewObjectArray(env, 0, str_cls, NULL);
@@ -446,7 +444,15 @@ Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeSuggest(
     }
     int32_t cap = limit > 32 ? 32 : (int32_t)limit;
     VitekCandidate cands[32];
-    int32_t n = vitek_session_suggest(to_handle(handle), c_ctx, c_pfx != NULL ? c_pfx : "", cap, cands, cap);
+    int32_t n = vitek_session_suggest_ex(
+        to_handle(handle),
+        c_ctx,
+        c_pfx != NULL ? c_pfx : "",
+        cap,
+        complete_phrases,
+        cands,
+        cap
+    );
     free(c_ctx);
     free(c_pfx);
     if (n < 0) n = 0;
@@ -472,6 +478,33 @@ Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeSuggest(
     }
     (*env)->DeleteLocalRef(env, str_cls);
     return arr;
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeSuggest(
+    JNIEnv *env,
+    jclass cls,
+    jlong handle,
+    jstring context,
+    jstring prefix,
+    jint limit
+) {
+    (void)cls;
+    return run_suggest(env, handle, context, prefix, limit, false);
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeSuggestEx(
+    JNIEnv *env,
+    jclass cls,
+    jlong handle,
+    jstring context,
+    jstring prefix,
+    jint limit,
+    jboolean complete_phrases
+) {
+    (void)cls;
+    return run_suggest(env, handle, context, prefix, limit, complete_phrases ? true : false);
 }
 
 JNIEXPORT jstring JNICALL

@@ -906,11 +906,12 @@ void VitekFcitx5Adapter::refresh_candidates(const SurroundingSnapshot &surroundi
     }
 
     std::array<VitekCandidate, 5> raw{};
-    const std::int32_t n = vitek_session_suggest(
+    const std::int32_t n = vitek_session_suggest_ex(
         handle_.get(),
         context.c_str(),
         preedit_.c_str(),
         static_cast<std::int32_t>(raw.size()),
+        true,
         raw.data(),
         static_cast<std::int32_t>(raw.size())
     );

@@ -286,6 +286,21 @@ void test_composition_terminated_cleanup() {
     assert(!adapter.has_candidates());
 }
 
+void test_complete_phrases_opt_in() {
+    auto cfg = TsfConfig::with_defaults();
+    cfg.show_suggestions = true;
+    VitekTsfAdapter adapter(cfg);
+    WindowsFocusContext focus{.exe_name = "winword.exe"};
+    TsfSurroundingSnapshot snap{.valid = true, .before_caret_utf16 = utf8_to_utf16("cơ sở ")};
+    auto plan = adapter.handle_key(char_key(' '), focus, snap);
+    assert(plan.update_candidates);
+    bool found = false;
+    for (const auto &c : plan.candidates) {
+        if (c.text_utf8 == "dữ liệu") found = true;
+    }
+    assert(found);
+}
+
 } // namespace
 
 int main() {
@@ -304,7 +319,8 @@ int main() {
     test_homophone_correction_utf16_replace();
     test_smart_punctuation_and_edit_previous_word();
     test_composition_terminated_cleanup();
+    test_complete_phrases_opt_in();
 
-    std::cout << "PASS tsf_adapter_test (15/15 scenarios)\n";
+    std::cout << "PASS tsf_adapter_test (16/16 scenarios)\n";
     return 0;
 }

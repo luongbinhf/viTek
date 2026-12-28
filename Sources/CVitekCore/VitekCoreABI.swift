@@ -218,6 +218,8 @@ private func mapConvertMode(_ mode: UInt32) -> TextConverter.LegacyEncoding? {
     case VITEK_CONVERT_TRADITIONAL_TONE_STYLE.rawValue: .traditionalToneStyle
     case VITEK_CONVERT_URL_SLUG.rawValue: .urlSlug
     case VITEK_CONVERT_NUMBER_TO_VIETNAMESE_WORDS.rawValue: .numberToVietnameseWords
+    case VITEK_CONVERT_PROOFREAD_SPELLING.rawValue: .proofreadSpelling
+    case VITEK_CONVERT_POLISH_VIETNAMESE.rawValue: .polishVietnameseSentence
     default: nil
     }
 }
@@ -475,6 +477,19 @@ public func _vitek_session_suggest(
     _ outCandidates: UnsafeMutablePointer<VitekCandidate>?,
     _ candCap: Int32
 ) -> Int32 {
+    _vitek_session_suggest_ex(handle, contextUTF8, prefixUTF8, limit, false, outCandidates, candCap)
+}
+
+@_cdecl("vitek_session_suggest_ex")
+public func _vitek_session_suggest_ex(
+    _ handle: OpaquePointer?,
+    _ contextUTF8: UnsafePointer<CChar>?,
+    _ prefixUTF8: UnsafePointer<CChar>?,
+    _ limit: Int32,
+    _ completePhrases: Bool,
+    _ outCandidates: UnsafeMutablePointer<VitekCandidate>?,
+    _ candCap: Int32
+) -> Int32 {
     guard let instance = box(from: handle), let contextUTF8, limit > 0 else { return 0 }
     let context = String(cString: contextUTF8)
     let prefix = prefixUTF8.map { String(cString: $0) } ?? ""
@@ -484,7 +499,8 @@ public func _vitek_session_suggest(
         prefix: prefix,
         shortcuts: instance.session.shortcuts,
         rawPrefix: rawPrefix,
-        limit: Int(limit)
+        limit: Int(limit),
+        completePhrases: completePhrases
     )
     return instance.writeCandidates(candidates, to: outCandidates, cap: candCap)
 }

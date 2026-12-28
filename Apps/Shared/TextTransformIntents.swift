@@ -18,6 +18,8 @@ enum VietnameseTransformKind: String, AppEnum {
     case vniWindowsToUnicode
     case tcvn3ToUnicode
     case titleCase
+    case proofreadSpelling
+    case polishVietnameseSentence
 
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Kiểu chuyển đổi tiếng Việt")
     static let caseDisplayRepresentations: [VietnameseTransformKind: DisplayRepresentation] = [
@@ -36,6 +38,8 @@ enum VietnameseTransformKind: String, AppEnum {
         .vniWindowsToUnicode: "VNI Windows → Unicode",
         .tcvn3ToUnicode: "TCVN3 (ABC) → Unicode",
         .titleCase: "Viết Hoa Đầu Từ",
+        .proofreadSpelling: "Sửa lỗi chính tả đồng âm (Ngoại tuyến)",
+        .polishVietnameseSentence: "Hoàn thiện câu tiếng Việt (Ngoại tuyến)",
     ]
 
     var engineMode: TextConverter.LegacyEncoding {
@@ -55,6 +59,8 @@ enum VietnameseTransformKind: String, AppEnum {
         case .vniWindowsToUnicode: .vniWindows
         case .tcvn3ToUnicode: .tcvn3
         case .titleCase: .titleCase
+        case .proofreadSpelling: .proofreadSpelling
+        case .polishVietnameseSentence: .polishVietnameseSentence
         }
     }
 }

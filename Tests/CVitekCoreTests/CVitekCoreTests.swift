@@ -134,6 +134,21 @@ import VitekSession
         #expect(fixCount >= 1)
         #expect(String(cString: cands[0].text_utf8!) == "chỉn chu")
         #expect(cands[0].source == VITEK_CANDIDATE_CORRECTION.rawValue)
+
+        let completeCount = "cơ sở ".withCString { ctx in
+            "".withCString { pfx in
+                vitek_session_suggest_ex(handle, ctx, pfx, 5, true, &cands, 5)
+            }
+        }
+        let completeTexts = (0..<Int(completeCount)).compactMap { cands[$0].text_utf8.map { String(cString: $0) } }
+        #expect(completeTexts.contains("dữ liệu"))
+
+        let suppressedCount = "tiếng".withCString { ctx in
+            "tiếng".withCString { pfx in
+                vitek_session_suggest_ex(handle, ctx, pfx, 5, true, &cands, 5)
+            }
+        }
+        #expect(suppressedCount == 0)
     }
 
     @Test func conversionsSmartPunctuationAndNullSafety() {
@@ -148,6 +163,18 @@ import VitekSession
         var buf = [CChar](repeating: 0, count: Int(needed) + 1)
         _ = text.withCString { vitek_convert_text($0, VITEK_CONVERT_STRIP_ACCENTS.rawValue, &buf, Int32(buf.count)) }
         #expect(decodeCString(buf) == "Toi yeu tieng Viet")
+
+        let proofInput = "chỉnh chu và chia sẽ"
+        let pNeed = proofInput.withCString { vitek_convert_text($0, VITEK_CONVERT_PROOFREAD_SPELLING.rawValue, nil, 0) }
+        var pBuf = [CChar](repeating: 0, count: Int(pNeed) + 1)
+        _ = proofInput.withCString { vitek_convert_text($0, VITEK_CONVERT_PROOFREAD_SPELLING.rawValue, &pBuf, Int32(pBuf.count)) }
+        #expect(decodeCString(pBuf) == "chỉn chu và chia sẻ")
+
+        let polishInput = "mng ơi ko chỉnh chu"
+        let polNeed = polishInput.withCString { vitek_convert_text($0, VITEK_CONVERT_POLISH_VIETNAMESE.rawValue, nil, 0) }
+        var polBuf = [CChar](repeating: 0, count: Int(polNeed) + 1)
+        _ = polishInput.withCString { vitek_convert_text($0, VITEK_CONVERT_POLISH_VIETNAMESE.rawValue, &polBuf, Int32(polBuf.count)) }
+        #expect(decodeCString(polBuf) == "Mọi người ơi không chỉn chu.")
 
         var calcBuf = [CChar](repeating: 0, count: 32)
         let calcLen = "=45k*12".withCString { vitek_inline_calculate($0, &calcBuf, 32) }

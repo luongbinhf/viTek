@@ -184,7 +184,7 @@ class VitekInputMethodService : InputMethodService(), KeyPlaneView.KeyListener {
         val before = InputConnectionAdapter.textBeforeCaret(currentInputConnection, 512)
         val prefix = b.composition()
         val context = if (prefix.isEmpty() || before.endsWith(prefix)) before else before + prefix
-        currentCandidates = b.suggest(context, prefix, 5)
+        currentCandidates = b.suggest(context, prefix, 5, true)
         if (::stripView.isInitialized) {
             stripView.visibility = if (currentCandidates.isEmpty()) View.GONE else View.VISIBLE
             stripView.render(currentCandidates)

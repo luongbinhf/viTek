@@ -79,7 +79,9 @@ typedef enum VitekConvertMode {
     VITEK_CONVERT_MODERN_TONE_STYLE = 13,
     VITEK_CONVERT_TRADITIONAL_TONE_STYLE = 14,
     VITEK_CONVERT_URL_SLUG = 15,
-    VITEK_CONVERT_NUMBER_TO_VIETNAMESE_WORDS = 16
+    VITEK_CONVERT_NUMBER_TO_VIETNAMESE_WORDS = 16,
+    VITEK_CONVERT_PROOFREAD_SPELLING = 17,
+    VITEK_CONVERT_POLISH_VIETNAMESE = 18
 } VitekConvertMode;
 
 typedef struct VitekSessionHandle VitekSessionHandle;
@@ -189,6 +191,15 @@ VITEK_API int32_t vitek_session_suggest(
     const char *context_utf8,
     const char *prefix_utf8,
     int32_t limit,
+    VitekCandidate *out_candidates,
+    int32_t cand_cap
+);
+VITEK_API int32_t vitek_session_suggest_ex(
+    VitekSessionHandle *handle,
+    const char *context_utf8,
+    const char *prefix_utf8,
+    int32_t limit,
+    bool complete_phrases,
     VitekCandidate *out_candidates,
     int32_t cand_cap
 );

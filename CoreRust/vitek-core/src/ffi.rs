@@ -590,6 +590,19 @@ pub unsafe extern "C" fn vitek_session_suggest(
     out_candidates: *mut VitekCandidate,
     cand_cap: i32,
 ) -> i32 {
+    vitek_session_suggest_ex(handle, context_utf8, prefix_utf8, limit, false, out_candidates, cand_cap)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn vitek_session_suggest_ex(
+    handle: *mut VitekSessionHandle,
+    context_utf8: *const c_char,
+    prefix_utf8: *const c_char,
+    limit: i32,
+    complete_phrases: bool,
+    out_candidates: *mut VitekCandidate,
+    cand_cap: i32,
+) -> i32 {
     if handle.is_null() || limit <= 0 {
         return 0;
     }
@@ -603,12 +616,13 @@ pub unsafe extern "C" fn vitek_session_suggest(
     } else {
         None
     };
-    let cands = prediction::suggest(
+    let cands = prediction::suggest_with_options(
         context,
         prefix,
         Some(&inst.session.shortcuts),
         raw_prefix.as_deref(),
         limit as usize,
+        complete_phrases,
     );
     inst.write_candidates(&cands, out_candidates, cand_cap)
 }

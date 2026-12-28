@@ -17,6 +17,9 @@ public final class VitekCoreBridge implements AutoCloseable {
     public static final int EVENT_BACKSPACE = 1;
     public static final int EVENT_BOUNDARY = 2;
 
+    public static final int CONVERT_PROOFREAD_SPELLING = 17;
+    public static final int CONVERT_POLISH_VIETNAMESE = 18;
+
     static {
         System.loadLibrary("vitek_jni");
     }
@@ -133,7 +136,13 @@ public final class VitekCoreBridge implements AutoCloseable {
     }
 
     public List<Candidate> suggest(String context, String prefix, int limit) {
-        String[] raw = nativeSuggest(handle, context, prefix, limit);
+        return suggest(context, prefix, limit, false);
+    }
+
+    public List<Candidate> suggest(String context, String prefix, int limit, boolean completePhrases) {
+        String[] raw = completePhrases
+            ? nativeSuggestEx(handle, context, prefix, limit, true)
+            : nativeSuggest(handle, context, prefix, limit);
         List<Candidate> out = new ArrayList<>(raw.length);
         for (String line : raw) {
             String[] parts = line.split("\t", -1);
@@ -224,6 +233,7 @@ public final class VitekCoreBridge implements AutoCloseable {
     private static native boolean nativeResume(long handle, String word);
     private static native String nativeComposition(long handle);
     private static native String[] nativeSuggest(long handle, String context, String prefix, int limit);
+    private static native String[] nativeSuggestEx(long handle, String context, String prefix, int limit, boolean completePhrases);
     private static native String nativeConvertText(String text, int mode);
     private static native boolean nativeSmartShouldCapitalize(String before);
     private static native String nativeSmartDoubleSpace(String clause);

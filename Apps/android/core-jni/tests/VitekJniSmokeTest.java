@@ -81,11 +81,20 @@ public final class VitekJniSmokeTest {
             check("Toi yeu tieng Viet".equals(VitekCoreBridge.convertText("Tôi yêu tiếng Việt", 2)), "strip accents");
             check("cơ sở dữ liệu".equals(VitekCoreBridge.convertText("co so du lieu", 10)), "restore diacritics");
             check("bo-go-tieng-viet".equals(VitekCoreBridge.convertText("Bộ gõ tiếng Việt", 15)), "url slug");
+            check("chỉn chu và chia sẻ".equals(VitekCoreBridge.convertText("chỉnh chu và chia sẽ", VitekCoreBridge.CONVERT_PROOFREAD_SPELLING)), "proofread spelling");
+            check("Mọi người ơi không chỉn chu.".equals(VitekCoreBridge.convertText("mng ơi ko chỉnh chu", VitekCoreBridge.CONVERT_POLISH_VIETNAMESE)), "polish Vietnamese");
             check("? ".equals(VitekCoreBridge.smartDoubleSpace("bạn khỏe không")), "smart double space question");
             check(VitekCoreBridge.smartShouldSnapLeft(',', "chào bạn "), "smart snap left");
             check(VitekCoreBridge.smartShouldCapitalize("Xin chào. "), "smart capitalize");
+
+            // 11. Complete-phrase suggestions & calm suppression
+            List<Candidate> completeCands = bridge.suggest("cơ sở ", "", 5, true);
+            boolean hasDuLieu = completeCands.stream().anyMatch(c -> "dữ liệu".equals(c.text));
+            check(hasDuLieu, "complete phrase dữ liệu");
+            List<Candidate> quietCands = bridge.suggest("tiếng", "tiếng", 5, true);
+            check(quietCands.isEmpty(), "calm suppression on exact word");
         }
 
-        System.out.println("PASS VitekJniSmokeTest (10/10 JNI scenarios)");
+        System.out.println("PASS VitekJniSmokeTest (11/11 JNI scenarios)");
     }
 }

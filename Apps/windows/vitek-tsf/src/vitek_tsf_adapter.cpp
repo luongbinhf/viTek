@@ -810,11 +810,12 @@ void VitekTsfAdapter::refresh_candidates(const TsfSurroundingSnapshot &surroundi
     }
 
     std::array<VitekCandidate, 5> raw{};
-    const std::int32_t n = vitek_session_suggest(
+    const std::int32_t n = vitek_session_suggest_ex(
         handle_.get(),
         ctx.c_str(),
         composition_utf8_.c_str(),
         static_cast<std::int32_t>(raw.size()),
+        true,
         raw.data(),
         static_cast<std::int32_t>(raw.size())
     );

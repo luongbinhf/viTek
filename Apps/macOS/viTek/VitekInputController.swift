@@ -926,6 +926,8 @@ final class VitekInputController: IMKInputController {
         submenu.addItem(subItem(clipPopupTitle, #selector(showClipboardQuickPopup(_:))))
         submenu.addItem(subItem("Quản lý Clipboard…", #selector(showClipboardManager(_:))))
         submenu.addItem(.separator())
+        submenu.addItem(subItem("Hoàn thiện câu tiếng Việt (Ngoại tuyến)", #selector(polishClipboardVietnamese(_:))))
+        submenu.addItem(subItem("Sửa lỗi chính tả đồng âm (Ngoại tuyến)", #selector(proofreadClipboardSpelling(_:))))
         submenu.addItem(subItem("Dịch ngược teencode → tiếng Việt", #selector(normalizeClipboardTeencode(_:))))
         submenu.addItem(subItem("Chuyển Telex/VNI gõ nhầm → tiếng Việt", #selector(retroConvertClipboard(_:))))
         submenu.addItem(subItem("Tự thêm dấu câu & viết hoa", #selector(autoPunctuateClipboard(_:))))
@@ -990,6 +992,8 @@ final class VitekInputController: IMKInputController {
         pasteboard.setString(converted, forType: .string)
     }
 
+    @objc private func polishClipboardVietnamese(_ sender: Any?) { transformClipboard(using: .polishVietnameseSentence) }
+    @objc private func proofreadClipboardSpelling(_ sender: Any?) { transformClipboard(using: .proofreadSpelling) }
     @objc private func normalizeClipboardTeencode(_ sender: Any?) { transformClipboard(using: .normalizeTeencode) }
     @objc private func retroConvertClipboard(_ sender: Any?) { transformClipboard(using: .retroConvertTelexVNI) }
     @objc private func autoPunctuateClipboard(_ sender: Any?) { transformClipboard(using: .autoPunctuate) }

@@ -740,6 +740,8 @@ final class KeyboardViewController: UIInputViewController {
         configureToolbarIcon(textToolsToolbarButton, symbol: "textformat", label: "Công cụ chữ", id: "keyboard.textTools")
         textToolsToolbarButton.showsMenuAsPrimaryAction = true
         let actions: [(String, String, TextConverter.LegacyEncoding)] = [
+            ("Hoàn thiện câu tiếng Việt", "checkmark.seal", .polishVietnameseSentence),
+            ("Sửa chính tả đồng âm", "text.badge.checkmark", .proofreadSpelling),
             ("Dịch ngược teencode → tiếng Việt", "wand.and.stars", .normalizeTeencode),
             ("Chuyển Telex/VNI gõ nhầm → tiếng Việt", "arrow.triangle.2.circlepath", .retroConvertTelexVNI),
             ("Tự thêm dấu câu & viết hoa", "text.quote", .autoPunctuate),

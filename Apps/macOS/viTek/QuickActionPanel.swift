@@ -204,6 +204,8 @@ enum QuickActionPanel {
             list.append(ActionItem(id: "ai.proofread", title: "Sửa chính tả đồng âm", keywords: "ai chinh ta dong am proofread loi", isAI: true, execution: .aiProofreadHomophones))
             list.append(ActionItem(id: "ai.polish", title: "Chuẩn hoá lịch sự công sở", keywords: "ai lich su cong so email polish chuyen nghiep", isAI: true, execution: .aiPolishProfessional))
         }
+        list.append(ActionItem(id: "conv.polish", title: "Hoàn thiện câu tiếng Việt (Ngoại tuyến)", keywords: "hoan thien cau chinh ta dau cau teencode polish offline", isAI: false, execution: .deterministic(.polishVietnameseSentence)))
+        list.append(ActionItem(id: "conv.proofread", title: "Sửa lỗi chính tả đồng âm (Ngoại tuyến)", keywords: "sua chinh ta dong am loi proofread offline", isAI: false, execution: .deterministic(.proofreadSpelling)))
         list.append(ActionItem(id: "conv.teencode", title: "Dịch ngược teencode → tiếng Việt", keywords: "teencode chat viet tat dich ko dc", isAI: false, execution: .deterministic(.normalizeTeencode)))
         list.append(ActionItem(id: "conv.retro", title: "Chuyển Telex/VNI gõ nhầm → tiếng Việt", keywords: "telex vni go nham retro chuyen lai", isAI: false, execution: .deterministic(.retroConvertTelexVNI)))
         list.append(ActionItem(id: "conv.punctuate", title: "Thêm dấu câu & viết hoa nhanh", keywords: "dau cau cham phay hoi viet hoa", isAI: false, execution: .deterministic(.autoPunctuate)))

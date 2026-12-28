@@ -83,15 +83,31 @@ int main(void) {
     assert(vitek_convert_text("co so du lieu", VITEK_CONVERT_RESTORE_DIACRITICS_OFFLINE, conv, sizeof(conv)) > 0);
     assert(strcmp(conv, "cơ sở dữ liệu") == 0);
 
+    assert(vitek_convert_text("chỉnh chu và chia sẽ", VITEK_CONVERT_PROOFREAD_SPELLING, conv, sizeof(conv)) > 0);
+    assert(strcmp(conv, "chỉn chu và chia sẻ") == 0);
+
+    assert(vitek_convert_text("mng ơi ko chỉnh chu", VITEK_CONVERT_POLISH_VIETNAMESE, conv, sizeof(conv)) > 0);
+    assert(strcmp(conv, "Mọi người ơi không chỉn chu.") == 0);
+
     char calc[64];
     assert(vitek_inline_calculate("=45k*12", calc, sizeof(calc)) > 0);
     assert(strcmp(calc, "540.000") == 0);
 
-    VitekCandidate cands[4];
-    int32_t nc = vitek_session_suggest(handle, "=45k*12", "", 2, cands, 4);
+    VitekCandidate cands[5];
+    int32_t nc = vitek_session_suggest(handle, "=45k*12", "", 2, cands, 5);
     assert(nc == 2);
     assert(strcmp(cands[0].text_utf8, "540.000") == 0);
     assert(strcmp(cands[1].text_utf8, "Năm trăm bốn mươi nghìn") == 0);
+
+    int32_t np = vitek_session_suggest_ex(handle, "cơ sở ", "", 5, true, cands, 5);
+    bool found_du_lieu = false;
+    for (int32_t i = 0; i < np && i < 5; ++i) {
+        if (cands[i].text_utf8 != NULL && strcmp(cands[i].text_utf8, "dữ liệu") == 0) {
+            found_du_lieu = true;
+        }
+    }
+    assert(found_du_lieu);
+    assert(vitek_session_suggest_ex(handle, "tiếng", "tiếng", 5, true, cands, 5) == 0);
 
     vitek_session_destroy(handle);
     printf("PASS C11 ABI smoke test (ABI v%u, core %s)\n", vitek_core_abi_version(), vitek_core_version());
