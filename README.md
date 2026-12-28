@@ -17,7 +17,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-0B66E4.svg)](LICENSE)
 [![Apple](https://img.shields.io/badge/Apple-Swift%206%20Native-F05138.svg)](Package.swift)
 [![Cross-Platform](https://img.shields.io/badge/Linux%20%7C%20Windows%20%7C%20Android-Rust%200--dep%20(C11%20ABI%20v1)-DEA584.svg)](CoreRust/vitek-core)
-[![Parity](https://img.shields.io/badge/Golden%20Vectors-1%2C086%2F1%2C086-16A34A.svg)](spec/test-vectors.json)
+[![Parity](https://img.shields.io/badge/Golden%20Vectors-1%2C092%2F1%2C092-16A34A.svg)](spec/test-vectors.json)
 [![Release](https://img.shields.io/badge/Release-20261128.1.001-F7B529.svg)](https://github.com/luongbinhf/viTek/releases)
 [![Live Demo](https://img.shields.io/badge/Web%20Playground-Gõ%20thử%20trực%20tuyến-16A34A.svg)](https://luongbinhf.github.io/viTek/)
 
@@ -25,7 +25,7 @@
 
 ---
 
-**viTek** là bộ gõ tiếng Việt **100% xử lý trên thiết bị**, thiết kế theo kiến trúc **Spec-Locked Dual-Core, Native Hosts**: **Swift 6 Native (0 FFI)** cho hệ sinh thái Apple (`macOS 14+`, `iOS & iPadOS 26+`) và lõi **Rust thuần `std` (~894 KB, 0 crate bên thứ ba)** xuất **C11 ABI v1** cho **Linux, Windows và Android**. Cả hai lõi khoá tương đương 100% qua bộ kiểm thử vàng **`spec/test-vectors.json` (1.086 vector)**.
+**viTek** là bộ gõ tiếng Việt **100% xử lý trên thiết bị**, thiết kế theo kiến trúc **Spec-Locked Dual-Core, Native Hosts**: **Swift 6 Native (0 FFI)** cho hệ sinh thái Apple (`macOS 14+`, `iOS & iPadOS 26+`) và lõi **Rust thuần `std` (~911 KB, 0 crate bên thứ ba)** xuất **C11 ABI v1** cho **Linux, Windows và Android**. Cả hai lõi khoá tương đương 100% qua bộ kiểm thử vàng **`spec/test-vectors.json` (1.092 vector)**.
 
 Gõ thử `vieetj vie65t reset server userName github.com ` → **`việt việt reset server userName github.com `**.
 
@@ -46,18 +46,18 @@ Gõ thử `vieetj vie65t reset server userName github.com ` → **`việt việt
 |---|---|
 | **Bộ gõ Song ngữ** | Tự nhận **Telex & VNI** từng từ · đổi mượt **`uô ↔ ươ`**, gõ nhanh **`viw`/`yw`/`uyw`**, khôi phục đảo phím **>100 WPM** (`tieegns` → `tiếng`) · bảo vệ **306 từ tiếng Anh** (`EnglishWords.all`), khử mơ hồ ngữ cảnh & **Smart Token Bypass** (`camelCase`, `snake_case`, URL, email) · tự tắt dấu ở Terminal/ô mật khẩu và nhớ **`VI/EN` theo từng ứng dụng** |
 | **Gợi ý cụm từ & Phím tắt** | **0 gạch chân & tắt gợi ý mặc định trên cả 5 nền tảng** (bật tuỳ chọn khi cần) · không dùng `NSSpellChecker`, gợi ý cụm hoàn chỉnh (`cơ sở ` → `dữ liệu`), nhận bằng **`Tab`** *(tuỳ chọn **`Tab hoặc Space`** / **`⌥Space`**)*, chuyển `⌥Tab`/`⌃N`/`⌃P`, `⌥1–5`, `Esc` ẩn/hoàn tác · tuỳ chỉnh phím **`VI ↔ EN`**, **Clipboard** (`⌃⌥V`), **Công cụ chữ/AI** (`⌃⌥A`) |
-| **Tiện ích Offline & Macro** | Máy tính nhanh **`=45k*12`** trả **2 đầu ra** (số + chữ tiếng Việt) · shortcode **`:emoji`** · **313 cặp sửa đồng âm/chính tả** (2 & 3 tiếng) · **2.078 mục từ vựng** (1.011 từ duy nhất) · `SmartPunctuation` v2 (nhận diện câu hỏi & lựa chọn `hay`) · `DiacriticRestorer`, `TeencodeNormalizer`, `VietnameseNumbers`, **`VNI`/`TCVN3` → `NFC`** · macro `{{date}}`, `{{time}}`, `{{clipboard}}`, `{{uuid}}`, `{{cursor}}` |
-| **Riêng tư & Hiệu năng** | **100% cục bộ** — macOS không cần quyền Trợ năng để gõ, iOS `RequestsOpenAccess = false`, Android **0 quyền `INTERNET`** & không GMS, iCloud Sync mặc định tắt · Swift Apple Silicon p99 **`< 8 µs`** (CI `< 50 µs`), tra gợi ý p50 **`23,7 µs`**, lõi Rust stripped **~894 KB** (0 dependency ngoài), dữ liệu sạch ([SOURCES.md](SOURCES.md)) |
+| **Tiện ích Offline & Macro** | Máy tính nhanh **`=45k*12`** trả **2 đầu ra** (số + chữ tiếng Việt) · shortcode **`:emoji`** · **314 cặp sửa đồng âm/chính tả** (2 & 3 tiếng) + **Sửa chính tả & Hoàn thiện câu ngoại tuyến** · **2.078 mục từ vựng** (1.011 từ duy nhất) · `SmartPunctuation` v2 (nhận diện câu hỏi held-out **F1=100%**) · `DiacriticRestorer`, `TeencodeNormalizer`, `VietnameseNumbers`, **`VNI`/`TCVN3` → `NFC`** · macro `{{date}}`, `{{time}}`, `{{clipboard}}`, `{{uuid}}`, `{{cursor}}` · nền tảng `.vitekbackup` v1 |
+| **Riêng tư & Hiệu năng** | **100% cục bộ** — macOS không cần quyền Trợ năng để gõ, iOS `RequestsOpenAccess = false`, Android **0 quyền `INTERNET`** & không GMS, iCloud Sync mặc định tắt · Swift Apple Silicon p99 **`< 11 µs`** (CI `< 50 µs`), tra gợi ý p50 **`19,5 µs`**, lõi Rust stripped **~911 KB** (0 dependency ngoài), dữ liệu sạch ([SOURCES.md](SOURCES.md)) |
 
 ## Kiến trúc
 
 ```text
-   Sources/VitekEngine  ·  Sources/VitekSession  ·  spec/test-vectors.json (1.086 vector)
+   Sources/VitekEngine  ·  Sources/VitekSession  ·  spec/test-vectors.json (1.092 vector)
                 │                                              │
                 │ Swift 6 Native (0 FFI)                       │ generate_rust_data.py +
                 ▼                                              │ 100% golden parity
      Apple (macOS · iOS · iPadOS)                              ▼
-   IMKInputController / UIInputView             CoreRust/vitek-core (0 dep, ~894 KB)
+   IMKInputController / UIInputView             CoreRust/vitek-core (0 dep, ~911 KB)
                                                       C11 ABI v1 (vitek_core.h)
                                                  ┌─────────────┼─────────────┐
                                                  ▼             ▼             ▼
@@ -95,15 +95,15 @@ Số phiên bản quản lý tại tệp `VERSION` (vd. **`20261128.1.001`** tr�
 # Apple & đặc tả chung
 scripts/version.sh check                                 # Đồng bộ VERSION, xcconfig & Casks/vitek.rb
 swift test -Xswiftc -warnings-as-errors                  # Engine, Session, CVitekCore & Repository tests
-swift run vitek-spec --check spec/test-vectors.json      # Kiểm định 1.086 vector vàng đa nền tảng
-swift run -c release vitek-eval                          # Đánh giá 7 suite chính tả, song ngữ & tiện ích
+swift run vitek-spec --check spec/test-vectors.json      # Kiểm định 1.092 vector vàng đa nền tảng
+swift run -c release vitek-eval                          # Đánh giá 11 suite (gồm 4 bộ held-out)
 swift run -c release vitek-bench                         # Benchmark CPU thread time (cổng CI p99 < 50 µs)
 
 # Đa nền tảng (Rust Core + Linux / Windows / Android)
-scripts/verify_rust_c_abi.sh                             # Rust 1.086 vector + C11 ABI smoke test
-scripts/verify_linux_fcitx5.sh                           # Adapter C++20 Linux Fcitx5 (14/14 kịch bản)
-scripts/verify_windows_tsf.sh                            # Adapter C++20 UTF-16 Windows TSF (15/15 kịch bản)
-scripts/verify_android_jni.sh                            # Cầu nối C11 JNI trên JVM (10/10 kịch bản)
+scripts/verify_rust_c_abi.sh                             # Rust 1.092 vector + C11 ABI smoke test
+scripts/verify_linux_fcitx5.sh                           # Adapter C++20 Linux Fcitx5 (15/15 kịch bản)
+scripts/verify_windows_tsf.sh                            # Adapter C++20 UTF-16 Windows TSF (16/16 kịch bản)
+scripts/verify_android_jni.sh                            # Cầu nối C11 JNI trên JVM (11/11 kịch bản)
 
 # Trang chủ & Web Playground
 python3 -I scripts/generate_site_data.py --check         # Kiểm dữ liệu site khớp Swift engine
