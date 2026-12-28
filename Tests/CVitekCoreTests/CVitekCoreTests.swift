@@ -188,5 +188,22 @@ import VitekSession
         var punctBuf = [CChar](repeating: 0, count: 8)
         _ = "bạn khỏe không".withCString { vitek_smart_double_space_punctuation($0, &punctBuf, 8) }
         #expect(decodeCString(punctBuf) == "? ")
+
+        let dirty = "{\"formatVersion\":1,\"exportedAt\":100,\"settings\":{\"toneStyle\":\"traditional\"},\"pinnedClipboard\":[{\"text\":\"ghp_1234567890abcdefghijklmnopqrstuvwx\",\"alias\":\"s\",\"ts\":1},{\"text\":\"482910\",\"alias\":\"otp\",\"ts\":2},{\"text\":\"Chào bạn\",\"alias\":\"ok\",\"ts\":3}]}"
+        let bNeed = dirty.withCString { vitek_backup_validate_and_normalize($0, nil, 0) }
+        #expect(bNeed > 0)
+        var bBuf = [CChar](repeating: 0, count: Int(bNeed) + 1)
+        _ = dirty.withCString { vitek_backup_validate_and_normalize($0, &bBuf, Int32(bBuf.count)) }
+        let normalized = decodeCString(bBuf)
+        #expect(!normalized.contains("ghp_") && !normalized.contains("482910") && normalized.contains("Chào bạn"))
+        #expect("{\"formatVersion\":99}".withCString { vitek_backup_validate_and_normalize($0, nil, 0) } == -1)
+
+        let incoming = "{\"formatVersion\":1,\"exportedAt\":200,\"settings\":{\"toneStyle\":\"modern\"},\"shortcuts\":{\"brb\":\"be right back\"}}"
+        let mNeed = normalized.withCString { l in incoming.withCString { r in vitek_backup_merge(l, r, nil, 0) } }
+        #expect(mNeed > 0)
+        var mBuf = [CChar](repeating: 0, count: Int(mNeed) + 1)
+        _ = normalized.withCString { l in incoming.withCString { r in vitek_backup_merge(l, r, &mBuf, Int32(mBuf.count)) } }
+        let merged = decodeCString(mBuf)
+        #expect(merged.contains("\"toneStyle\": \"modern\"") && merged.contains("\"brb\": \"be right back\""))
     }
 }

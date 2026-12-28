@@ -180,6 +180,14 @@ public final class VitekCoreBridge implements AutoCloseable {
         return nativeInlineCalculate(expr);
     }
 
+    public static String validateBackup(String json) {
+        return nativeValidateBackup(json);
+    }
+
+    public static String mergeBackup(String localJson, String incomingJson) {
+        return nativeMergeBackup(localJson, incomingJson);
+    }
+
     @Override
     public void close() {
         if (handle != 0L) {
@@ -239,4 +247,6 @@ public final class VitekCoreBridge implements AutoCloseable {
     private static native String nativeSmartDoubleSpace(String clause);
     private static native boolean nativeSmartShouldSnapLeft(int scalar, String before);
     private static native String nativeInlineCalculate(String expr);
+    private static native String nativeValidateBackup(String json);
+    private static native String nativeMergeBackup(String localJson, String incomingJson);
 }

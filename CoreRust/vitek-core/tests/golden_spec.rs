@@ -733,6 +733,54 @@ fn golden_spec_full_parity() {
         }
     }
 
+    // 8. Cross-platform `.vitekbackup` v1 vectors (Rust API + C11 FFI)
+    unsafe {
+        for v in spec.get("backups").as_arr() {
+            total += 1;
+            let name = v.get("name").as_str();
+            let kind = v.get("kind").as_str();
+            let input = CString::new(v.get("input").as_str()).unwrap();
+            match kind {
+                "normalize" => {
+                    let expected = v.get("expected").as_str();
+                    let needed = vitek_backup_validate_and_normalize(input.as_ptr(), ptr::null_mut(), 0);
+                    if needed < 0 {
+                        failures.push(format!("[c-abi backup] {name}: returned -1"));
+                    } else {
+                        let mut buf = vec![0i8; needed as usize + 1];
+                        vitek_backup_validate_and_normalize(input.as_ptr(), buf.as_mut_ptr(), buf.len() as i32);
+                        let got = CStr::from_ptr(buf.as_ptr()).to_str().unwrap();
+                        if got != expected {
+                            failures.push(format!("[c-abi backup] {name}: mismatch\nexpected:\n{expected}\ngot:\n{got}"));
+                        }
+                    }
+                }
+                "merge" => {
+                    let expected = v.get("expected").as_str();
+                    let incoming = CString::new(v.get("incoming").as_str()).unwrap();
+                    let needed = vitek_backup_merge(input.as_ptr(), incoming.as_ptr(), ptr::null_mut(), 0);
+                    if needed < 0 {
+                        failures.push(format!("[c-abi backup merge] {name}: returned -1"));
+                    } else {
+                        let mut buf = vec![0i8; needed as usize + 1];
+                        vitek_backup_merge(input.as_ptr(), incoming.as_ptr(), buf.as_mut_ptr(), buf.len() as i32);
+                        let got = CStr::from_ptr(buf.as_ptr()).to_str().unwrap();
+                        if got != expected {
+                            failures.push(format!("[c-abi backup merge] {name}: mismatch\nexpected:\n{expected}\ngot:\n{got}"));
+                        }
+                    }
+                }
+                "reject" => {
+                    let needed = vitek_backup_validate_and_normalize(input.as_ptr(), ptr::null_mut(), 0);
+                    if needed != -1 {
+                        failures.push(format!("[c-abi backup reject] {name}: expected -1, got {needed}"));
+                    }
+                }
+                other => panic!("unknown backup vector kind: {other}"),
+            }
+        }
+    }
+
     if !failures.is_empty() {
         for f in &failures {
             eprintln!("FAIL {f}");

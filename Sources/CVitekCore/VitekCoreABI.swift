@@ -548,3 +548,34 @@ public func _vitek_inline_calculate(
     guard let exprUTF8, let result = InlineCalculator.evaluate(String(cString: exprUTF8)) else { return -1 }
     return writeUTF8String(result, to: outBuf, cap: bufCap)
 }
+
+// MARK: - Cross-Platform `.vitekbackup` v1
+
+@_cdecl("vitek_backup_validate_and_normalize")
+public func _vitek_backup_validate_and_normalize(
+    _ jsonUTF8: UnsafePointer<CChar>?,
+    _ outBuf: UnsafeMutablePointer<CChar>?,
+    _ bufCap: Int32
+) -> Int32 {
+    guard let jsonUTF8,
+          let bundle = try? VitekBackupBundle.decode(String(cString: jsonUTF8)) else {
+        return -1
+    }
+    return writeUTF8String(bundle.encode(), to: outBuf, cap: bufCap)
+}
+
+@_cdecl("vitek_backup_merge")
+public func _vitek_backup_merge(
+    _ localJSONUTF8: UnsafePointer<CChar>?,
+    _ incomingJSONUTF8: UnsafePointer<CChar>?,
+    _ outBuf: UnsafeMutablePointer<CChar>?,
+    _ bufCap: Int32
+) -> Int32 {
+    guard let localJSONUTF8, let incomingJSONUTF8,
+          let local = try? VitekBackupBundle.decode(String(cString: localJSONUTF8)),
+          let incoming = try? VitekBackupBundle.decode(String(cString: incomingJSONUTF8)) else {
+        return -1
+    }
+    let merged = VitekBackupBundle.merge(local: local, incoming: incoming)
+    return writeUTF8String(merged.encode(), to: outBuf, cap: bufCap)
+}

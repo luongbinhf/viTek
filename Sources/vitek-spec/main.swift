@@ -92,6 +92,15 @@ struct SuggestionShortcutVector: Codable, Equatable {
     let expectedBadge: String
 }
 
+struct BackupVector: Codable, Equatable {
+    let name: String
+    let kind: String
+    let input: String
+    let incoming: String?
+    let expected: String?
+    let expectedValid: Bool
+}
+
 struct GoldenSpec: Codable, Equatable {
     let schemaVersion: Int
     let abiVersion: Int
@@ -103,10 +112,11 @@ struct GoldenSpec: Codable, Equatable {
     let predictions: [PredictionVector]
     let languageMode: [LanguageModeVector]
     let suggestionShortcuts: [SuggestionShortcutVector]
+    let backups: [BackupVector]
 
     var totalVectors: Int {
         typing.count + shortcuts.count + conversions.count + smartPunctuation.count
-            + predictions.count + languageMode.count + suggestionShortcuts.count
+            + predictions.count + languageMode.count + suggestionShortcuts.count + backups.count
     }
 }
 
@@ -579,6 +589,21 @@ private func buildSpec() -> GoldenSpec {
         makePolicyVec("optionSpace.opt_space_accept", .optionSpace, .space, "space", .option, ["option"], completing: true, cand: proseCand, sourceStr: "dictionary"),
     ]
 
+    // Cross-platform `.vitekbackup` v1 vectors
+    let rawDirtyBackup = #"{"formatVersion":1,"exportedAt":100,"settings":{"toneStyle":"traditional","keepLocal":"1"},"shortcuts":{"ko":"không"},"customEnglishWords":["TypeScript","vitek","VITEK"],"pinnedClipboard":[{"text":"ghp_1234567890abcdefghijklmnopqrstuvwx","alias":"tok","ts":1},{"text":"482910","alias":"otp","ts":2},{"text":"Chào bạn \uD83D\uDE00","alias":"Lời chào","ts":50}]}"#
+    let rawIncomingBackup = #"{"formatVersion":1,"exportedAt":200,"settings":{"toneStyle":"modern"},"shortcuts":{"ko":"không nhé","brb":"be right back"},"customEnglishWords":["Rust","swift"],"pinnedClipboard":[{"text":"Địa chỉ Hà Nội","alias":"VP","ts":80}]}"#
+    let normalizedDirty = try! VitekBackupBundle.decode(rawDirtyBackup).encode()
+    let mergedBackup = VitekBackupBundle.merge(
+        local: try! VitekBackupBundle.decode(rawDirtyBackup),
+        incoming: try! VitekBackupBundle.decode(rawIncomingBackup)
+    ).encode()
+    let backups: [BackupVector] = [
+        BackupVector(name: "normalize_strip_secrets_and_otp", kind: "normalize", input: rawDirtyBackup, incoming: nil, expected: normalizedDirty, expectedValid: true),
+        BackupVector(name: "merge_timestamp_precedence", kind: "merge", input: rawDirtyBackup, incoming: rawIncomingBackup, expected: mergedBackup, expectedValid: true),
+        BackupVector(name: "reject_future_version", kind: "reject", input: #"{"formatVersion":99}"#, incoming: nil, expected: nil, expectedValid: false),
+        BackupVector(name: "reject_trailing_junk", kind: "reject", input: #"{"formatVersion":1} trailing"#, incoming: nil, expected: nil, expectedValid: false),
+    ]
+
     let version = String(cString: vitek_core_version())
     return GoldenSpec(
         schemaVersion: 1,
@@ -590,7 +615,8 @@ private func buildSpec() -> GoldenSpec {
         smartPunctuation: smartPunctuation,
         predictions: predictions,
         languageMode: languageMode,
-        suggestionShortcuts: suggestionShortcuts
+        suggestionShortcuts: suggestionShortcuts,
+        backups: backups
     )
 }
 
@@ -707,6 +733,53 @@ private func verifySpec(_ spec: GoldenSpec) -> Int {
         }
     }
 
+    for v in spec.backups {
+        switch v.kind {
+        case "normalize":
+            let swiftOut = try? VitekBackupBundle.decode(v.input).encode()
+            if swiftOut != v.expected {
+                print("FAIL [swift backup] \(v.name)")
+                failures += 1
+            }
+            let needed = v.input.withCString { vitek_backup_validate_and_normalize($0, nil, 0) }
+            var buf = [CChar](repeating: 0, count: max(Int(needed) + 1, 1))
+            _ = v.input.withCString { vitek_backup_validate_and_normalize($0, &buf, Int32(buf.count)) }
+            let cOut = needed >= 0 ? String(decoding: buf.prefix(Int(needed)).map { UInt8(bitPattern: $0) }, as: UTF8.self) : nil
+            if cOut != v.expected {
+                print("FAIL [c-abi backup] \(v.name)")
+                failures += 1
+            }
+        case "merge":
+            let incoming = v.incoming ?? ""
+            let swiftOut = (try? VitekBackupBundle.decode(v.input)).flatMap { local in
+                (try? VitekBackupBundle.decode(incoming)).map { inc in
+                    VitekBackupBundle.merge(local: local, incoming: inc).encode()
+                }
+            }
+            if swiftOut != v.expected {
+                print("FAIL [swift backup merge] \(v.name)")
+                failures += 1
+            }
+            let needed = v.input.withCString { l in incoming.withCString { r in vitek_backup_merge(l, r, nil, 0) } }
+            var buf = [CChar](repeating: 0, count: max(Int(needed) + 1, 1))
+            _ = v.input.withCString { l in incoming.withCString { r in vitek_backup_merge(l, r, &buf, Int32(buf.count)) } }
+            let cOut = needed >= 0 ? String(decoding: buf.prefix(Int(needed)).map { UInt8(bitPattern: $0) }, as: UTF8.self) : nil
+            if cOut != v.expected {
+                print("FAIL [c-abi backup merge] \(v.name)")
+                failures += 1
+            }
+        case "reject":
+            let swiftOK = (try? VitekBackupBundle.decode(v.input)) != nil
+            let cNeeded = v.input.withCString { vitek_backup_validate_and_normalize($0, nil, 0) }
+            if swiftOK || cNeeded != -1 {
+                print("FAIL [backup reject] \(v.name): swiftOK=\(swiftOK) cNeeded=\(cNeeded)")
+                failures += 1
+            }
+        default:
+            failures += 1
+        }
+    }
+
     return failures
 }
 
@@ -726,7 +799,7 @@ case "--generate":
     let data = try encoder.encode(spec) + Data("\n".utf8)
     try FileManager.default.createDirectory(at: targetURL.deletingLastPathComponent(), withIntermediateDirectories: true)
     try data.write(to: targetURL)
-    print("Generated \(targetPath): \(spec.totalVectors) vectors (typing=\(spec.typing.count), shortcuts=\(spec.shortcuts.count), conversions=\(spec.conversions.count), smartPunct=\(spec.smartPunctuation.count), predictions=\(spec.predictions.count), langMode=\(spec.languageMode.count), suggestionShortcuts=\(spec.suggestionShortcuts.count))")
+    print("Generated \(targetPath): \(spec.totalVectors) vectors (typing=\(spec.typing.count), shortcuts=\(spec.shortcuts.count), conversions=\(spec.conversions.count), smartPunct=\(spec.smartPunctuation.count), predictions=\(spec.predictions.count), langMode=\(spec.languageMode.count), suggestionShortcuts=\(spec.suggestionShortcuts.count), backups=\(spec.backups.count))")
 
 case "--check":
     let spec = buildSpec()

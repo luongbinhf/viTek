@@ -93,8 +93,17 @@ public final class VitekJniSmokeTest {
             check(hasDuLieu, "complete phrase dữ liệu");
             List<Candidate> quietCands = bridge.suggest("tiếng", "tiếng", 5, true);
             check(quietCands.isEmpty(), "calm suppression on exact word");
+
+            // 12. Cross-platform .vitekbackup v1 validate, secret/OTP stripping & merge
+            String dirty = "{\"formatVersion\":1,\"exportedAt\":100,\"settings\":{\"toneStyle\":\"traditional\"},\"customEnglishWords\":[\"Vitek\",\"TypeScript\"],\"pinnedClipboard\":[{\"text\":\"ghp_1234567890abcdefghijklmnopqrstuvwx\",\"alias\":\"tok\",\"ts\":1},{\"text\":\"482910\",\"alias\":\"otp\",\"ts\":2},{\"text\":\"Lời chào\",\"alias\":\"A\",\"ts\":3}]}";
+            String normalized = VitekCoreBridge.validateBackup(dirty);
+            check(normalized != null && !normalized.contains("ghp_") && !normalized.contains("482910") && normalized.contains("Lời chào"), "backup strips secret and otp");
+            check(VitekCoreBridge.validateBackup("{\"formatVersion\":99}") == null, "backup rejects future version");
+            String incoming = "{\"formatVersion\":1,\"exportedAt\":200,\"settings\":{\"toneStyle\":\"modern\"},\"shortcuts\":{\"brb\":\"be right back\"}}";
+            String merged = VitekCoreBridge.mergeBackup(normalized, incoming);
+            check(merged != null && merged.contains("\"toneStyle\": \"modern\"") && merged.contains("\"brb\": \"be right back\""), "backup deterministic merge");
         }
 
-        System.out.println("PASS VitekJniSmokeTest (11/11 JNI scenarios)");
+        System.out.println("PASS VitekJniSmokeTest (12/12 JNI scenarios)");
     }
 }

@@ -222,6 +222,22 @@ VITEK_API int32_t vitek_inline_calculate(
     int32_t buf_cap
 );
 
+/* Cross-Platform `.vitekbackup` v1 Utilities
+ * Validates, strips secrets/OTPs, and writes canonical `.vitekbackup` v1 JSON.
+ * Returns required UTF-8 byte length (excluding NUL), or -1 if malformed / unsupported version.
+ */
+VITEK_API int32_t vitek_backup_validate_and_normalize(
+    const char *json_utf8,
+    char *out_buf,
+    int32_t buf_cap
+);
+VITEK_API int32_t vitek_backup_merge(
+    const char *local_json_utf8,
+    const char *incoming_json_utf8,
+    char *out_buf,
+    int32_t buf_cap
+);
+
 #ifdef __cplusplus
 }
 #endif

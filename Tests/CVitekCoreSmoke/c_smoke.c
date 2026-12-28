@@ -109,6 +109,20 @@ int main(void) {
     assert(found_du_lieu);
     assert(vitek_session_suggest_ex(handle, "tiếng", "tiếng", 5, true, cands, 5) == 0);
 
+    const char *dirty_backup = "{\"formatVersion\":1,\"exportedAt\":100,\"settings\":{\"toneStyle\":\"traditional\"},\"pinnedClipboard\":[{\"text\":\"ghp_1234567890abcdefghijklmnopqrstuvwx\",\"alias\":\"tok\",\"ts\":1},{\"text\":\"482910\",\"alias\":\"otp\",\"ts\":2},{\"text\":\"Chào bạn\",\"alias\":\"A\",\"ts\":3}]}";
+    char backup_buf[1024];
+    assert(vitek_backup_validate_and_normalize(dirty_backup, backup_buf, sizeof(backup_buf)) > 0);
+    assert(strstr(backup_buf, "ghp_") == NULL);
+    assert(strstr(backup_buf, "482910") == NULL);
+    assert(strstr(backup_buf, "Chào bạn") != NULL);
+    assert(vitek_backup_validate_and_normalize("{\"formatVersion\":99}", NULL, 0) == -1);
+
+    const char *incoming_backup = "{\"formatVersion\":1,\"exportedAt\":200,\"settings\":{\"toneStyle\":\"modern\"},\"shortcuts\":{\"ko\":\"không\"}}";
+    char merged_buf[1024];
+    assert(vitek_backup_merge(backup_buf, incoming_backup, merged_buf, sizeof(merged_buf)) > 0);
+    assert(strstr(merged_buf, "\"toneStyle\": \"modern\"") != NULL);
+    assert(strstr(merged_buf, "\"ko\": \"không\"") != NULL);
+
     vitek_session_destroy(handle);
     printf("PASS C11 ABI smoke test (ABI v%u, core %s)\n", vitek_core_abi_version(), vitek_core_version());
     return 0;

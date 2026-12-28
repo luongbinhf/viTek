@@ -599,3 +599,66 @@ Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeInlineCalculate(
     }
     return make_jstring_utf8(env, buf);
 }
+
+JNIEXPORT jstring JNICALL
+Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeValidateBackup(
+    JNIEnv *env,
+    jclass cls,
+    jstring json
+) {
+    (void)cls;
+    char *c_json = dup_jstring_utf8(env, json);
+    if (c_json == NULL) {
+        return NULL;
+    }
+    int32_t needed = vitek_backup_validate_and_normalize(c_json, NULL, 0);
+    if (needed < 0) {
+        free(c_json);
+        return NULL;
+    }
+    char *buf = (char *)malloc((size_t)needed + 1u);
+    if (buf == NULL) {
+        free(c_json);
+        return NULL;
+    }
+    (void)vitek_backup_validate_and_normalize(c_json, buf, needed + 1);
+    free(c_json);
+    jstring out = make_jstring_utf8(env, buf);
+    free(buf);
+    return out;
+}
+
+JNIEXPORT jstring JNICALL
+Java_io_github_luongbinhf_vitek_core_VitekCoreBridge_nativeMergeBackup(
+    JNIEnv *env,
+    jclass cls,
+    jstring local_json,
+    jstring incoming_json
+) {
+    (void)cls;
+    char *c_local = dup_jstring_utf8(env, local_json);
+    char *c_incoming = dup_jstring_utf8(env, incoming_json);
+    if (c_local == NULL || c_incoming == NULL) {
+        free(c_local);
+        free(c_incoming);
+        return NULL;
+    }
+    int32_t needed = vitek_backup_merge(c_local, c_incoming, NULL, 0);
+    if (needed < 0) {
+        free(c_local);
+        free(c_incoming);
+        return NULL;
+    }
+    char *buf = (char *)malloc((size_t)needed + 1u);
+    if (buf == NULL) {
+        free(c_local);
+        free(c_incoming);
+        return NULL;
+    }
+    (void)vitek_backup_merge(c_local, c_incoming, buf, needed + 1);
+    free(c_local);
+    free(c_incoming);
+    jstring out = make_jstring_utf8(env, buf);
+    free(buf);
+    return out;
+}

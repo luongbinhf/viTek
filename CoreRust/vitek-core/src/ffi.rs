@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::ffi::{c_char, CStr};
 use std::ptr;
 
+use crate::backup::VitekBackupBundle;
 use crate::engine::{ContextLanguageHint, VitekEngine};
 use crate::options::{EngineOptions, InputMethod, ToneStyle};
 use crate::prediction::{self, WordCandidate};
@@ -690,4 +691,43 @@ pub unsafe extern "C" fn vitek_inline_calculate(
         return -1;
     };
     write_utf8_buf(&result, out_buf, buf_cap)
+}
+
+// MARK: - Cross-Platform `.vitekbackup` v1
+
+#[no_mangle]
+pub unsafe extern "C" fn vitek_backup_validate_and_normalize(
+    json_utf8: *const c_char,
+    out_buf: *mut c_char,
+    buf_cap: i32,
+) -> i32 {
+    let Some(json) = cstr_to_str(json_utf8) else {
+        return -1;
+    };
+    let Ok(bundle) = VitekBackupBundle::decode(json) else {
+        return -1;
+    };
+    write_utf8_buf(&bundle.encode(), out_buf, buf_cap)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn vitek_backup_merge(
+    local_json_utf8: *const c_char,
+    incoming_json_utf8: *const c_char,
+    out_buf: *mut c_char,
+    buf_cap: i32,
+) -> i32 {
+    let (Some(local_str), Some(incoming_str)) =
+        (cstr_to_str(local_json_utf8), cstr_to_str(incoming_json_utf8))
+    else {
+        return -1;
+    };
+    let (Ok(local), Ok(incoming)) = (
+        VitekBackupBundle::decode(local_str),
+        VitekBackupBundle::decode(incoming_str),
+    ) else {
+        return -1;
+    };
+    let merged = VitekBackupBundle::merge(&local, &incoming);
+    write_utf8_buf(&merged.encode(), out_buf, buf_cap)
 }
